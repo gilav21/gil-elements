@@ -53,7 +53,7 @@
 }
 .lane-header svg {
     flex-shrink: 0;
-    transition: transform 150ms;
+    transition: transform calc(150ms * var(--motion, 1));
 }
 .lane-header[aria-expanded='false'] svg {
     transform: rotate(-90deg);
@@ -135,7 +135,7 @@
     color: color-mix(in srgb, var(--foreground) 50%, transparent);
     opacity: 0;
     cursor: pointer;
-    transition: opacity 150ms;
+    transition: opacity calc(150ms * var(--motion, 1));
 }
 .toast-card:hover .toast-close,
 .toast-close:focus {
@@ -168,7 +168,8 @@
 .toast-progress > div {
     height: 100%;
     background: color-mix(in srgb, var(--foreground) 30%, transparent);
-    transition: width 1s linear;
+    /* Retargeted every second: never slower than that, or the bar lags the countdown. */
+    transition: width calc(1s * min(var(--motion, 1), 1)) linear;
 }
 .countdown {
     margin-inline-start: 0.25rem;

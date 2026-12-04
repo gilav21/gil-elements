@@ -14,8 +14,8 @@ describe('ge-flip-text', () => {
         const list = chars(page.firstElementChild!);
 
         expect(list.map((c) => c.textContent)).toEqual(['H', 'i', ' ', 'y', 'o', 'u']);
-        expect(list.map((c) => c.style.animationDelay)).toEqual(['0ms', '80ms', '160ms', '240ms', '320ms', '400ms']);
-        expect(list.every((c) => c.style.animationDuration === '300ms')).toBe(true);
+        expect(list.map((c) => getComputedStyle(c).animationDelay)).toEqual(['0s', '0.08s', '0.16s', '0.24s', '0.32s', '0.4s']);
+        expect(list.every((c) => getComputedStyle(c).animationDuration === '0.3s')).toBe(true);
         expect(getComputedStyle(list[0]!.parentElement!).display).toBe('inline-flex');
         expect(getComputedStyle(list[2]!).display).toBe('block');
     });
@@ -34,8 +34,8 @@ describe('ge-flip-text', () => {
     it('flips each character for half a second, one every 50ms, unless told otherwise', async () => {
         const page = await mount('<ge-flip-text text="abc"></ge-flip-text>');
         const list = chars(page.firstElementChild!);
-        expect(list.map((c) => c.style.animationDelay)).toEqual(['0ms', '50ms', '100ms']);
-        expect(list[0]!.style.animationDuration).toBe('500ms');
+        expect(list.map((c) => getComputedStyle(c).animationDelay)).toEqual(['0s', '0.05s', '0.1s']);
+        expect(getComputedStyle(list[0]!).animationDuration).toBe('0.5s');
     });
 
     it('re-flows when the text, delay or duration changes', async () => {
@@ -45,7 +45,7 @@ describe('ge-flip-text', () => {
         el.delay = 10;
         el.duration = 90;
         await el.updateComplete;
-        expect(chars(el).map((c) => [c.textContent, c.style.animationDelay, c.style.animationDuration])).toEqual([['a', '0ms', '90ms'], ['b', '10ms', '90ms'], ['c', '20ms', '90ms']]);
+        expect(chars(el).map((c) => [c.textContent, getComputedStyle(c).animationDelay, getComputedStyle(c).animationDuration])).toEqual([['a', '0s', '0.09s'], ['b', '0.01s', '0.09s'], ['c', '0.02s', '0.09s']]);
     });
 
     it('plays again on demand: the running flips are cancelled and the same keyframes restart, one delay apart', async () => {

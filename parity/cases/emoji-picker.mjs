@@ -25,7 +25,7 @@ const panel = (thumb) =>
     `<ui-input class="contents"><input class="${INPUT}" type="text" placeholder="Search emojis..." data-slot="input"></ui-input></fieldset></ui-input-group>` +
     `<div class="flex gap-1 pb-2 border-b border-border">${CATEGORIES.map((c, i) => `<button type="button" class="${TAB}${i === 0 ? ' bg-accent' : ''}">${c.icon}</button>`).join('')}</div>` +
     `<ui-scroll-area class="h-64"><div class="relative overflow-hidden h-64" data-slot="scroll-area"><div class="size-full rounded-[inherit] overflow-auto scrollbar-none focus-visible:ring-ring/50 transition-[color,box-shadow] outline-none focus-visible:ring-[3px]" data-slot="scroll-area-viewport" tabindex="0"><div class="pe-3">${CATEGORIES.map(section).join('')}</div></div>` +
-    `<div class="absolute end-0 top-0 flex touch-none p-px transition-colors select-none h-full w-2.5 border-s border-s-transparent" data-slot="scroll-area-scrollbar" data-orientation="vertical"><div class="bg-border relative w-full rounded-full" data-slot="scroll-area-thumb" style="height:${thumb}%;top:0%"></div></div></div></ui-scroll-area>` +
+    `<div class="absolute end-0 top-0 flex touch-none p-px transition-colors select-none w-2.5 border-s border-s-transparent bottom-0" data-slot="scroll-area-scrollbar" data-orientation="vertical"><div class="bg-border relative w-full rounded-full" data-slot="scroll-area-thumb" style="height:${thumb}%;top:0%"></div></div></div></ui-scroll-area>` +
     '</div></div></ui-emoji-picker-content>';
 
 const ref = ({ open = false, thumb = 0, trigger = button('outline', 'default', 'Pick') } = {}) =>

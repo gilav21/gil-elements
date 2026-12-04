@@ -19,7 +19,7 @@
     height: 0.125rem;
     margin: 1rem 0.5rem 0;
     background-color: var(--border);
-    transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: background-color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
 }
 .connector[data-orientation="vertical"] {
     flex: none;

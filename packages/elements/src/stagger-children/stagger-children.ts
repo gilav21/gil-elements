@@ -1,6 +1,6 @@
 import { html, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
-import { prefersReducedMotion } from '../shared/motion.js';
+import { motionScale, prefersReducedMotion } from '../shared/motion.js';
 import css from './stagger-children.css?inline';
 
 export type StaggerDirection = 'up' | 'down' | 'left' | 'right';
@@ -18,10 +18,10 @@ const OFFSETS: Record<StaggerDirection, { x: number; y: number }> = {
  * single item. The run happens once; call `play()` to replay it, for instance after the children change. Under
  * `prefers-reduced-motion: reduce`, or without `IntersectionObserver`, the children are simply shown.
  *
- * @attr {number} delay - Milliseconds to wait after it scrolls into view before the first child starts (default 0).
- * @attr {number} duration - Milliseconds each child takes (default 400).
+ * @attr {number} delay - Milliseconds to wait after it scrolls into view before the first child starts (default 0), multiplied by `--motion`.
+ * @attr {number} duration - Milliseconds each child takes (default 400), multiplied by `--motion`.
  * @attr {'up' | 'down' | 'left' | 'right'} direction - The way the children travel towards: `up` starts them 20px low (default). Fixed offset, not RTL-aware.
- * @attr {number} stagger-delay - Milliseconds added between consecutive children (default 80); 0 reveals them all at once.
+ * @attr {number} stagger-delay - Milliseconds added between consecutive children (default 80), multiplied by `--motion`; 0 reveals them all at once.
  * @slot - The children to reveal.
  */
 export class GeStaggerChildren extends UiElement {
@@ -101,13 +101,14 @@ export class GeStaggerChildren extends UiElement {
 
     private run(): void {
         const { x, y } = OFFSETS[this.direction] ?? OFFSETS.up;
+        const scale = motionScale();
         [...this.children].forEach((child, index) => {
             const animation = child.animate(
                 [
                     { opacity: 0, transform: `translate(${x}px, ${y}px)`, filter: 'blur(4px)' },
                     { opacity: 1, transform: 'translate(0, 0)', filter: 'blur(0)' },
                 ],
-                { duration: this.duration, delay: this.delay + index * this.staggerDelay, easing: 'cubic-bezier(0.2, 0.6, 0.35, 1)', fill: 'forwards' },
+                { duration: this.duration * scale, delay: (this.delay + index * this.staggerDelay) * scale, easing: 'cubic-bezier(0.2, 0.6, 0.35, 1)', fill: 'forwards' },
             );
             this.animations.push(animation);
         });

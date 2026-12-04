@@ -20,7 +20,7 @@ fieldset {
     border-radius: var(--radius);
     background-color: transparent;
     color: inherit;
-    transition: color 150ms, background-color 150ms, border-color 150ms, box-shadow 150ms;
+    transition: color calc(150ms * var(--motion, 1)), background-color calc(150ms * var(--motion, 1)), border-color calc(150ms * var(--motion, 1)), box-shadow calc(150ms * var(--motion, 1));
 }
 fieldset:focus-within {
     border-color: var(--ring);

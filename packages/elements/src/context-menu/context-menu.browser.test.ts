@@ -256,6 +256,30 @@ describe('ge-context-menu submenu', () => {
         expect(sub.right).toBeLessThanOrEqual(innerWidth - 8 + 0.5);
     });
 
+    it('is placed beside its row before it can be painted, and again when the row moves in the first frames (shadcn-angular #304)', async () => {
+        const page = await mount(MARKUP('padding:40px'));
+        await contextClick(page, 100, 100);
+        const frame = vi.spyOn(globalThis, 'requestAnimationFrame');
+        el(page, 'more').dispatchEvent(new MouseEvent('mouseenter'));
+        for (const e of [page.querySelector('ge-context-menu-sub')!, subPanel(page)] as unknown as { updateComplete: Promise<boolean> }[]) await e.updateComplete;
+        // Still in the task that opened it: a flyout that appears elsewhere and moves frames later can be tapped where it no longer is.
+        expect(frame.mock.calls.length).toBeGreaterThan(0);
+        expect(shown(subPanel(page))).toBe(true);
+        let row = el(page, 'more').getBoundingClientRect();
+        let sub = subPanel(page).getBoundingClientRect();
+        near(sub.left, row.right + 4);
+        near(sub.top, row.top);
+        frame.mockRestore();
+
+        // The root panel settles (here: is moved) within the first frames, and the flyout follows it.
+        panel(page).style.top = '40px';
+        await vi.waitFor(() => {
+            row = el(page, 'more').getBoundingClientRect();
+            sub = subPanel(page).getBoundingClientRect();
+            near(sub.top, row.top);
+        });
+    });
+
     it('stays inside the viewport at the bottom edge, and a click on its row does not reach the panel', async () => {
         const page = await mount(MARKUP('padding:40px'));
         await contextClick(page, 100, innerHeight - 120);

@@ -1,6 +1,6 @@
 import { html, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
-import { prefersReducedMotion } from '../shared/motion.js';
+import { motionScale, prefersReducedMotion } from '../shared/motion.js';
 import css from './blur-fade.css?inline';
 
 export type BlurFadeDirection = 'up' | 'down' | 'left' | 'right';
@@ -20,8 +20,8 @@ const FROM: Record<BlurFadeDirection, string> = {
  * watching. Under `prefers-reduced-motion: reduce` the content is simply shown.
  *
  * @fires replay - `playAnimation()` restarted a reveal that had already run. The first reveal, automatic or manual, is not a replay.
- * @attr {number} delay - Milliseconds to wait before the reveal begins once it is triggered. Defaults to 0.
- * @attr {number} duration - Length of the fade, blur and slide in milliseconds. Defaults to 500.
+ * @attr {number} delay - Milliseconds to wait before the reveal begins once it is triggered. Defaults to 0. Multiplied by `--motion`.
+ * @attr {number} duration - Length of the fade, blur and slide in milliseconds. Defaults to 500. Multiplied by `--motion`.
  * @attr {string} direction - The way the content travels towards: `up` (default; it starts low and rises), `down`, `left` or `right`. Physical, so it does not flip in right-to-left pages.
  * @attr {boolean} in-view - Wait for the element to scroll into view. On by default; `in-view="false"` plays at once, which suits a container that is already visible, such as a dialog.
  */
@@ -74,10 +74,12 @@ export class GeBlurFade extends UiElement {
 
     /**
      * Runs the reveal from the start, cancelling one in flight. It is the only way to play it again, since the automatic
-     * trigger stops watching after the first run. Unlike that trigger it does not check `prefers-reduced-motion`.
+     * trigger stops watching after the first run. Its duration and delay scale with `--motion`, so at `0` (which the OS
+     * reduced-motion setting implies) the reveal completes at once.
      */
     playAnimation(): void {
         const replay = this.revealed;
+        const scale = motionScale();
         this.animation?.cancel();
         this.style.opacity = '0';
         this.animation = this.animate(
@@ -85,7 +87,7 @@ export class GeBlurFade extends UiElement {
                 { opacity: 0, filter: 'blur(8px)', transform: FROM[this.direction] ?? FROM.up },
                 { opacity: 1, filter: 'blur(0)', transform: 'translate(0, 0)' },
             ],
-            { duration: this.duration, delay: this.delay, easing: 'cubic-bezier(0.2, 0.6, 0.35, 1)', fill: 'forwards' },
+            { duration: this.duration * scale, delay: this.delay * scale, easing: 'cubic-bezier(0.2, 0.6, 0.35, 1)', fill: 'forwards' },
         );
         this.revealed = true;
         if (replay) this.dispatchEvent(new CustomEvent('replay', { bubbles: true, composed: true }));

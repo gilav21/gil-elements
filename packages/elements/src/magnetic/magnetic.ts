@@ -1,6 +1,6 @@
 import { html, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
-import { prefersReducedMotion } from '../shared/motion.js';
+import { motionTime, prefersReducedMotion } from '../shared/motion.js';
 import css from './magnetic.css?inline';
 
 /**
@@ -10,7 +10,7 @@ import css from './magnetic.css?inline';
  *
  * @attr {number} strength - How far it moves towards the pointer, as a fraction of the distance between them. Defaults to 0.3.
  * @attr {number} radius - Pointer distance in px, from the element's centre, within which it is pulled. Defaults to 200.
- * @attr {number} smoothing - Easing time in milliseconds for the movement. Defaults to 150.
+ * @attr {number} smoothing - Easing time in milliseconds for the movement, multiplied by `--motion`. Defaults to 150.
  * @slot - The content that moves.
  */
 export class GeMagnetic extends UiElement {
@@ -24,6 +24,9 @@ export class GeMagnetic extends UiElement {
     declare strength: number;
     declare radius: number;
     declare smoothing: number;
+
+    /** The reduced-motion answer for the current hover, read on its first move and dropped on leave: the read is a style lookup, too costly per mousemove. */
+    private reducedMotion: boolean | null = null;
 
     constructor() {
         super();
@@ -46,7 +49,7 @@ export class GeMagnetic extends UiElement {
     }
 
     protected override updated(): void {
-        this.style.transition = `transform ${this.smoothing}ms ease-out`;
+        this.style.transition = `transform ${motionTime(this.smoothing)} ease-out`;
     }
 
     protected override render() {
@@ -54,7 +57,8 @@ export class GeMagnetic extends UiElement {
     }
 
     private readonly follow = (event: MouseEvent): void => {
-        if (prefersReducedMotion()) return;
+        this.reducedMotion ??= prefersReducedMotion();
+        if (this.reducedMotion) return;
         const rect = this.getBoundingClientRect();
         const dx = event.clientX - (rect.left + rect.width / 2);
         const dy = event.clientY - (rect.top + rect.height / 2);
@@ -62,6 +66,7 @@ export class GeMagnetic extends UiElement {
     };
 
     private readonly release = (): void => {
+        this.reducedMotion = null;
         this.style.transform = 'translate(0px, 0px)';
     };
 }
