@@ -1123,3 +1123,66 @@ describe('review 6 (PR #79)', () => {
         });
     });
 });
+
+describe('review 7 (PR #79): a claimed hold\'s lift is no tap, whatever the focus does', () => {
+    const RANGE = { startRow: 1, startCol: 'name', endRow: 2, endCol: 'age' };
+    const rangeOf = (table: Element): unknown => (table as unknown as { cellRange: unknown }).cellRange;
+    // As Android: no compatibility mouse events after a long press (Chromium's emulation sends a mousedown that focuses the cell natively).
+    const noCompatMouse = (event: Event): void => event.preventDefault();
+    beforeEach(async () => {
+        await emulateTouch(true);
+        window.addEventListener('touchend', noCompatMouse, { passive: false });
+    });
+    afterEach(async () => {
+        window.removeEventListener('touchend', noCompatMouse);
+        await emulateTouch(false);
+    });
+
+    it('a menu that has not taken the focus at the lift (here: one that never does): the range stays', async () => {
+        const shown: unknown[] = [];
+        const lazyMenu = {
+            open: false,
+            show(_x: number, _y: number, data: unknown) {
+                this.open = true;
+                shown.push(data);
+            },
+            close() {
+                this.open = false;
+            },
+        } as unknown as ContextMenuHost;
+        const table = await mount({ menu: lazyMenu }, { enableCellRangeSelection: true });
+        (table as unknown as { cellRange: unknown }).cellRange = RANGE;
+        await settle(table);
+        await touchLongPress(cellAt(table, 1, 'name')!, 700);
+        await frames(3);
+        expect(shown).toHaveLength(1);
+        expect(rangeOf(table)).toMatchObject(RANGE);
+    });
+
+    it('a hold that re-shows a menu that already has the focus, with no focus move (a table-owned cell): the range and the menu\'s focus stay', async () => {
+        const menuEl = Object.assign(document.createElement('div'), { role: 'menu', tabIndex: -1, textContent: 'own menu' });
+        const shown: unknown[] = [];
+        Object.assign(menuEl, {
+            open: true,
+            show: (_x: number, _y: number, data: unknown) => shown.push(data),
+            close: () => undefined,
+        });
+        document.body.append(menuEl);
+        leftovers.push(menuEl);
+        const table = await mount({ menu: menuEl as unknown as ContextMenuHost }, { enableCellRangeSelection: true, enableRowSelection: true });
+        (table as unknown as { cellRange: unknown }).cellRange = RANGE;
+        await settle(table);
+        menuEl.focus(); // the menu a previous hold opened has the focus
+        const cell = cellAt(table, 1, '_selection')!;
+        const rect = cell.getBoundingClientRect();
+        const point = { x: rect.left + 2, y: rect.top + 2 }; // the cell, not its checkbox
+        const hit = document.elementFromPoint(point.x, point.y);
+        expect(hit?.closest('ge-checkbox, input, button')).toBeNull();
+        expect(cell.contains(hit)).toBe(true);
+        await touchLongPress(point, 700);
+        await frames(4);
+        expect(shown).toHaveLength(1);
+        expect(deepActive()).toBe(menuEl);
+        expect(rangeOf(table)).toMatchObject(RANGE);
+    });
+});

@@ -2,7 +2,7 @@ import { html, type TemplateResult } from 'lit';
 import type { CellSession, InteractionContext, PointerPress } from './data-table-cell-session.js';
 import { EditSession } from './data-table-edit-session.js';
 import { type CellAddress, cellAddressOf, CELL_CONTROLS, composedContains, controlInPath, type DataTableCoreHost, FOCUSABLE, isTextFieldKey, VIEWPORT, ownClosest, ownElements, ownEvents, ownsTarget, requireProvider } from './data-table-host.js';
-import { TOUCH_SLOP_PX, withinTouchSlop } from '../shared/touch.js';
+import { lastClaimedHold, TOUCH_SLOP_PX, withinTouchSlop } from '../shared/touch.js';
 import { reportOncePer } from './data-table-warn.js';
 import { mergeSessionServices } from './data-table-session-service.js';
 import { CONTROLS_SELECTOR } from '../shared/interactive-tags.js';
@@ -45,6 +45,8 @@ interface Press {
     readonly clears: boolean;
     /** `focusMoves` when the press began: a touch press during which focus moved into a menu outside the table (a long press opened or reopened one) is not a tap. */
     readonly focusMovesAtDown: number;
+    /** `performance.now()` at the pointerdown: a context-gesture hold claimed after it (`lastClaimedHold`) is this press's. */
+    readonly downAt: number;
 }
 /** `el` is a menu or inside one (`role="menu"` / `"menuitem"`), across shadow roots. */
 function inMenu(el: Element | null): boolean {
@@ -659,7 +661,7 @@ export class CellInteractionController<T> {
         const startCell = !own || overlay ? null : this.addressOf(target);
         const view: PointerPress = Object.freeze({ anchor, pressed: target, startCell });
         if (this.presses.size === 0) this.watchPresses(); // the map goes from empty to non-empty: ONE watcher pair
-        this.presses.set(event.pointerId, { view, claimedBy: null, bubbled: false, x: event.clientX, y: event.clientY, own, touch: event.pointerType === 'touch', focusesViewport: event.pointerType === 'touch' && this.tapFocusesViewport(path), seen: performance.now(), overlay, clears: !startCell && target !== null && this.clearsFocus(target), focusMovesAtDown: this.focusMoves });
+        this.presses.set(event.pointerId, { view, claimedBy: null, bubbled: false, x: event.clientX, y: event.clientY, own, touch: event.pointerType === 'touch', focusesViewport: event.pointerType === 'touch' && this.tapFocusesViewport(path), seen: performance.now(), overlay, clears: !startCell && target !== null && this.clearsFocus(target), focusMovesAtDown: this.focusMoves, downAt: performance.now() });
     }
 
     /**
@@ -711,7 +713,7 @@ export class CellInteractionController<T> {
         // An unclaimed press is offered at its pointerup only when it BEGAN on a body cell: a press that began on a resize handle, a header or a popover
         // and is released over a cell is not a click on that cell.
         // The lift of a touch press that put a menu up (a long press) is no tap: not for the sessions (a tap would end the range the menu is about), not for the focus.
-        if (this.menuTookFocus(press)) return;
+        if (this.heldForMenu(press)) return;
         if (press.view.startCell && this.offer(event, cell, (session) => session.onPointerUp, info)) return;
         // A TAP does what a mouse press on the PRESSED element does (`pointerFocus`: it focuses a cell, clears the focus on the body outside any cell, and
         // does nothing on a header, a control or a popover), unless that element is in the open editor's cell. It is a tap while the finger is released
@@ -744,15 +746,21 @@ export class CellInteractionController<T> {
      * its lift is no tap. Counted by focus moves, not by the focused element: a reopened menu refocuses the same item. Focus that went anywhere else
      * (an overlay handing it back to its trigger), or a menu that held it all along (a persistent menu bar), does not stop the tap.
      */
-    private menuTookFocus(press: Press): boolean {
-        if (!press.touch || this.focusMoves === press.focusMovesAtDown) return false;
+    private heldForMenu(press: Press): boolean {
+        if (!press.touch) return false;
+        // A context-gesture hold on this table was claimed while the finger was down (`onContextGesture`): the press is that gesture's, whether
+        // its menu took the focus yet (it does a few frames after it shows) or never moves it (a re-show of a menu that has it).
+        const hold = lastClaimedHold();
+        if (hold && hold.at >= press.downAt && composedContains(this.host.root, hold.target)) return true;
+        // Else a menu outside the table took the focus during the press (a consumer's own long-press menu).
+        if (this.focusMoves === press.focusMovesAtDown) return false;
         const active = this.deepActive();
         return inMenu(active) && !composedContains(this.host.root, active);
     }
 
     private tapFocus(event: PointerEvent, press: Press): void {
         const { pressed } = press.view;
-        if (this.menuTookFocus(press)) return; // the focus stays in the menu the press put up
+        if (this.heldForMenu(press)) return; // the focus stays where the menu the press put up leaves it
         if (!pressed?.isConnected) {
             // A renderer replaced the DOM between the down and the up: the press's start cell (an address) is still the cell that was tapped, if the finger
             // is where it went down.
