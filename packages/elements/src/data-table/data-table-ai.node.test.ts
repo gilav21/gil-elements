@@ -574,6 +574,20 @@ describe('the AI part: NL filter', () => {
         await run;
     });
 
+    it('cancelAi then the same question at once asks it again (the cancelled run is not joined) (review 7)', async () => {
+        const gate = deferred<string>();
+        let calls = 0;
+        const scripted = makeAiProvider(() => (++calls === 1 ? gate.promise : '{"globalFilter":"bob"}'));
+        const { ai, controller, model } = setup({ provider: scripted.provider });
+        (controller as unknown as { box: { text: string } }).box.text = 'show bob';
+        const first = ai.runAiFilter();
+        ai.cancelAi();
+        await ai.runAiFilter();
+        await first;
+        expect(scripted.requests).toHaveLength(2);
+        expect(model.get('globalFilter')).toBe('bob');
+    });
+
     it('cancelAi and detach abort the running question silently', async () => {
         const never = makeAiProvider(() => new Promise<string>(() => undefined));
         const { ai, controller, announced } = setup({ provider: never.provider });

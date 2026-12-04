@@ -75,7 +75,9 @@ export class AiPart<T> {
     runBox(): Promise<void> {
         const query = this.box.text.trim();
         if (!query) return Promise.resolve();
-        return this.filterRun?.query === query ? (this.filterRun.done ?? Promise.resolve()) : this.filter(query);
+        // A run already cancelled (its finally not reached yet) is not joined: the same question asked again right after cancelAi() runs.
+        const running = this.filterRun?.query === query && !this.filterRun.abort.signal.aborted ? this.filterRun : undefined;
+        return running ? (running.done ?? Promise.resolve()) : this.filter(query);
     }
 
     cancel(): void {
