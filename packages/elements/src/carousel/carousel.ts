@@ -1,4 +1,4 @@
-import { html, unsafeCSS } from 'lit';
+import { html, unsafeCSS, type PropertyValues } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import { adoptChildren } from '../shared/compound.js';
 import css from './carousel.css?inline';
@@ -109,10 +109,12 @@ export class GeCarousel extends UiElement implements CarouselHost {
         this.updateScrollState();
     }
 
-    protected override updated(): void {
+    protected override updated(changed: PropertyValues<this>): void {
         const roleDescription = resolveCarouselLocale(this.locale).carousel;
         if (this.getAttribute('aria-roledescription') !== roleDescription) this.setAttribute('aria-roledescription', roleDescription);
-        for (const part of this.parts) part.requestUpdate();
+        // Slides read only the locale from here; the nav buttons also read the scroll state.
+        const localeChanged = changed.has('locale');
+        for (const part of this.parts) if (localeChanged || part.dataset['slot'] !== 'carousel-item') part.requestUpdate();
     }
 
     /** Recomputes the scroll state from the content's live metrics; call it after adding or removing slides. */

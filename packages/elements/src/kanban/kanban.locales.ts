@@ -135,13 +135,13 @@ export const KANBAN_LOCALE_EN = {
     columnHasCards: 'This column has cards. Choose what to do with them:',
     deleteEmptyColumn: 'Are you sure you want to delete this empty column?',
     unassigned: 'Unassigned',
-    rtl: false,
     close: 'Close',
     expandColumn: 'Expand column',
     collapseColumn: 'Collapse column',
-} satisfies Required<KanbanLocale>;
+} satisfies ResolvedKanbanLocale;
 
-export const KANBAN_LOCALES: Record<string, ResolvedKanbanLocale | undefined> & { en: ResolvedKanbanLocale } = {
+// Only `en` needs every key: the resolver fills any other entry (one a consumer adds included) from it.
+export const KANBAN_LOCALES: Record<string, KanbanLocale | undefined> & { en: ResolvedKanbanLocale } = {
     en: KANBAN_LOCALE_EN,
     he: {
         code: 'he',
@@ -318,7 +318,6 @@ export const KANBAN_LOCALES: Record<string, ResolvedKanbanLocale | undefined> & 
         columnHasCards: 'Diese Spalte enthält Karten. Wählen Sie, was damit geschehen soll:',
         deleteEmptyColumn: 'Sind Sie sicher, dass Sie diese leere Spalte löschen möchten?',
         unassigned: 'Nicht zugewiesen',
-        rtl: false,
         close: 'Schließen',
         expandColumn: 'Spalte aufklappen',
         collapseColumn: 'Spalte zuklappen',
@@ -378,7 +377,6 @@ export const KANBAN_LOCALES: Record<string, ResolvedKanbanLocale | undefined> & 
         columnHasCards: 'Cette colonne contient des cartes. Choisissez quoi en faire :',
         deleteEmptyColumn: 'Êtes-vous sûr de vouloir supprimer cette colonne vide ?',
         unassigned: 'Non assigné',
-        rtl: false,
         close: 'Fermer',
         expandColumn: 'Développer la colonne',
         collapseColumn: 'Réduire la colonne',
@@ -438,7 +436,6 @@ export const KANBAN_LOCALES: Record<string, ResolvedKanbanLocale | undefined> & 
         columnHasCards: 'Esta columna tiene tarjetas. Elige qué hacer con ellas:',
         deleteEmptyColumn: '¿Estás seguro de que quieres eliminar esta columna vacía?',
         unassigned: 'Sin asignar',
-        rtl: false,
         close: 'Cerrar',
         expandColumn: 'Expandir columna',
         collapseColumn: 'Contraer columna',
@@ -498,7 +495,6 @@ export const KANBAN_LOCALES: Record<string, ResolvedKanbanLocale | undefined> & 
         columnHasCards: 'この列にはカードがあります。どうしますか：',
         deleteEmptyColumn: 'この空の列を削除しますか？',
         unassigned: '未割り当て',
-        rtl: false,
         close: '閉じる',
         expandColumn: '列を展開',
         collapseColumn: '列を折りたたむ',
@@ -558,7 +554,6 @@ export const KANBAN_LOCALES: Record<string, ResolvedKanbanLocale | undefined> & 
         columnHasCards: '此列包含卡片。选择如何处理：',
         deleteEmptyColumn: '确定要删除这个空列吗？',
         unassigned: '未分配',
-        rtl: false,
         close: '关闭',
         expandColumn: '展开列',
         collapseColumn: '折叠列',
@@ -618,7 +613,6 @@ export const KANBAN_LOCALES: Record<string, ResolvedKanbanLocale | undefined> & 
         columnHasCards: 'В этой колонке есть карточки. Выберите, что с ними делать:',
         deleteEmptyColumn: 'Вы уверены, что хотите удалить эту пустую колонку?',
         unassigned: 'Не назначено',
-        rtl: false,
         close: 'Закрыть',
         expandColumn: 'Развернуть колонку',
         collapseColumn: 'Свернуть колонку',
@@ -678,7 +672,6 @@ export const KANBAN_LOCALES: Record<string, ResolvedKanbanLocale | undefined> & 
         columnHasCards: 'Esta coluna tem cartões. Escolha o que fazer com eles:',
         deleteEmptyColumn: 'Tem certeza de que deseja excluir esta coluna vazia?',
         unassigned: 'Não atribuído',
-        rtl: false,
         close: 'Fechar',
         expandColumn: 'Expandir coluna',
         collapseColumn: 'Recolher coluna',
@@ -687,5 +680,5 @@ export const KANBAN_LOCALES: Record<string, ResolvedKanbanLocale | undefined> & 
 
 /** An object is filled from English; an id is looked up; anything else follows the page's `lang`, then English. */
 export function resolveKanbanLocale(input?: string | KanbanLocale | null): ResolvedKanbanLocale {
-    return pickLocale(KANBAN_LOCALES, input as string | ResolvedKanbanLocale | null | undefined);
+    return pickLocale<ResolvedKanbanLocale>(KANBAN_LOCALES as Record<string, ResolvedKanbanLocale | undefined> & { en: ResolvedKanbanLocale }, input as string | ResolvedKanbanLocale | null | undefined);
 }

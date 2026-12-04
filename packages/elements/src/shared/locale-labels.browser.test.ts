@@ -55,6 +55,7 @@ import { WATERFALL_CHART_LOCALES } from '../waterfall-chart/waterfall-chart.loca
 import { CALENDAR_LOCALES } from './calendar-locales.js';
 import { COMMON_LOCALES } from './common-locales.js';
 import { interpolate } from './interpolate.js';
+import { GePagination, GePaginationNext } from '../pagination/index.js';
 import { mount } from '../test-utils.js';
 
 /**
@@ -293,6 +294,39 @@ describe('default accessible names follow the page language', () => {
         expect(found).toContain(PAGINATION_LOCALES['ja']!.previous);
         expect(found).toContain(PAGINATION_LOCALES['ja']!.morePages);
         expect(found).toContain(PAGINATION_LOCALES['fr']!.next);
+    });
+
+    it('finds the parent by class, not tag name, so a set under another prefix inherits too', async () => {
+        document.documentElement.lang = 'en';
+        if (!customElements.get('xl-pagination')) {
+            customElements.define('xl-pagination', class extends GePagination {});
+            customElements.define('xl-pagination-next', class extends GePaginationNext {});
+        }
+        const page = await mount('<xl-pagination locale="he"><xl-pagination-next></xl-pagination-next></xl-pagination>');
+        await settle(page);
+        expect(names(page)).toContain(he(PAGINATION_LOCALES).next);
+        page.querySelector<HTMLElement & { locale: unknown }>('xl-pagination')!.locale = 'de';
+        await settle(page);
+        expect(names(page)).toContain(PAGINATION_LOCALES['de']!.next);
+    });
+
+    it("gives a hand-placed kanban column its board's locale", async () => {
+        document.documentElement.lang = 'en';
+        const page = await mount('<ge-kanban locale="he"><ge-kanban-column column-id="todo" heading="To do"></ge-kanban-column></ge-kanban>');
+        await settle(page);
+        const column = page.querySelector('ge-kanban-column')!;
+        expect(names(column)).toContain(he(KANBAN_LOCALES).addCard);
+        expect(names(column)).not.toContain(en(KANBAN_LOCALES).addCard);
+    });
+
+    it('renames the slides when the carousel locale changes', async () => {
+        const page = await mount('<ge-carousel style="display:block;width:300px"><ge-carousel-content><ge-carousel-item>One</ge-carousel-item></ge-carousel-content></ge-carousel>');
+        await settle(page);
+        const slide = page.querySelector('ge-carousel-item')!;
+        expect(slide.getAttribute('aria-roledescription')).toBe(he(CAROUSEL_LOCALES).slide);
+        page.querySelector<HTMLElement & { locale: unknown }>('ge-carousel')!.locale = 'de';
+        await settle(page);
+        expect(slide.getAttribute('aria-roledescription')).toBe(CAROUSEL_LOCALES['de']!.slide);
     });
 
     it('lets a locale attribute or a custom dictionary win over the page language', async () => {

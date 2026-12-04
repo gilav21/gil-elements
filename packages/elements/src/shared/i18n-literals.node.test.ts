@@ -57,6 +57,9 @@ const KNOWN_GAPS: readonly I18nAllowance[] = [
     ].map(([file, text]) => ({ file: file!, text: text!, reason: CHART_GAP })),
     ...[
         ['bar-chart-drilldown/bar-chart-drilldown.ts', 'Back'],
+        ['chip-list/chip-list.ts', 'Add item...'],
+        ['date-picker/date-picker.ts', 'Pick a date'],
+        ['date-picker/sub/date-range-picker.ts', 'Pick a date range'],
         ['pie-chart-drilldown/pie-chart-drilldown.ts', 'Back'],
         ['comparison-slider/comparison-slider.ts', '% before, % after'],
         ['emoji-picker/sub/emoji-picker-content.ts', 'Search emojis'],
@@ -136,9 +139,10 @@ describe('the detector', () => {
     });
 
     it('reads English constructor defaults and fallbacks of naming members', () => {
-        expect(texts("this.closeLabel = 'Close'; this.label = undefined; this.dragHandleLabel = `Drag`; this.value = 'x';")).toEqual([
+        expect(texts("this.closeLabel = 'Close'; this.label = undefined; this.dragHandleLabel = `Drag`; this.value = 'x'; this.placeholder = 'Add item...';")).toEqual([
             'default of closeLabel: Close',
             'default of dragHandleLabel: Drag',
+            'default of placeholder: Add item...',
         ]);
         expect(texts("const name = this.ariaLabel ?? 'Time'; return this.getAttribute('aria-label') ?? 'Search'; this.count ?? 'none';")).toEqual([
             'fallback: Time',

@@ -1,3 +1,5 @@
+import type { KanbanLocale } from './kanban.locales.js';
+
 export interface KanbanColumn {
     id: string;
     title: string;
@@ -86,6 +88,8 @@ export interface KanbanHistoryState {
 
 /** What the columns and cards of a board need from it. */
 export interface KanbanHost extends HTMLElement {
+    /** The board's `locale`, which a hand-placed column without its own reads. */
+    readonly locale: string | KanbanLocale | undefined;
     readonly draggedCardId: string | null;
     readonly columns: KanbanColumn[];
     getCardsForColumn(columnId: string, swimlaneId?: string): KanbanCard[];

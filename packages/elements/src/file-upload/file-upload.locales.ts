@@ -1,4 +1,4 @@
-import { pickLocale } from '../shared/locale-lookup.js';
+import { pickLocale, type CompleteLocale } from '../shared/locale-lookup.js';
 
 /**
  * Locale dictionary for `<ge-file-upload>`. The `maxSize` and `fileTooLarge`
@@ -47,7 +47,6 @@ export interface FileUploadLocale {
  */
 export const FILE_UPLOAD_LOCALE_EN = {
     code: 'en',
-    rtl: false,
     dragDropHere: 'Drag & drop files here',
     orClickToBrowse: 'or click to browse',
     maxSize: 'Max size: {size}',
@@ -64,7 +63,7 @@ export const FILE_UPLOAD_LOCALE_EN = {
     cropRegion: 'Crop region',
     cropResizeHandle: 'Resize crop',
     cropFailed: 'Could not crop this image',
-} satisfies Required<FileUploadLocale>;
+} satisfies CompleteLocale<FileUploadLocale>;
 
 export const FILE_UPLOAD_LOCALES: Record<string, FileUploadLocale | undefined> & { en: FileUploadLocale } = {
     en: FILE_UPLOAD_LOCALE_EN,

@@ -36,7 +36,8 @@ export interface SortableLocale {
 /** A SortableLocale with every key: what the resolver returns and the built-in table holds. */
 export type ResolvedSortableLocale = CompleteLocale<SortableLocale>;
 
-export const SORTABLE_LOCALES: Record<string, ResolvedSortableLocale | undefined> & { en: ResolvedSortableLocale } = {
+// Only `en` needs every key: the resolver fills any other entry (one a consumer adds included) from it.
+export const SORTABLE_LOCALES: Record<string, SortableLocale | undefined> & { en: ResolvedSortableLocale } = {
     en: {
         code: 'en',
         pickedUp: (label, n, total) => `${label} picked up. Position ${n} of ${total}.`,
@@ -153,5 +154,5 @@ export const SORTABLE_LOCALES: Record<string, ResolvedSortableLocale | undefined
 
 /** An object is filled from English; an id is looked up; anything else follows the page's `lang`, then English. */
 export function resolveSortableLocale(input?: string | SortableLocale | null): ResolvedSortableLocale {
-    return pickLocale(SORTABLE_LOCALES, input as string | ResolvedSortableLocale | null | undefined);
+    return pickLocale<ResolvedSortableLocale>(SORTABLE_LOCALES as Record<string, ResolvedSortableLocale | undefined> & { en: ResolvedSortableLocale }, input as string | ResolvedSortableLocale | null | undefined);
 }

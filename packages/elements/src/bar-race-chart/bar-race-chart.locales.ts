@@ -24,7 +24,8 @@ export interface BarRaceChartLocale {
 /** A BarRaceChartLocale with every key: what the resolver returns and the built-in table holds. */
 export type ResolvedBarRaceChartLocale = CompleteLocale<BarRaceChartLocale>;
 
-export const BAR_RACE_CHART_LOCALES: Record<string, ResolvedBarRaceChartLocale | undefined> & { en: ResolvedBarRaceChartLocale } = {
+// Only `en` needs every key: the resolver fills any other entry (one a consumer adds included) from it.
+export const BAR_RACE_CHART_LOCALES: Record<string, BarRaceChartLocale | undefined> & { en: ResolvedBarRaceChartLocale } = {
     en: {
         code: 'en', play: 'Play', pause: 'Pause', reset: 'Reset', timeline: 'Timeline frame',
         summary: (n) => `Bar race chart with ${n} data point${n === 1 ? '' : 's'}.`,
@@ -79,5 +80,5 @@ export const BAR_RACE_CHART_LOCALES: Record<string, ResolvedBarRaceChartLocale |
 
 /** An object is filled from English; an id is looked up; anything else follows the page's `lang`, then English. */
 export function resolveBarRaceLocale(input?: string | BarRaceChartLocale | null): ResolvedBarRaceChartLocale {
-    return pickLocale(BAR_RACE_CHART_LOCALES, input as string | ResolvedBarRaceChartLocale | null | undefined);
+    return pickLocale<ResolvedBarRaceChartLocale>(BAR_RACE_CHART_LOCALES as Record<string, ResolvedBarRaceChartLocale | undefined> & { en: ResolvedBarRaceChartLocale }, input as string | ResolvedBarRaceChartLocale | null | undefined);
 }

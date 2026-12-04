@@ -159,12 +159,12 @@ export class GeKanbanCardDialog extends UiElement {
         const assigneeNames = this.formAssignees.map((a) => a.name);
         const assigneeInput =
             names.length > 0
-                ? html`<ge-autocomplete .options=${names} multiple placeholder=${l.assigneePlaceholder} .value=${assigneeNames} @value-change=${this.onAssigneeSelection}></ge-autocomplete>`
-                : html`<ge-chip-list placeholder=${l.assigneePlaceholder} .value=${assigneeNames} @chip-added=${this.onAssigneeAdded} @chip-removed=${this.onAssigneeRemoved}></ge-chip-list>`;
+                ? html`<ge-autocomplete .options=${names} multiple locale=${l.code || nothing} placeholder=${l.assigneePlaceholder} .value=${assigneeNames} @value-change=${this.onAssigneeSelection}></ge-autocomplete>`
+                : html`<ge-chip-list locale=${l.code || nothing} placeholder=${l.assigneePlaceholder} .value=${assigneeNames} @chip-added=${this.onAssigneeAdded} @chip-removed=${this.onAssigneeRemoved}></ge-chip-list>`;
         const colors: Record<string, string> = {};
         for (const label of this.formLabels) colors[label.text] = label.color;
         return html`<ge-dialog ?open=${this.dialogOpen} @open-change=${(e: CustomEvent<boolean>) => (this.dialogOpen = e.detail)}>
-            <ge-dialog-content>
+            <ge-dialog-content locale=${l.code || nothing}>
                 <ge-dialog-header><ge-dialog-title>${adding ? l.addCard : l.editCard}</ge-dialog-title></ge-dialog-header>
                 <div class="form" data-slot="kanban-card-dialog-form">
                     <div class="field">
@@ -189,6 +189,7 @@ export class GeKanbanCardDialog extends UiElement {
                               <ge-label>${l.labelsLabel}</ge-label>
                               <ge-chip-list
                                   .chipColors=${colors}
+                                  locale=${l.code || nothing}
                                   .value=${this.formLabels.map((label) => label.text)}
                                   max-rows="3"
                                   placeholder=${l.labelTextPlaceholder}

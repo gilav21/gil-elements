@@ -25,7 +25,7 @@ const CHEVRON = html`<svg xmlns="http://www.w3.org/2000/svg" width="14" height="
  * @attr {boolean} collapsible - Shows the chevron that collapses the cards to the header. On by default; `collapsible="false"` hides it.
  * @attr {string} swimlane-id - Narrows the column to one swimlane, so a board with lanes draws one column per lane.
  * @attr {string} locale - Locale id, or a `KanbanLocale` object as a property, for the empty state and the buttons' names. The
- *   board passes its own down; a hand-placed column follows the page's `lang`, then English.
+ *   board passes its own down; a hand-placed column without one reads its board's, then the page's `lang`, then English.
  */
 export class GeKanbanColumn extends UiElement implements KanbanColumnHost, KanbanPart {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
@@ -79,9 +79,9 @@ export class GeKanbanColumn extends UiElement implements KanbanColumnHost, Kanba
         adoptChildren<KanbanColumnHost, KanbanPart>(this, KANBAN_COLUMN_REGISTER, (part) => this.parts.add(part));
     }
 
-    /** The dictionary `locale` means: an id or object, else the page's `lang`, then English. The board passes its own. */
+    /** The dictionary `locale` means: an id or object, else the board's, else the page's `lang`, then English. */
     private get t(): ResolvedKanbanLocale {
-        return resolveKanbanLocale(this.locale);
+        return resolveKanbanLocale(this.locale ?? (this.kanban?.locale || undefined));
     }
 
     override connectedCallback(): void {

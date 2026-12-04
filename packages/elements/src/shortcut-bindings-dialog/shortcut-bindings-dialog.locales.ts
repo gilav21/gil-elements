@@ -50,7 +50,8 @@ export interface ShortcutBindingsDialogLocale {
 /** A ShortcutBindingsDialogLocale with every key: what the resolver returns and the built-in table holds. */
 export type ResolvedShortcutBindingsDialogLocale = CompleteLocale<ShortcutBindingsDialogLocale>;
 
-export const SHORTCUT_BINDINGS_DIALOG_LOCALES: Record<string, ResolvedShortcutBindingsDialogLocale | undefined> & { en: ResolvedShortcutBindingsDialogLocale } = {
+// Only `en` needs every key: the resolver fills any other entry (one a consumer adds included) from it.
+export const SHORTCUT_BINDINGS_DIALOG_LOCALES: Record<string, ShortcutBindingsDialogLocale | undefined> & { en: ResolvedShortcutBindingsDialogLocale } = {
     en: {
         code: 'en',
         searchPlaceholder: 'Search actions, categories, components, or keys...',
@@ -255,5 +256,5 @@ export const SHORTCUT_BINDINGS_DIALOG_LOCALES: Record<string, ResolvedShortcutBi
 
 /** An object is filled from English; an id is looked up; anything else follows the page's `lang`, then English. */
 export function resolveShortcutBindingsDialogLocale(input?: string | ShortcutBindingsDialogLocale | null): ResolvedShortcutBindingsDialogLocale {
-    return pickLocale(SHORTCUT_BINDINGS_DIALOG_LOCALES, input as string | ResolvedShortcutBindingsDialogLocale | null | undefined);
+    return pickLocale<ResolvedShortcutBindingsDialogLocale>(SHORTCUT_BINDINGS_DIALOG_LOCALES as Record<string, ResolvedShortcutBindingsDialogLocale | undefined> & { en: ResolvedShortcutBindingsDialogLocale }, input as string | ResolvedShortcutBindingsDialogLocale | null | undefined);
 }

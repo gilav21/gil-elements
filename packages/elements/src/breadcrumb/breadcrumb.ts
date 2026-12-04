@@ -2,7 +2,7 @@ import { html, unsafeCSS, type PropertyValues } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import css from './breadcrumb.css?inline';
 import { resolveBreadcrumbLocale, type BreadcrumbLocale } from './breadcrumb.locales.js';
-import { refreshParts } from '../shared/parent-locale.js';
+import { LOCALE_HOST, refreshParts } from '../shared/parent-locale.js';
 
 /**
  * The navigation landmark around a breadcrumb trail. Put a `ge-breadcrumb-list` inside.
@@ -14,6 +14,7 @@ import { refreshParts } from '../shared/parent-locale.js';
  */
 export class GeBreadcrumb extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
+    static readonly [LOCALE_HOST] = 'breadcrumb';
     static override readonly properties = {
         locale: {},
         ariaLabel: { attribute: 'aria-label' },
@@ -31,7 +32,7 @@ export class GeBreadcrumb extends UiElement {
     // A hand-placed ellipsis with no locale of its own reads this one.
     protected override updated(changed: PropertyValues<this>): void {
         super.updated(changed);
-        if (changed.has('locale')) refreshParts(this, 'ge-breadcrumb-ellipsis');
+        if (changed.has('locale')) refreshParts(this, 'breadcrumb');
     }
 
     protected override render() {

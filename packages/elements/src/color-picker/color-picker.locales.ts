@@ -54,7 +54,8 @@ export interface ColorPickerLocale {
 /** A ColorPickerLocale with every key: what the resolver returns and the built-in table holds. */
 export type ResolvedColorPickerLocale = CompleteLocale<ColorPickerLocale>;
 
-export const COLOR_PICKER_LOCALES: Record<string, ResolvedColorPickerLocale | undefined> & { en: ResolvedColorPickerLocale } = {
+// Only `en` needs every key: the resolver fills any other entry (one a consumer adds included) from it.
+export const COLOR_PICKER_LOCALES: Record<string, ColorPickerLocale | undefined> & { en: ResolvedColorPickerLocale } = {
     en: {
         code: 'en',
         pickColorFromImage: 'Pick color from image',
@@ -269,5 +270,5 @@ export const COLOR_PICKER_LOCALES: Record<string, ResolvedColorPickerLocale | un
 
 /** An object is filled from English; an id is looked up; anything else follows the page's `lang`, then English. */
 export function resolveColorPickerLocale(input?: string | ColorPickerLocale | null): ResolvedColorPickerLocale {
-    return pickLocale(COLOR_PICKER_LOCALES, input as string | ResolvedColorPickerLocale | null | undefined);
+    return pickLocale<ResolvedColorPickerLocale>(COLOR_PICKER_LOCALES as Record<string, ResolvedColorPickerLocale | undefined> & { en: ResolvedColorPickerLocale }, input as string | ResolvedColorPickerLocale | null | undefined);
 }

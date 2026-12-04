@@ -79,7 +79,7 @@ export class GeKanbanDeleteColumnDialog extends UiElement {
         if (this.isLastColumn) description = l.lastColumnWarning;
         else if (this.cardCount > 0) description = l.columnHasCards;
         return html`<ge-alert-dialog ?open=${this.dialogOpen} @open-change=${(e: CustomEvent<boolean>) => (this.dialogOpen = e.detail)}>
-            <ge-alert-dialog-content>
+            <ge-alert-dialog-content locale=${l.code || nothing}>
                 <ge-alert-dialog-header>
                     <ge-alert-dialog-title>${l.deleteColumn}</ge-alert-dialog-title>
                     <ge-alert-dialog-description>${description}</ge-alert-dialog-description>

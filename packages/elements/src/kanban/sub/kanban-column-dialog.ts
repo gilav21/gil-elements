@@ -112,7 +112,7 @@ export class GeKanbanColumnDialog extends UiElement {
     protected override render() {
         const l = this.t;
         return html`<ge-dialog ?open=${this.dialogOpen} @open-change=${(e: CustomEvent<boolean>) => (this.dialogOpen = e.detail)}>
-            <ge-dialog-content>
+            <ge-dialog-content locale=${l.code || nothing}>
                 <ge-dialog-header><ge-dialog-title>${this.heading}</ge-dialog-title></ge-dialog-header>
                 <div class="form" data-slot="kanban-column-dialog-form">
                     ${this.showName
