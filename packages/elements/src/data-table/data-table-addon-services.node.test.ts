@@ -77,6 +77,24 @@ describe('QueryService wave 7 additions', () => {
         expect(announced).toEqual(['1 result found for "Al"']); // a new global text speaks through the global path (final review 5)
     });
 
+    it('applyFilters reads an absent key and a "no filter" value as equal: nothing written, no page reset (wave 7 ai review 3)', () => {
+        const { query, model, events } = setup();
+        model.set('columnFilters', { team: null }); // a cleared panel
+        const before = model.get('columnFilters');
+        events.length = 0;
+        query.applyFilters({ columnFilters: {} });
+        query.applyFilters({ columnFilters: { team: '', toString: null } });
+        expect(model.get('columnFilters')).toBe(before);
+        expect(model.get('paginationState').pageIndex).toBe(2);
+        expect(events).toEqual([]);
+        model.set('columnFilters', {});
+        query.applyFilters({ columnFilters: { team: [] } });
+        expect(model.get('paginationState').pageIndex).toBe(2);
+        query.applyFilters({ columnFilters: { team: 'y' } }); // a real value still changes
+        expect(model.get('columnFilters')).toEqual({ team: 'y' });
+        expect(model.get('paginationState').pageIndex).toBe(0);
+    });
+
     it('applyFilters writes nothing, resets no page and fires nothing for values equal to the current ones (review)', () => {
         const { query, model, events } = setup();
         model.set('globalFilter', 'Al');
@@ -126,6 +144,39 @@ describe('QueryService wave 7 additions', () => {
         applied.query.applyFilters({ globalFilter: 'acme' });
         expect(applied.announced).toEqual(typed.announced);
         expect(applied.announced).toEqual(['42 results found for "acme"']);
+    });
+
+    it('applyFilters that empties the global text and changes the column filters announces the filtered count, not "filter cleared" (wave 7 AI)', () => {
+        const { query, model, events, announced } = setup({ columns: COLUMNS.map((c) => (c.accessorKey === 'team' ? { ...c, enableFiltering: true } : c)) });
+        model.set('globalFilter', 'Bo');
+        query.applyFilters({ globalFilter: '', columnFilters: { team: 'x' } });
+        expect(events.filter(([name]) => name === 'filter-change')).toEqual([['filter-change', '']]);
+        expect(announced).toEqual(['2 rows match the filters']);
+        // emptied with nothing else on: every filter is cleared
+        announced.length = 0;
+        query.applyFilters({ globalFilter: 'Bo' });
+        announced.length = 0;
+        query.applyFilters({ globalFilter: '', columnFilters: {} });
+        expect(announced).toEqual([DATA_TABLE_LOCALES.en.filtersClearedAnnouncement]);
+    });
+
+    it('applyFilters that empties the global text and leaves the column filters as they are says "filter cleared", server mode too (PR #80 review)', () => {
+        for (const server of [false, true]) {
+            const { query, model, announced } = setup({ server, columns: COLUMNS.map((c) => (c.accessorKey === 'team' ? { ...c, enableFiltering: true } : c)) });
+            model.set('globalFilter', 'Bo');
+            model.set('columnFilters', { team: 'x' });
+            query.applyFilters({ globalFilter: '', columnFilters: { team: 'x' } }); // the columns are unchanged
+            expect(announced).toEqual([DATA_TABLE_LOCALES.en.filterClearedAnnouncement]);
+            model.set('globalFilter', 'Cy');
+            announced.length = 0;
+            query.applyFilters({ globalFilter: '' }); // no columnFilters key
+            expect(announced).toEqual([DATA_TABLE_LOCALES.en.filterClearedAnnouncement]);
+        }
+        // emptied AND the columns changed, server mode: the column change path (which says nothing for server filtering)
+        const server = setup({ server: true, columns: COLUMNS.map((c) => (c.accessorKey === 'team' ? { ...c, enableFiltering: true } : c)) });
+        server.model.set('globalFilter', 'Bo');
+        server.query.applyFilters({ globalFilter: '', columnFilters: { team: 'x' } });
+        expect(server.announced).toEqual([]);
     });
 
     it('applyFilters keeps what the spec leaves out', () => {

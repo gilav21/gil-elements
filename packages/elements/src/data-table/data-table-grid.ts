@@ -38,6 +38,8 @@ export interface GridView<T> extends ColumnsView<T>, Omit<RowsView<T>, 'source' 
     /** Wave 7: the addons' row and header action buttons. */
     actions: ActionsView<T>;
     footer: { visible: boolean; values: ReadonlyMap<string, string>; rows: readonly T[] };
+    /** Wave 7: an AI fill is writing the grid (`aria-busy` on the grid only: the host holds the announcer, whose progress must still be spoken). */
+    busy?: boolean;
 }
 
 // ---- footer ------------------------------------------------------------------------------------------------------
@@ -70,7 +72,7 @@ export function renderGrid<T>(v: GridView<T>): TemplateResult {
     const { window } = v.body;
     const tableStyle = `${v.vars}${padding('--ge-dt-pad-start', window.colPadStart)}${padding('--ge-dt-pad-end', window.colPadEnd)}`;
     const bodyStyle = `${padding('--ge-dt-pad-top', window.padStart)}${padding('--ge-dt-pad-bottom', window.padEnd)}`;
-    return html`<div data-slot="table" role=${v.aria.role} aria-rowcount=${v.aria.rowCount} aria-colcount=${v.aria.colCount} aria-multiselectable=${v.selectable || v.rangeSelectable ? 'true' : nothing} style=${tableStyle}>
+    return html`<div data-slot="table" role=${v.aria.role} aria-rowcount=${v.aria.rowCount} aria-colcount=${v.aria.colCount} aria-multiselectable=${v.selectable || v.rangeSelectable ? 'true' : nothing} aria-busy=${v.busy ? 'true' : nothing} style=${tableStyle}>
         <div data-slot="table-header" role="rowgroup"><div data-slot="table-row" role="row" aria-rowindex=${v.aria.headerRowIndex(0)}>
             ${renderHeadCells(v)}
         </div>${v.filters.row(v.aria)}</div>

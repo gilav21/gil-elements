@@ -99,6 +99,7 @@
   "data-table/addons/pivot/index.js": 1700,
   "data-table/define.js": 117360,
   "data-table/index.js": 117950,
+  "data-table/lazy/ai.js": 7252,
   "data-table/lazy/clipboard.js": 8700,
   "data-table/lazy/filter-builder.js": 14090,
   "data-table/lazy/filter-panels.js": 41180,
