@@ -7,7 +7,7 @@
 // splits rollup's shared chunks, and every entry pays for the extra chunk boundaries (measured: about +800 B on define.js).
 import type { AiProvider, AiRequest } from '../shared/ai.js';
 import type { ColumnDef } from './data-table.types.js';
-import { asEditableDate, isPlainObject, isSpecialColumnKey } from './data-table.utils.js';
+import { asEditableDate, isFilterValueEmpty, isPlainObject, isSpecialColumnKey } from './data-table.utils.js';
 
 /** A filter spec compiled from a natural-language query by an AI provider. */
 export interface NlFilterSpec {
@@ -43,6 +43,20 @@ export function parseNlFilterSpec(raw: string, validColumnKeys: readonly string[
     return spec;
 }
 
+/**
+ * The provider's answer holds a `columnFilters` value (not `null`), whatever the parser and hardening keep of it. Used with the hardened spec: a
+ * value they left nothing of (unknown columns, unfit values, a malformed record such as an array) counts as omitted and the user's column filters
+ * stay; an explicit `{}` (kept by both) or no record at all clears them.
+ */
+export function sentColumnFilters(raw: string): boolean {
+    try {
+        const parsed: unknown = JSON.parse(raw);
+        return isPlainObject(parsed) && parsed['columnFilters'] != null;
+    } catch {
+        return false;
+    }
+}
+
 /** A provider that never answers is given up after this long (per request). */
 export const AI_TIMEOUT_MS = 60_000;
 
@@ -75,16 +89,18 @@ export function fitsFilter<T>(column: ColumnDef<T>, value: unknown): boolean {
 
 /**
  * `spec` without the column filters of a column that is not filterable or whose value does not fit its filter (`fitsFilter`); a record this empties
- * is dropped, an explicit empty one (it clears) is kept.
+ * is dropped, an explicit empty one (it clears) is kept. A "no filter" value (`isFilterValueEmpty`: `null`, `''`, `[]`, an empty range) on a
+ * filterable column is the provider saying that column has no filter: it is kept as the column's absence (`{ status: null }` gives `{}`). Like
+ * every answer it then REPLACES both records (D5: the provider is sent the question, not the current filters), so it clears them all.
  */
 export function hardenSpec<T>(spec: NlFilterSpec, columns: readonly ColumnDef<T>[]): NlFilterSpec {
     if (!spec.columnFilters || Object.keys(spec.columnFilters).length === 0) return spec;
     const kept = Object.entries(spec.columnFilters).filter(([key, value]) => {
         const column = columns.find((c) => String(c.accessorKey) === key);
-        return column !== undefined && filterable(column) && fitsFilter(column, value);
+        return column !== undefined && filterable(column) && (isFilterValueEmpty(value) || fitsFilter(column, value));
     });
     const { columnFilters: _, ...rest } = spec;
-    return kept.length > 0 ? { ...rest, columnFilters: Object.fromEntries(kept) } : rest;
+    return kept.length > 0 ? { ...rest, columnFilters: Object.fromEntries(kept.filter(([, value]) => !isFilterValueEmpty(value))) } : rest;
 }
 
 /**

@@ -317,13 +317,13 @@ export class QueryController<T> {
             if (setsColumns) this.host.provider('filters')?.dropPending?.();
             if (setsGlobal || setsColumns) this.host.requestRender(); // the boxes show the model text again (unchanged model: nothing else redraws)
             // Only the parts given, and only when they differ (per key for the column filters): an equal spec writes nothing, resets no page, fires nothing.
+            // An absent key and a "no filter" value (`{ status: null }`, a cleared panel) are equal: `sameFilterValue` reads both as no filter.
             const globalChanged = globalFilter !== undefined && globalFilter !== model.get('globalFilter');
             const current = model.get('columnFilters');
+            const own = (record: Readonly<Record<string, unknown>>, key: string): unknown => (Object.hasOwn(record, key) ? record[key] : undefined);
             const columnsChanged =
                 columnFilters !== undefined &&
-                [...new Set([...Object.keys(current), ...Object.keys(columnFilters)])].some(
-                    (key) => Object.hasOwn(current, key) !== Object.hasOwn(columnFilters, key) || !sameFilterValue(current[key], columnFilters[key]),
-                );
+                [...new Set([...Object.keys(current), ...Object.keys(columnFilters)])].some((key) => !sameFilterValue(own(current, key), own(columnFilters, key)));
             if (!globalChanged && !columnsChanged) return;
             model.batch(() => {
                 if (globalChanged) model.set('globalFilter', globalFilter);

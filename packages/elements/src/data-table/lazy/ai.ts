@@ -8,21 +8,30 @@
  *   cells written; a provider error stops the run and keeps what was written; progress, cancel, concurrency and a row projection are added.
  */
 import type { TemplateResult } from 'lit';
+import type { AiProvider } from '../../shared/ai.js';
 import { interpolate } from '../../shared/interpolate.js';
-import { anySignal, askAi, type FillResult, hardenSpec, nlColumns, parseNlFilterSpec, projectRow, runFill } from '../data-table-ai.js';
+import { anySignal, askAi, type FillResult, hardenSpec, nlColumns, parseNlFilterSpec, projectRow, runFill, sentColumnFilters } from '../data-table-ai.js';
 import type { DataTableCoreHost } from '../data-table-host.js';
 import { renderNlFilter } from '../data-table-nl-filter.js';
+import { warnOncePer } from '../data-table-warn.js';
 import type { DataTableAiFillOptions } from '../data-table.types.js';
 
 /** Progress events are fired at most this often. */
 const PROGRESS_MS = 250;
 
+/** A running NL request: its (trimmed) question, its abort and its promise (what `runAiFilter()` with the same question answers). */
+interface FilterRun {
+    readonly query: string;
+    readonly abort: AbortController;
+    done?: Promise<void>;
+}
+
 export class AiPart<T> {
     private attached = false;
     /** What the box holds. */
     private text = '';
-    /** The running NL request: its (trimmed) question and its abort. */
-    private filterRun: { readonly query: string; readonly abort: AbortController } | undefined;
+    /** The running NL request. */
+    private filterRun: FilterRun | undefined;
     private fillRun: AbortController | undefined;
 
     constructor(private readonly host: DataTableCoreHost<T>) {}
@@ -53,10 +62,14 @@ export class AiPart<T> {
         });
     }
 
-    /** The box's question (Enter, the submit button, `runAiFilter()`): the same question again while it runs does nothing; a changed one replaces it. */
+    /**
+     * The box's question (Enter, the submit button, `runAiFilter()`): the same question again while it runs asks nothing more and settles with the
+     * running one (also when that one is then replaced or cancelled); a changed one replaces it.
+     */
     runBox(): Promise<void> {
         const query = this.text.trim();
-        return !query || this.filterRun?.query === query ? Promise.resolve() : this.filter(query);
+        if (!query) return Promise.resolve();
+        return this.filterRun?.query === query ? (this.filterRun.done ?? Promise.resolve()) : this.filter(query);
     }
 
     cancel(): void {
@@ -64,16 +77,21 @@ export class AiPart<T> {
         this.fillRun?.abort();
     }
 
-    async filter(query: string): Promise<void> {
-        const { config, resolvedLocale: t } = this.host;
-        const provider = config.aiProvider;
-        if (!provider || !query.trim()) return;
+    filter(query: string): Promise<void> {
+        const provider = this.host.config.aiProvider;
+        if (!provider || !query.trim()) return Promise.resolve();
         this.filterRun?.abort.abort();
-        const run = { query: query.trim(), abort: new AbortController() };
+        const run: FilterRun = { query: query.trim(), abort: new AbortController() };
         this.filterRun = run;
-        this.host.requestRender();
-        this.host.announce(t.nlFilterRunning);
+        return (run.done = this.runFilter(provider, query, run));
+    }
+
+    private async runFilter(provider: AiProvider, query: string, run: FilterRun): Promise<void> {
+        const { config, resolvedLocale: t } = this.host;
         try {
+            // Inside the try: whatever throws, the finally below ends the run (the box never stays busy, the same question can be asked again).
+            this.host.requestRender();
+            this.host.announce(t.nlFilterRunning);
             const columns = nlColumns(config.columns);
             const answer = await askAi(provider, { task: 'nl-filter', input: query, context: { columns } }, run.abort.signal);
             run.abort.signal.throwIfAborted(); // replaced, cancelled or detached while the answer came in
@@ -86,9 +104,9 @@ export class AiPart<T> {
             const filters = model.get('columnFilters');
             if (spec.globalFilter !== undefined || spec.columnFilters) {
                 const globalFilter = spec.globalFilter ?? '';
-                // Column filters the provider sent but hardening dropped ALL of count as omitted: the user's column filters stay. Otherwise both
-                // records are replaced (no columnFilters at all, or an explicit `{}`, clears them).
-                const droppedAll = parsed.columnFilters !== undefined && !spec.columnFilters;
+                // Column filters the provider sent but the parser (unknown columns) or hardening (unfit values) dropped ALL of count as omitted: the
+                // user's column filters stay. Otherwise both records are replaced (no columnFilters at all, or an explicit `{}`, clears them).
+                const droppedAll = sentColumnFilters(answer) && !spec.columnFilters;
                 this.host.provider('query')?.applyFilters(droppedAll ? { globalFilter } : { globalFilter, columnFilters: spec.columnFilters ?? {} });
             }
             // An empty spec, or one equal to the current filters (applyFilters wrote nothing and announces nothing): "Filtering…" is not the last word.
@@ -109,6 +127,10 @@ export class AiPart<T> {
         const provider = config.aiProvider;
         const column = config.columns.find((c) => String(c.accessorKey) === columnKey);
         const query = this.host.provider('query');
+        if (provider && !column?.valueSetter) {
+            // A no-op as in Angular (no request, no event), but not a silent one: an unknown or not writable column is the caller's mistake.
+            warnOncePer(this, `ai-fill:${columnKey}`, `[ge-data-table] aiFillColumn("${columnKey}"): ${column ? 'the column has no valueSetter' : 'no such column'}, nothing is filled.`);
+        }
         if (!provider || !column?.valueSetter || !query) return;
         const picked = options.rows === 'selected' ? (this.host.provider('selection')?.selectedRows() ?? []) : options.rows === 'page' ? query.renderedRows() : query.sortedData();
         // writeCells finds a row by id among the rows of `data` (top level): a row it cannot find (a tree child) is left out before any request.
@@ -122,8 +144,11 @@ export class AiPart<T> {
         // Built before this run is published; its listeners on the caller's signal are removed when the run ends.
         const combined = options.signal ? anySignal(abort.signal, options.signal) : { signal: abort.signal, dispose: () => undefined };
         const { signal } = combined;
-        this.fillRun?.abort();
-        this.fillRun = abort;
+        // A fill whose own signal is already aborted never starts (it reports itself cancelled below): it does not replace the running one.
+        if (!options.signal?.aborted) {
+            this.fillRun?.abort();
+            this.fillRun = abort;
+        }
         let result: FillResult;
         let cancelled: boolean;
         try {

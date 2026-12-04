@@ -74,6 +74,24 @@ describe('QueryService wave 7 additions', () => {
         expect(announced).toEqual(['1 result found for "Al"']); // a new global text speaks through the global path (final review 5)
     });
 
+    it('applyFilters reads an absent key and a "no filter" value as equal: nothing written, no page reset (wave 7 ai review 3)', () => {
+        const { query, model, events } = setup();
+        model.set('columnFilters', { team: null }); // a cleared panel
+        const before = model.get('columnFilters');
+        events.length = 0;
+        query.applyFilters({ columnFilters: {} });
+        query.applyFilters({ columnFilters: { team: '', toString: null } });
+        expect(model.get('columnFilters')).toBe(before);
+        expect(model.get('paginationState').pageIndex).toBe(2);
+        expect(events).toEqual([]);
+        model.set('columnFilters', {});
+        query.applyFilters({ columnFilters: { team: [] } });
+        expect(model.get('paginationState').pageIndex).toBe(2);
+        query.applyFilters({ columnFilters: { team: 'y' } }); // a real value still changes
+        expect(model.get('columnFilters')).toEqual({ team: 'y' });
+        expect(model.get('paginationState').pageIndex).toBe(0);
+    });
+
     it('applyFilters writes nothing, resets no page and fires nothing for values equal to the current ones (review)', () => {
         const { query, model, events } = setup();
         model.set('globalFilter', 'Al');

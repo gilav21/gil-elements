@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AiProvider, AiRequest } from '../shared/ai.js';
 import { AiPart } from './lazy/ai.js';
-import { askAi, fitsFilter, hardenSpec, nlColumns, parseNlFilterSpec, projectRow, runFill } from './data-table-ai.js';
+import { askAi, fitsFilter, hardenSpec, nlColumns, parseNlFilterSpec, projectRow, runFill, sentColumnFilters } from './data-table-ai.js';
 import { makeAiProvider } from './data-table-addon-fixtures.js';
 import { createCellWriter } from './data-table-cell-write.js';
 import type { DataTableCoreHost } from './data-table-host.js';
@@ -170,6 +170,22 @@ describe('nlColumns, fitsFilter, hardenSpec, projectRow', () => {
         const dated = [{ accessorKey: 'when', header: 'When', enableFiltering: true, filterComponent: 'ge-data-table-date-filter' }] as ColumnDef<Row>[];
         expect(hardenSpec({ columnFilters: { when: 5 } }, dated)).toEqual({}); // {date: 5} dropped (final review)
         expect(hardenSpec({ columnFilters: {} }, COLUMNS)).toEqual({ columnFilters: {} }); // an explicit empty record is kept: it clears
+    });
+
+    it('keeps a "no filter" value on a filterable column as that column cleared, never on another column (review 3)', () => {
+        const multi = [{ accessorKey: 'status', header: 'Status', enableFiltering: true, filterComponent: 'ge-data-table-multiselect-filter' }] as ColumnDef<Row>[];
+        for (const empty of [null, '', [], { start: null, end: null }]) expect(hardenSpec({ columnFilters: { status: empty } }, multi)).toEqual({ columnFilters: {} });
+        expect(hardenSpec({ columnFilters: { status: null } }, COLUMNS)).toEqual({ columnFilters: {} }); // default text filter
+        expect(hardenSpec({ columnFilters: { status: null, name: null } }, COLUMNS)).toEqual({ columnFilters: {} }); // `name` is not filterable: dropped
+        expect(hardenSpec({ columnFilters: { name: null } }, COLUMNS)).toEqual({});
+        expect(hardenSpec({ columnFilters: { status: 'active', zzz: null } }, COLUMNS)).toEqual({ columnFilters: { status: 'active' } });
+    });
+
+    it('sentColumnFilters: the answer holds a columnFilters value, malformed ones included (review 3)', () => {
+        const sent = ['{"columnFilters":{"zzz":1}}', '{"columnFilters":{"status":null}}', '{"columnFilters":{}}', '{"columnFilters":[]}', '{"columnFilters":["x"]}', '{"columnFilters":"s"}'];
+        expect(sent.map(sentColumnFilters)).toEqual(sent.map(() => true));
+        const none = ['{"globalFilter":"x"}', '{"columnFilters":null}', '[{"columnFilters":{}}]', 'null', '3', 'not json', ''];
+        expect(none.map(sentColumnFilters)).toEqual(none.map(() => false));
     });
 
     it('parseNlFilterSpec keeps an explicit empty columnFilters (it clears), drops an all-unknown one (final review)', () => {
@@ -377,6 +393,43 @@ describe('the AI part: NL filter', () => {
         expect(model.get('columnFilters')).toEqual({ status: 'active' });
     });
 
+    it('column filters the PARSER dropped all of (unknown or not filterable columns) are treated as omitted too: the current column filters stay (review 3)', async () => {
+        const answers = ['{"zzz":1}', '{"name":"Bob"}', '[]', '["x"]', '"status"'].map((columnFilters) => `{"globalFilter":"Bo","columnFilters":${columnFilters}}`);
+        for (const answer of answers) {
+            const { ai, model } = setup({ provider: makeAiProvider(answer).provider });
+            model.set('columnFilters', { status: 'active' });
+            await ai.applyNaturalLanguageFilter('bo');
+            expect(model.get('globalFilter')).toBe('Bo');
+            expect(model.get('columnFilters')).toEqual({ status: 'active' });
+        }
+    });
+
+    it('a null column filter is that column with no filter, and like every answer it replaces both records (D5, review 3)', async () => {
+        const { ai, model, announced } = setup({ provider: makeAiProvider('{"columnFilters":{"status":null}}').provider });
+        model.set('globalFilter', 'bo');
+        model.set('columnFilters', { status: 'active' });
+        await ai.applyNaturalLanguageFilter('show all statuses');
+        expect(model.get('columnFilters')).toEqual({});
+        expect(model.get('globalFilter')).toBe('');
+        expect(announced).not.toContain(t.nlFilterNoChange);
+    });
+
+    it('a throwing announcement still ends the run: the same question can be asked again (review 3)', async () => {
+        const scripted = makeAiProvider('{"globalFilter":"bob"}');
+        const { ai, controller, model } = setup({ provider: scripted.provider });
+        const host = (controller as unknown as { host: { announce: (m: string) => void } }).host;
+        const announce = host.announce;
+        host.announce = () => {
+            throw new Error('no live region');
+        };
+        (controller as unknown as { text: string }).text = 'show bob';
+        await expect(ai.runAiFilter()).rejects.toThrow('no live region');
+        expect((controller as unknown as { filterRun: unknown }).filterRun).toBeUndefined();
+        host.announce = announce;
+        await ai.runAiFilter();
+        expect(model.get('globalFilter')).toBe('bob');
+    });
+
     it('a failure is announced, never thrown, and the running state is reset (Angular B8)', async () => {
         const { ai, announced, controller } = setup({ provider: () => Promise.reject(new Error('boom')) });
         await expect(ai.applyNaturalLanguageFilter('show anything')).resolves.toBeUndefined();
@@ -412,11 +465,15 @@ describe('the AI part: NL filter', () => {
         expect(scripted.requests).toHaveLength(0);
         box.text = '  show bob ';
         const run = ai.runAiFilter();
-        void ai.runAiFilter(); // same question while it runs: nothing
+        let againSettled = false;
+        const again = ai.runAiFilter().then(() => (againSettled = true)); // same question while it runs: no new request
         expect(scripted.requests.map((r) => r.input)).toEqual(['show bob']);
+        await flush();
+        expect(againSettled).toBe(false); // it settles with the running question, not at once (review 3)
         gate.resolve('{"globalFilter":"bob"}');
-        await run;
+        await again;
         expect(model.get('globalFilter')).toBe('bob');
+        await run;
     });
 
     it('cancelAi and detach abort the running question silently', async () => {
@@ -526,14 +583,25 @@ describe('the AI part: AI fill', () => {
         expect(named('ai-fill-complete')).toEqual([{ columnKey: 'note', count: 1, rejected: 0, skipped: 1 }]);
     });
 
-    it('does nothing for a column without a valueSetter or without a provider (Angular)', async () => {
-        const scripted = makeAiProvider('x');
-        const { ai, model, events } = setup({ provider: scripted.provider });
-        await ai.aiFillColumn('name', 'p');
-        await setup().ai.aiFillColumn('note', 'p');
-        expect(model.get('data').map((r) => r.name)).toEqual(['Alice', 'Bob', 'Cyd']);
-        expect(scripted.requests).toEqual([]);
-        expect(events).toEqual([]);
+    it('does nothing for a column without a valueSetter or without a provider (Angular), and warns once for a column it cannot fill (review 3)', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            const scripted = makeAiProvider('x');
+            const { ai, model, events } = setup({ provider: scripted.provider });
+            await ai.aiFillColumn('name', 'p');
+            await ai.aiFillColumn('name', 'p');
+            await ai.aiFillColumn('nope', 'p');
+            await setup().ai.aiFillColumn('note', 'p');
+            expect(model.get('data').map((r) => r.name)).toEqual(['Alice', 'Bob', 'Cyd']);
+            expect(scripted.requests).toEqual([]);
+            expect(events).toEqual([]);
+            expect(warn.mock.calls.map(([m]) => m)).toEqual([
+                '[ge-data-table] aiFillColumn("name"): the column has no valueSetter, nothing is filled.',
+                '[ge-data-table] aiFillColumn("nope"): no such column, nothing is filled.',
+            ]);
+        } finally {
+            warn.mockRestore();
+        }
     });
 
     it('skips the rows the editValidator rejects and counts them (Angular, count = cells written)', async () => {
@@ -604,6 +672,21 @@ describe('the AI part: AI fill', () => {
             { columnKey: 'note', count: 3, rejected: 0, skipped: 0 },
         ]);
         expect(announced.filter((a) => !a.startsWith('Filling'))).toEqual(['3 cells filled']);
+    });
+
+    it('a fill whose signal is already aborted reports itself cancelled and leaves the running fill alone (review 3)', async () => {
+        const gate = deferred<string>();
+        const { ai, named, model } = setup({ provider: () => gate.promise });
+        const running = ai.aiFillColumn('note', 'p');
+        const aborted = new AbortController();
+        aborted.abort();
+        await ai.aiFillColumn('note', 'p2', { signal: aborted.signal });
+        expect(named('ai-fill-complete')).toEqual([{ columnKey: 'note', count: 0, rejected: 0, skipped: 0, cancelled: true }]);
+        expect(ai.busy()).toBe(true);
+        gate.resolve('v');
+        await running;
+        expect(named('ai-fill-complete').at(-1)).toEqual({ columnKey: 'note', count: 3, rejected: 0, skipped: 0 });
+        expect(model.get('data').map((r) => r.note)).toEqual(['v', 'v', 'v']);
     });
 
     it('detach mid-fill writes nothing more and reports nothing', async () => {
