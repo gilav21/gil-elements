@@ -762,6 +762,24 @@ describe('ge-data-table styles and lifecycle', () => {
         }
     });
 
+    it('the pager follows the table locale: its page buttons, rows-per-page and "Page X of Y" (Angular #296)', async () => {
+        const de = { code: 'de', pageLabel: 'Seite', ofLabel: 'von', rowsPerPageLabel: 'Zeilen pro Seite', goToFirstPage: 'Erste Seite', goToPreviousPage: 'Vorherige Seite', goToNextPage: 'Nächste Seite', goToLastPage: 'Letzte Seite' };
+        const table = await mountTable({ data: ROWS, locale: de });
+        const pager = table.querySelector('ge-data-table-pager')!;
+        const names = () => [...pager.shadowRoot!.querySelectorAll('.sr-only')].map((el) => el.textContent?.trim());
+        expect(names()).toEqual(['Erste Seite', 'Vorherige Seite', 'Nächste Seite', 'Letzte Seite']);
+        expect(pager.shadowRoot!.querySelector('.size-label')?.textContent).toBe('Zeilen pro Seite');
+        expect(pager.shadowRoot!.querySelector('.indicator')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Seite 1 von 1');
+
+        // On its own: the `locale` property, with a label set by property winning over it.
+        const own = trackTable(document.createElement('ge-data-table-pager')) as HTMLElement & { locale: unknown; nextLabel: string; updateComplete: Promise<boolean> };
+        own.locale = de;
+        own.nextLabel = 'Weiter';
+        document.body.append(own);
+        await own.updateComplete;
+        expect([...own.shadowRoot!.querySelectorAll('.sr-only')].map((el) => el.textContent?.trim())).toEqual(['Erste Seite', 'Vorherige Seite', 'Weiter', 'Letzte Seite']);
+    });
+
     it.each(['light', 'dark'])('passes axe in %s mode', async (mode) => {
         useTheme(mode);
         const table = await mountTable({ columns: [{ ...COLUMNS[0]!, footer: 'Total' }, COLUMNS[1]!], enableRowSelection: true });

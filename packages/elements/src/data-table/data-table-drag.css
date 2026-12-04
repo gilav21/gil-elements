@@ -44,7 +44,7 @@
     ge-data-table [data-slot="table-cell"][data-flash] {
         --_flash-color: var(--ge-dt-flash-changed, oklch(79.5% 0.184 86.047));
         --_flash: color-mix(in oklab, var(--_flash-color) 20%, transparent);
-        animation: ge-dt-flash var(--ge-dt-flash-ms, 500ms) ease-out;
+        animation: ge-dt-flash calc(var(--ge-dt-flash-ms, 500ms) * var(--motion, 1)) ease-out;
     }
     ge-data-table [data-slot="table-cell"][data-flash="up"] {
         --_flash-color: var(--ge-dt-flash-up, oklch(72.3% 0.219 149.579));
@@ -86,6 +86,12 @@
         from {
             background-color: var(--_flash);
         }
+    }
+    /* `--motion: 0` set by the page (no OS setting): the formatting controller marks the table, and the tint stays the same way. */
+    ge-data-table[data-flash-static] [data-slot="table-cell"][data-flash],
+    ge-data-table[data-flash-static] [data-slot="table-cell"][data-flash][data-flash-again] {
+        animation: none;
+        background-image: linear-gradient(var(--_flash), var(--_flash));
     }
     @media (prefers-reduced-motion: reduce) {
         /* The static tint is a background IMAGE layer: the hover, selected, pinned and range rules set the background COLOUR (with more specificity),

@@ -985,8 +985,7 @@ export class GeDataTable<T = unknown> extends LitElement implements DataTableVie
             ${this.slotted.has('footer') ? html`<div data-slot="data-table-footer-slot">${this.nodes('footer')}</div>` : nothing}
             ${this.showPagination
                 ? html`<ge-data-table-pager .total=${query.totalItems()} .state=${this.store.get('paginationState') as PaginationState} .pageSizeOptions=${this.pageSizeOptions} .showPageSizeSelector=${this.showPageSizeSelector}
-                      .rowsPerPageLabel=${locale.rowsPerPageLabel} .pageLabel=${locale.pageLabel} .ofLabel=${locale.ofLabel} .firstLabel=${locale.goToFirstPage} .previousLabel=${locale.goToPreviousPage}
-                      .nextLabel=${locale.goToNextPage} .lastLabel=${locale.goToLastPage} @pagination-change=${(event: CustomEvent<PaginationState>) => query.changePage(event.detail)}></ge-data-table-pager>`
+                      .locale=${locale} @pagination-change=${(event: CustomEvent<PaginationState>) => query.changePage(event.detail)}></ge-data-table-pager>`
                 : nothing}`;
     }
 }
