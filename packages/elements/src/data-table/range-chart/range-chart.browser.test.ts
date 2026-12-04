@@ -994,6 +994,28 @@ describe('review 11 fixes', () => {
 
     it('keeps a tiny value distinct from 0 in the table', async () => {
         const el = await chart({ categories: ['a', 'b', 'c'], series: [{ name: 'p', values: [0.0000001, -0.0000003, 0] }] });
-        expect(cells(el)).toEqual(['1e-7', '-3e-7', '0']);
+        expect(cells(el)).toEqual(['0.0000001', '-0.0000003', '0']);
+        el.payload = { categories: ['a', 'b', 'c'], series: [{ name: 'p', values: [0.0000014, 0.0000009, -0] }] };
+        await settle(el);
+        expect(cells(el)).toEqual(['0.0000014', '0.0000009', '0']);
+    });
+});
+
+describe('review 12 fixes', () => {
+    it('keeps the inner chart\'s data when only the strings change', async () => {
+        const el = await chart(MULTI);
+        const before = (root(el).querySelector('ge-bar-chart') as HTMLElement & { data: unknown }).data;
+        el.locale = { title: 'Other' };
+        await settle(el);
+        expect((root(el).querySelector('ge-bar-chart') as HTMLElement & { data: unknown }).data).toBe(before);
+        el.seriesIndex = 1;
+        await settle(el);
+        expect((root(el).querySelector('ge-bar-chart') as HTMLElement & { data: unknown }).data).not.toBe(before);
+    });
+
+    it('sets an index past the charted series to the first', async () => {
+        const wide: RangeChartData = { categories: ['a'], series: Array.from({ length: 30 }, (_, i) => ({ name: `S${i + 1}`, values: [i] })) };
+        const el = await chart(wide, 'open series-index="25"');
+        expect(el.seriesIndex).toBe(0);
     });
 });

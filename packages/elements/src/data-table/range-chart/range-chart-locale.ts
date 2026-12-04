@@ -35,7 +35,8 @@ export interface RangeChartLocale {
 }
 
 /**
- * Per-language dictionaries; `en` is the fallback. A plain mutable object: a later locale module adds `he` etc. Resolved like the
+ * Per-language dictionaries; `en` is the fallback. A plain mutable object: a later locale module adds `he` etc. (a dictionary that
+ * leaves keys out is completed once, so replace it rather than edit it). Resolved like the
  * table's (`pickLocale`): the `locale` setting, then the page's `lang`, then `en`, which also fills what a dictionary leaves out.
  */
 export const RANGE_CHART_LOCALES: Record<string, RangeChartLocale | undefined> & { en: RangeChartLocale } = {

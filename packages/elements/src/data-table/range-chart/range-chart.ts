@@ -31,14 +31,22 @@ const stop = (event: Event): void => event.stopPropagation();
 /** A count as the charts write numbers (grouped digits). */
 const count = (n: number): string => formatChartValue(n, { decimals: 0 });
 
-/** A cell value: the charts' way of writing numbers, with significant digits for a tiny one that six decimals would turn into 0. */
-const cell = (value: number): string =>
-    value !== 0 && Math.abs(value) < 0.000_001 ? String(Number(value.toPrecision(6))) : formatChartValue(value, { decimals: 6 });
+const fraction = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 6 });
+
+/**
+ * A cell value, in the charts' en-US style: six decimals from 1 up, six significant digits below 1 (so 0.0000014 and 0.0000009 keep
+ * their digits alike), and a negative zero as 0.
+ */
+const cell = (value: number): string => {
+    const v = value || 0;
+    return Math.abs(v) < 1 ? fraction.format(v) : formatChartValue(v, { decimals: 6 });
+};
 
 /**
  * The dictionary with English for every string that is empty or not a string at all (`null` from a translation file with a gap), as
  * each names something (the dialog, the figure, the table, a series); `code` stays as given (an unnamed dictionary is not English).
- * Built afresh for each render, and only when something needs filling, so a later edit to a dictionary always shows.
+ * Built afresh for each render, and only when something needs filling. (A dictionary that leaves keys out is completed once by
+ * `pickLocale`, which keeps that copy: replace such a dictionary, rather than edit it, to change it.)
  */
 function nonEmpty(t: RangeChartLocale): RangeChartLocale {
     const en = RANGE_CHART_LOCALES.en;
@@ -76,7 +84,7 @@ const seriesName = (t: RangeChartLocale, series: readonly { name: string }[], in
  * @attr {number} series-index - The series the bar and pie chart draw; out of range means the first. A new range keeps it when it has
  * that series and sets it to the first (without `series-change`) when it has not, so it always names the series drawn: a parent that
  * binds it reads it back after a new `payload`. This happens while the dialog is open: an index set while it is closed waits for the
- * next range.
+ * next range. Only the first `CHART_SERIES_CAP` (20) series are charted, so an index past them is set to the first as well.
  * @attr {string} for - Id of a `ge-data-table` in the same document or shadow root, or in an open shadow root inside it: its
  * `range-chart-open` sets `payload` and opens the dialog. When an element with the id sits in this element's own root, only it counts
  * (a same-id table inside some component's shadow root does not). A table inside a closed shadow root is not found; give `payload`
@@ -116,6 +124,17 @@ export class GeDataTableRangeChart extends UiElement {
     private listenedFor = '';
     /** The chartable form of `payload`, kept while `payload` is the same object (see `chartableData`). */
     private view: ({ payload: unknown } & ReturnType<typeof chartableData>) | null = null;
+    /** The arrays the inner chart draws, kept while their inputs are the same, so a render that changes only strings redraws nothing. */
+    private drawnCache: {
+        data: RangeChartData | null;
+        type: RangeChartType;
+        index: number;
+        names: string;
+        pie: ReturnType<typeof pieData> | null;
+        bar: ReturnType<typeof barData>;
+        stacked: ChartSeries[];
+        categories: string[];
+    } | null = null;
     /** The animation frame a resize waits for before measuring (see `updated`). */
     private fitFrame = 0;
     /** Whether focus was in the dialog's body (a switch, the picker, a bar or slice) when the update began; see `keepFocus`. */
@@ -321,7 +340,8 @@ export class GeDataTableRangeChart extends UiElement {
         const type = effectiveChartType(data, this.chartType);
         const index = seriesIndexOf(data, this.seriesIndex);
         const multiple = hasMultipleSeries(data);
-        const pie = type === 'pie' ? pieData(data, index) : null;
+        const drawn = this.drawnOf(t, data, type, index);
+        const pie = drawn.pie;
         const shown = data?.categories.length ?? 0;
         const shownSeries = data?.series.length ?? 0;
         const rowsNote = shown < total ? interpolate(t.cappedNote, { shown: count(shown), total: count(total) }) : '';
@@ -352,7 +372,7 @@ export class GeDataTableRangeChart extends UiElement {
                         @slice-hover=${stop}
                         @segment-click=${stop}
                         role="figure" aria-label=${this.chartLabel(t, data, type, index)} data-slot="range-chart-canvas">
-                        ${this.chart(t, data, type, index, pie)} ${this.dataTable(t, data, type, index, [rowsNote, type === 'stacked' ? seriesNote : ''].filter(Boolean).join(' '))}
+                        ${this.chart(t, type, drawn)} ${this.dataTable(t, data, type, index, [rowsNote, type === 'stacked' ? seriesNote : ''].filter(Boolean).join(' '))}
                     </div>
                     ${rowsNote ? html`<p class="note" data-slot="range-chart-capped">${rowsNote}</p>` : nothing}
                     ${seriesNote ? html`<p class="note" data-slot="range-chart-capped-series">${seriesNote}</p>` : nothing}
@@ -379,14 +399,32 @@ export class GeDataTableRangeChart extends UiElement {
         </div>`;
     }
 
-    private chart(t: RangeChartLocale, data: RangeChartData | null, type: RangeChartType, index: number, pie: ReturnType<typeof pieData> | null): TemplateResult {
+    /** The inner chart's arrays for this data, type and series, the cached ones when nothing they depend on changed. */
+    private drawnOf(t: RangeChartLocale, data: RangeChartData | null, type: RangeChartType, index: number): NonNullable<GeDataTableRangeChart['drawnCache']> {
+        // the stacked legend shows the series' names, an unnamed one's fallback included: they are part of what is drawn
+        const names = type === 'stacked' ? (data?.series ?? []).map((_, i) => seriesName(t, data?.series ?? [], i)).join('\u0000') : '';
+        const cached = this.drawnCache;
+        if (cached && cached.data === data && cached.type === type && cached.index === index && cached.names === names) return cached;
+        this.drawnCache = {
+            data,
+            type,
+            index,
+            names,
+            pie: type === 'pie' ? pieData(data, index) : null,
+            bar: type === 'bar' ? barData(data, index) : [],
+            stacked: type === 'stacked' ? stackedSeries(data).map((s, i) => ({ ...s, name: seriesName(t, data?.series ?? [], i) })) : [],
+            categories: type === 'stacked' ? chartCategories(data) : [],
+        };
+        return this.drawnCache;
+    }
+
+    private chart(t: RangeChartLocale, type: RangeChartType, drawn: NonNullable<GeDataTableRangeChart['drawnCache']>): TemplateResult {
         const heading = this.headingOf(t);
-        if (type === 'pie') return html`<ge-pie-chart heading=${heading} .data=${pie?.data ?? []} .size=${CHART_SIZE}></ge-pie-chart>`;
+        if (type === 'pie') return html`<ge-pie-chart heading=${heading} .data=${drawn.pie?.data ?? []} .size=${CHART_SIZE}></ge-pie-chart>`;
         if (type === 'stacked') {
-            const series: ChartSeries[] = stackedSeries(data).map((s, i) => ({ ...s, name: seriesName(t, data?.series ?? [], i) }));
-            return html`<ge-stacked-bar-chart heading=${heading} .series=${series} .categories=${chartCategories(data)} .height=${CHART_SIZE}></ge-stacked-bar-chart>`;
+            return html`<ge-stacked-bar-chart heading=${heading} .series=${drawn.stacked} .categories=${drawn.categories} .height=${CHART_SIZE}></ge-stacked-bar-chart>`;
         }
-        return html`<ge-bar-chart heading=${heading} .data=${barData(data, index)} .height=${CHART_SIZE}></ge-bar-chart>`;
+        return html`<ge-bar-chart heading=${heading} .data=${drawn.bar} .height=${CHART_SIZE}></ge-bar-chart>`;
     }
 
     private chartLabel(t: RangeChartLocale, data: RangeChartData | null, type: RangeChartType, index: number): string {
