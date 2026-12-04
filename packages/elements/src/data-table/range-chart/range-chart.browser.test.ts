@@ -732,3 +732,93 @@ describe('review 4 fixes', () => {
         expect(rows(el)).toEqual([['a', '0.3'], ['b', '1,234,567.5'], ['c', '-3']]);
     });
 });
+
+describe('review 5 fixes', () => {
+    const bar = (el: GeDataTableRangeChart) => root(el).querySelector('ge-bar-chart') as HTMLElement & { data: { name: string }[] };
+
+    it('charts at most 100 categories, the first ones, and says so', async () => {
+        const big: RangeChartData = { categories: Array.from({ length: 150 }, (_, i) => `r${i}`), series: [{ name: 'S', values: Array.from({ length: 150 }, (_, i) => i) }] };
+        const el = await chart(big);
+        expect(bar(el).data).toHaveLength(100);
+        expect(bar(el).data[99]!.name).toBe('r99');
+        expect(root(el).querySelector('[data-slot="range-chart-capped"]')!.textContent).toBe('Showing the first 100 of 150 rows.');
+        el.payload = MULTI;
+        await settle(el);
+        expect(root(el).querySelector('[data-slot="range-chart-capped"]')).toBeNull();
+    });
+
+    it('draws nothing, without throwing, for a payload property without the payload\'s shape', async () => {
+        const el = await chart({ categories: ['a'], series: [{ name: 'x' }] } as unknown as RangeChartData);
+        expect(bar(el).data).toEqual([]);
+        expect(root(el).querySelector('[data-slot="range-chart-data"]')).toBeNull();
+        el.payload = SINGLE;
+        await settle(el);
+        expect(bar(el).data.map((d) => d.name)).toEqual(['Alice', 'Bob']);
+    });
+
+    it('opens only for the element with the id in its own root when there is one, not a same-id table in a component', async () => {
+        const wrapper = await mount('<div id="grid"></div><div id="widget"></div><ge-data-table-range-chart for="grid"></ge-data-table-range-chart>');
+        const el = wrapper.querySelector<GeDataTableRangeChart>('ge-data-table-range-chart')!;
+        const shadow = wrapper.querySelector('#widget')!.attachShadow({ mode: 'open' });
+        shadow.innerHTML = '<div id="grid"></div>';
+        await settle(el);
+        shadow.querySelector('#grid')!.dispatchEvent(new CustomEvent('range-chart-open', { detail: SINGLE, bubbles: true, composed: true }));
+        await settle(el);
+        expect(el.open).toBe(false);
+        wrapper.querySelector('#grid')!.dispatchEvent(new CustomEvent('range-chart-open', { detail: SINGLE, bubbles: true, composed: true }));
+        await settle(el);
+        expect(el.open).toBe(true);
+    });
+
+    it('keeps a series index set while closed for the next range', async () => {
+        const el = await chart(MULTI);
+        el.open = false;
+        await settle(el);
+        el.seriesIndex = 2;
+        await settle(el);
+        expect(el.seriesIndex).toBe(2);
+        el.payload = { categories: ['a'], series: [{ name: 'A', values: [1] }, { name: 'B', values: [2] }, { name: 'C', values: [3] }] };
+        el.open = true;
+        await settle(el);
+        expect(el.seriesIndex).toBe(2);
+        expect(figure(el).getAttribute('aria-label')).toBe('Chart, Bar chart: C');
+    });
+
+    it('adds its root listener once', async () => {
+        const spy = vi.spyOn(Document.prototype, 'addEventListener');
+        try {
+            const wrapper = await mount('<ge-data-table-range-chart for="t"></ge-data-table-range-chart>');
+            await settle(wrapper.querySelector<GeDataTableRangeChart>('ge-data-table-range-chart')!);
+            expect(spy.mock.calls.filter(([type]) => type === 'range-chart-open')).toHaveLength(1);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('stays scrolling until the content fits with the scrollbar width to spare, so the two states cannot bring each other back', async () => {
+        await page.viewport(330, 400);
+        try {
+            const el = await chart({ categories: ['a', 'b'], series: [{ name: 'S', values: [1, 2] }] }, 'open chart-type="pie"');
+            const scroll = root(el).querySelector<HTMLElement>('[data-slot="range-chart-scroll"]')!;
+            // a classic 16px scrollbar, as on Windows (the test browser hides its scrollbars, so they take no room)
+            const width = scroll.offsetWidth;
+            Object.defineProperty(scroll, 'offsetWidth', { configurable: true, get: () => width });
+            Object.defineProperty(scroll, 'clientWidth', { configurable: true, get: () => (scroll.hasAttribute('data-scroll') ? width - 16 : width) });
+            await frames(3);
+            expect(scroll.hasAttribute('data-scroll')).toBe(true);
+            const content = (scroll.firstElementChild as HTMLElement).offsetHeight;
+            const base = scroll.clientHeight;
+            const at = async (clientHeight: number): Promise<void> => {
+                await page.viewport(330, 400 + clientHeight - base);
+                await frames(3);
+            };
+            // fits only without the scrollbar: leaving would widen a width-bound pie by 16px and bring the scrollbar back
+            await at(content + 8);
+            expect(scroll.hasAttribute('data-scroll')).toBe(true);
+            await at(content + 24);
+            expect(scroll.hasAttribute('data-scroll')).toBe(false);
+        } finally {
+            await page.viewport(1280, 800);
+        }
+    });
+});

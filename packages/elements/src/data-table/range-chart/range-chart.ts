@@ -5,10 +5,12 @@ import type { ChartSeries } from '../../shared/chart/chart.types.js';
 import { formatChartValue } from '../../shared/chart/chart.utils.js';
 import {
     barData,
+    chartableData,
     chartCategories,
     dataTableOf,
     effectiveChartType,
     hasMultipleSeries,
+    isRangeChartData,
     pieData,
     RANGE_CHART_TYPES,
     seriesIndexOf,
@@ -36,7 +38,8 @@ const seriesName = (t: RangeChartLocale, series: readonly { name: string }[], in
  * readout's Chart button is pressed. It imports nothing of the table.
  *
  * Bar and pie chart one series, the first unless the series picker (shown with several series) says otherwise. A pie leaves out
- * negative values and says so. The chart is a named figure with a visually hidden data table of what it draws (at most 50 rows).
+ * negative values and says so. At most `CHART_CATEGORY_CAP` (100) categories are charted, the first ones, and the dialog says so; a
+ * `payload` without the payload's shape draws nothing. The chart is a named figure with a visually hidden data table of what it draws (at most 50 rows).
  *
  * `heading` is not called `title` (Angular's input) because `title` is a native attribute: the browser would show it as a tooltip.
  *
@@ -48,9 +51,12 @@ const seriesName = (t: RangeChartLocale, series: readonly { name: string }[], in
  * @attr {'bar' | 'pie' | 'stacked'} chart-type - The chart drawn. `stacked` with a single series draws a bar chart.
  * @attr {number} series-index - The series the bar and pie chart draw; out of range means the first. A new range keeps it when it has
  * that series and sets it to the first (without `series-change`) when it has not, so it always names the series drawn: a parent that
- * binds it reads it back after a new `payload`.
+ * binds it reads it back after a new `payload`. This happens while the dialog is open: an index set while it is closed waits for the
+ * next range.
  * @attr {string} for - Id of a `ge-data-table` in the same document or shadow root, or in an open shadow root inside it: its
- * `range-chart-open` sets `payload` and opens the dialog. A table inside a closed shadow root is not found; give `payload` and `open` there.
+ * `range-chart-open` sets `payload` and opens the dialog. When an element with the id sits in this element's own root, only it counts
+ * (a same-id table inside some component's shadow root does not). A table inside a closed shadow root is not found; give `payload`
+ * and `open` there.
  * @attr {string} locale - Locale id (or, as a property, a partial dictionary); an unknown id or none means the page's `lang` (`<html lang>`),
  * then `en`, as the table resolves its own, and it follows a later `lang` change.
  * @prop {RangeChartData | null} payload - The categories and series to chart; the table's `RangeChartPayload` fits.
@@ -78,6 +84,10 @@ export class GeDataTableRangeChart extends UiElement {
 
     /** The root node the `for` listener sits on; the table's event bubbles (composed) up to it. */
     private source: Document | ShadowRoot | null = null;
+    /** The `for` the listener was added for, so a second `listen()` for the same root and id (the first update) does nothing. */
+    private listenedFor = '';
+    /** The chartable form of `payload`, kept while `payload` is the same object (see `chartableData`). */
+    private view: { payload: unknown; data: RangeChartData | null; total: number } | null = null;
     /** Watches the page's `lang`, which the strings follow when no `locale` names a dictionary. */
     private langObserver: MutationObserver | null = null;
     /** Watches the chart area and its content box, to make it scroll only when the content does not fit (see `fitScroll`). */
@@ -121,8 +131,10 @@ export class GeDataTableRangeChart extends UiElement {
     protected override willUpdate(changed: PropertyValues<this>): void {
         // A new payload keeps the picked series index when the range has that series, and stores the first when it has not: the stored
         // index is then the one drawn, so a pick of the shown series (the picker fires nothing for its current value) is not lost later.
-        // An index set out of range against the payload is stored as the first too, for the same reason.
-        if ((changed.has('payload') || changed.has('seriesIndex')) && this.payload) this.seriesIndex = seriesIndexOf(this.payload, this.seriesIndex);
+        // An index set out of range against the payload is stored as the first too, for the same reason. Only while open: a closed
+        // dialog's payload is the last range, and an index set ahead of the next one is kept for it.
+        const data = this.chartView.data;
+        if (this.open && data && (changed.has('payload') || changed.has('seriesIndex') || changed.has('open'))) this.seriesIndex = seriesIndexOf(data, this.seriesIndex);
         if (changed.has('for') && this.isConnected) this.listen();
     }
 
@@ -150,22 +162,34 @@ export class GeDataTableRangeChart extends UiElement {
         const scroll = this.observedScroll;
         const content = scroll?.firstElementChild as HTMLElement | null | undefined;
         if (!scroll || !content) return;
-        scroll.toggleAttribute('data-scroll', content.offsetHeight > scroll.clientHeight + 1);
+        // Leaving scroll mode gives the content the scrollbar's width back, which makes a width-bound chart (a narrow pie) up to that
+        // much taller: stay scrolling until the content fits with that room to spare, or each state would bring back the other forever.
+        // While scrolling, the area keeps that room at its end, so it can grow to the height leaving needs (a scroll area grows no taller
+        // than what it holds). An overlay scrollbar takes no width: no room, no difference.
+        const gutter = (): number => scroll.offsetWidth - scroll.clientWidth;
+        const room = scroll.hasAttribute('data-scroll') ? gutter() : 0;
+        const scrolling = content.offsetHeight + room > scroll.clientHeight + 1;
+        scroll.toggleAttribute('data-scroll', scrolling);
+        const keep = scrolling ? gutter() : 0;
+        scroll.style.paddingBlockEnd = keep > 0 ? `${keep}px` : '';
     }
 
     /** Listens on the root node rather than on the table, so a table mounted, replaced or given its id after this element still works. */
     private listen(): void {
+        const root = this.getRootNode();
+        if (this.source && this.source === root && this.listenedFor === this.for) return;
         this.unlisten();
         if (!this.for) return;
-        const root = this.getRootNode();
         if (!(root instanceof Document || root instanceof ShadowRoot)) return;
         this.source = root;
+        this.listenedFor = this.for;
         root.addEventListener('range-chart-open', this.onRangeChartOpen);
     }
 
     private unlisten(): void {
         this.source?.removeEventListener('range-chart-open', this.onRangeChartOpen);
         this.source = null;
+        this.listenedFor = '';
     }
 
     private readonly onRangeChartOpen = (event: Event): void => {
@@ -173,10 +197,12 @@ export class GeDataTableRangeChart extends UiElement {
         // too, while an ancestor that happens to carry the id is not
         const origin = event.composedPath()[0];
         if (!this.for || !(origin instanceof Element) || origin.id !== this.for) return;
-        const detail = (event as CustomEvent<RangeChartData | null>).detail;
-        // a malformed detail (no categories or series array, a series without a values array) would break every render after it
-        if (!detail || !Array.isArray(detail.categories) || !Array.isArray(detail.series)) return;
-        if (!detail.series.every((series) => typeof series === 'object' && series !== null && Array.isArray(series.values))) return;
+        // ids are per root: an element with the id in this element's own root is the one meant, not a same-id table in a component
+        const own = this.source?.getElementById(this.for);
+        if (own && own !== origin) return;
+        const detail: unknown = (event as CustomEvent<unknown>).detail;
+        // a malformed detail (no categories or series array, a series without a values array) opens nothing
+        if (!isRangeChartData(detail)) return;
         this.payload = detail;
         this.setOpen(true);
     };
@@ -190,6 +216,11 @@ export class GeDataTableRangeChart extends UiElement {
     /** The dialog's title: `heading`, else the locale's, else English (an empty title would leave the dialog unnamed and headerless). */
     private headingOf(t: RangeChartLocale): string {
         return this.heading || t.title || RANGE_CHART_LOCALES.en.title;
+    }
+
+    private get chartView(): { data: RangeChartData | null; total: number } {
+        if (!this.view || this.view.payload !== this.payload) this.view = { payload: this.payload, ...chartableData(this.payload) };
+        return this.view;
     }
 
     private get text(): RangeChartLocale {
@@ -228,11 +259,12 @@ export class GeDataTableRangeChart extends UiElement {
     }
 
     private body(t: RangeChartLocale): TemplateResult {
-        const payload = this.payload;
-        const type = effectiveChartType(payload, this.chartType);
-        const index = seriesIndexOf(payload, this.seriesIndex);
-        const multiple = hasMultipleSeries(payload);
-        const pie = type === 'pie' ? pieData(payload, index) : null;
+        const { data, total } = this.chartView;
+        const type = effectiveChartType(data, this.chartType);
+        const index = seriesIndexOf(data, this.seriesIndex);
+        const multiple = hasMultipleSeries(data);
+        const pie = type === 'pie' ? pieData(data, index) : null;
+        const shown = data?.categories.length ?? 0;
         return html`<div class="body" part="body" data-slot="range-chart">
             <div class="controls">
                 <div class="switcher" role="group" aria-label=${t.chartType} data-slot="range-chart-switcher">
@@ -247,21 +279,22 @@ export class GeDataTableRangeChart extends UiElement {
                         >`,
                     )}
                 </div>
-                ${multiple && type !== 'stacked' ? this.seriesPicker(t, index) : nothing}
+                ${multiple && type !== 'stacked' ? this.seriesPicker(t, data, index) : nothing}
             </div>
             <div class="scroll" data-slot="range-chart-scroll">
                 <div class="content">
-                    <div class="canvas" role="figure" aria-label=${this.chartLabel(t, type, index)} data-slot="range-chart-canvas">
-                        ${this.chart(type, index, pie)} ${this.dataTable(t, type, index)}
+                    <div class="canvas" role="figure" aria-label=${this.chartLabel(t, data, type, index)} data-slot="range-chart-canvas">
+                        ${this.chart(t, data, type, index, pie)} ${this.dataTable(t, data, type, index)}
                     </div>
+                    ${shown < total ? html`<p class="note" data-slot="range-chart-capped">${interpolate(t.cappedNote, { shown, total })}</p>` : nothing}
                     ${pie?.droppedNegatives ? html`<p class="note" data-slot="range-chart-note">${t.negativeNote}</p>` : nothing}
                 </div>
             </div>
         </div>`;
     }
 
-    private seriesPicker(t: RangeChartLocale, index: number): TemplateResult {
-        const series = this.payload?.series ?? [];
+    private seriesPicker(t: RangeChartLocale, data: RangeChartData | null, index: number): TemplateResult {
+        const series = data?.series ?? [];
         return html`<div class="series" data-slot="range-chart-series">
             <span id="series-label" class="series-label">${t.series}</span>
             <ge-select
@@ -277,27 +310,26 @@ export class GeDataTableRangeChart extends UiElement {
         </div>`;
     }
 
-    private chart(type: RangeChartType, index: number, pie: ReturnType<typeof pieData> | null): TemplateResult {
-        const heading = this.headingOf(this.text);
+    private chart(t: RangeChartLocale, data: RangeChartData | null, type: RangeChartType, index: number, pie: ReturnType<typeof pieData> | null): TemplateResult {
+        const heading = this.headingOf(t);
         if (type === 'pie') return html`<ge-pie-chart heading=${heading} .data=${pie?.data ?? []} .size=${CHART_SIZE}></ge-pie-chart>`;
         if (type === 'stacked') {
-            const t = this.text;
-            const series: ChartSeries[] = stackedSeries(this.payload).map((s, i) => ({ ...s, name: seriesName(t, this.payload?.series ?? [], i) }));
-            return html`<ge-stacked-bar-chart heading=${heading} .series=${series} .categories=${chartCategories(this.payload)} .height=${CHART_SIZE}></ge-stacked-bar-chart>`;
+            const series: ChartSeries[] = stackedSeries(data).map((s, i) => ({ ...s, name: seriesName(t, data?.series ?? [], i) }));
+            return html`<ge-stacked-bar-chart heading=${heading} .series=${series} .categories=${chartCategories(data)} .height=${CHART_SIZE}></ge-stacked-bar-chart>`;
         }
-        return html`<ge-bar-chart heading=${heading} .data=${barData(this.payload, index)} .height=${CHART_SIZE}></ge-bar-chart>`;
+        return html`<ge-bar-chart heading=${heading} .data=${barData(data, index)} .height=${CHART_SIZE}></ge-bar-chart>`;
     }
 
-    private chartLabel(t: RangeChartLocale, type: RangeChartType, index: number): string {
-        const series = this.payload?.series ?? [];
+    private chartLabel(t: RangeChartLocale, data: RangeChartData | null, type: RangeChartType, index: number): string {
+        const series = data?.series ?? [];
         // the names the picker, the legend and the data table show, an unnamed series' fallback included
         const shown = type === 'stacked' ? series.map((_, i) => i) : series.length > 0 ? [index] : [];
         const named = shown.map((i) => seriesName(t, series, i)).join(', ');
         return interpolate(named ? t.chartLabel : t.chartLabelNoSeries, { title: this.headingOf(t), type: t[type], series: named });
     }
 
-    private dataTable(t: RangeChartLocale, type: RangeChartType, index: number): TemplateResult | typeof nothing {
-        const table = dataTableOf(this.payload, type, index);
+    private dataTable(t: RangeChartLocale, data: RangeChartData | null, type: RangeChartType, index: number): TemplateResult | typeof nothing {
+        const table = dataTableOf(data, type, index);
         if (table.rows.length === 0) return nothing;
         const caption = table.rows.length < table.total ? interpolate(t.dataTableCapped, { shown: table.rows.length, total: table.total }) : t.dataTable;
         // the wrapper is what is clipped: a table box does not shrink below its content

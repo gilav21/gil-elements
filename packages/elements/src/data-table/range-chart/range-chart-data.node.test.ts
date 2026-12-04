@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { RangeChartPayload } from '../data-table.types.js';
 import {
     barData,
+    CHART_CATEGORY_CAP,
+    chartableData,
     chartCategories,
     dataTableOf,
     effectiveChartType,
     hasMultipleSeries,
+    isRangeChartData,
     pieData,
     seriesIndexOf,
     stackedSeries,
@@ -51,6 +54,23 @@ describe('the chart data (Angular data-table-range-chart spec 87-141)', () => {
         expect(chartCategories(null)).toEqual([]);
         expect(hasMultipleSeries(null)).toBe(false);
         expect(dataTableOf(null, 'bar')).toEqual({ columns: [], rows: [], total: 0 });
+    });
+
+    it('recognises the payload\'s shape', () => {
+        expect(isRangeChartData({ categories: [], series: [] })).toBe(true);
+        expect(isRangeChartData({ categories: ['a'], series: [{ name: 'S', values: [1] }] })).toBe(true);
+        for (const bad of [null, undefined, 1, 'x', {}, { categories: ['a'] }, { series: [] }, { categories: ['a'], series: [{ name: 'x' }] }, { categories: [], series: [null] }]) {
+            expect(isRangeChartData(bad)).toBe(false);
+        }
+    });
+
+    it('cuts a payload to its first categories, the values with them, and keeps a small one as it is', () => {
+        const payload = { categories: ['a', 'b', 'c'], series: [{ name: 'S', values: [1, 2, 3] }] };
+        expect(chartableData(payload, 5)).toEqual({ data: payload, total: 3 });
+        expect(chartableData(payload, 5).data).toBe(payload);
+        expect(chartableData(payload, 2)).toEqual({ data: { categories: ['a', 'b'], series: [{ name: 'S', values: [1, 2] }] }, total: 3 });
+        expect(chartableData({ categories: ['a'] })).toEqual({ data: null, total: 0 });
+        expect(CHART_CATEGORY_CAP).toBe(100);
     });
 
     it('builds no data table for a payload without series, whatever the type', () => {

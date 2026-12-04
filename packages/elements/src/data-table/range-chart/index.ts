@@ -1,12 +1,17 @@
 export { GeDataTableRangeChart } from './range-chart.js';
 export {
     barData,
+    CHART_CATEGORY_CAP,
+    chartableData,
     chartCategories,
+    DATA_TABLE_ROW_CAP,
     dataTableOf,
     effectiveChartType,
     hasMultipleSeries,
+    isRangeChartData,
     pieData,
     RANGE_CHART_TYPES,
+    seriesIndexOf,
     stackedSeries,
     type RangeChartData,
     type RangeChartType,

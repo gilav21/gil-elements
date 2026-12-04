@@ -13,6 +13,8 @@ export interface RangeChartLocale {
     series: string;
     /** Name of a series that has none (a column with an empty header), in the picker, the stacked legend and the data table; `{n}` is its 1-based number. */
     seriesFallback: string;
+    /** Shown under the chart when the range has more categories than are charted; `{shown}` and `{total}` are filled in. */
+    cappedNote: string;
     /** Shown under a pie whose series has negative values, which a pie cannot draw. */
     negativeNote: string;
     /** Accessible name of the chart; `{title}`, `{type}` and `{series}` (the charted series names) are filled in. */
@@ -42,6 +44,7 @@ export const RANGE_CHART_LOCALES: Record<string, RangeChartLocale | undefined> &
         chartType: 'Chart type',
         series: 'Series',
         seriesFallback: 'Series {n}',
+        cappedNote: 'Showing the first {shown} of {total} rows.',
         negativeNote: 'Negative values are left out of the pie.',
         chartLabel: '{title}, {type} chart: {series}',
         chartLabelNoSeries: '{title}, {type} chart',

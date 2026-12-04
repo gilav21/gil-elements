@@ -17,6 +17,35 @@ export const RANGE_CHART_TYPES: readonly RangeChartType[] = ['bar', 'pie', 'stac
 /** At most this many rows go into the visually hidden data table; a range is usually small, a whole column is not. */
 export const DATA_TABLE_ROW_CAP = 50;
 
+/** At most this many categories are charted: a bar per row of a whole column would freeze the page and could not be read anyway. */
+export const CHART_CATEGORY_CAP = 100;
+
+/** Whether a value has the payload's shape: a categories array, and a series array whose entries each carry a values array. */
+export function isRangeChartData(value: unknown): value is RangeChartData {
+    if (typeof value !== 'object' || value === null) return false;
+    const { categories, series } = value as Partial<RangeChartData>;
+    return (
+        Array.isArray(categories) &&
+        Array.isArray(series) &&
+        series.every((entry: unknown) => typeof entry === 'object' && entry !== null && Array.isArray((entry as { values?: unknown }).values))
+    );
+}
+
+/**
+ * What the dialog charts: the payload when it has the payload's shape (anything else is null, which draws nothing), cut to its first
+ * `cap` categories (each series' values with them), and how many categories it had.
+ */
+export function chartableData(payload: unknown, cap = CHART_CATEGORY_CAP): { data: RangeChartData | null; total: number } {
+    if (!isRangeChartData(payload)) return { data: null, total: 0 };
+    const total = payload.categories.length;
+    const limit = Math.max(0, cap);
+    if (total <= limit) return { data: payload, total };
+    return {
+        data: { categories: payload.categories.slice(0, limit), series: payload.series.map((series) => ({ name: series.name, values: series.values.slice(0, limit) })) },
+        total,
+    };
+}
+
 /** A value the charts can draw: a missing or non-finite one (`NaN`, `Infinity`, a stray string) is 0, as Angular's `?? 0` for a missing one. */
 const finite = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
