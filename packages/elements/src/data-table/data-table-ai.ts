@@ -112,6 +112,13 @@ export function hardenSpec<T>(spec: NlFilterSpec, columns: readonly ColumnDef<T>
  * - a sent record nothing of which survived leaves every column filter as it is: the result has no `columnFilters`.
  * An answer with nothing usable applies nothing (`{}`). This is the spec the `nl-filter` event reports and `applyFilters` receives.
  */
+/** A held value's copy, equal by content and not by reference: `applyFilters` counts the SAME array or object as a change (it may be mutated in place). */
+const copyOf = (value: unknown): unknown => {
+    if (Array.isArray(value)) return [...value];
+    if (value instanceof Date) return new Date(value.getTime());
+    return isPlainObject(value) ? { ...value } : value;
+};
+
 export function nlApplied(parsed: NlFilterSpec, hardened: NlFilterSpec, sent: boolean, current: Readonly<Record<string, unknown>>): NlFilterSpec {
     if (hardened.globalFilter === undefined && !hardened.columnFilters) return {};
     const globalFilter = hardened.globalFilter ?? '';
@@ -120,7 +127,7 @@ export function nlApplied(parsed: NlFilterSpec, hardened: NlFilterSpec, sent: bo
     const asked = parsed.columnFilters ?? {};
     const held = Object.keys(asked)
         .filter((key) => !Object.hasOwn(kept, key) && !isFilterValueEmpty(asked[key]) && Object.hasOwn(current, key))
-        .map((key) => [key, current[key]] as const);
+        .map((key) => [key, copyOf(current[key])] as const);
     // fromEntries: own properties only, a `__proto__` column cannot rewrite the prototype.
     return { globalFilter, columnFilters: Object.fromEntries([...held, ...Object.entries(kept)]) };
 }

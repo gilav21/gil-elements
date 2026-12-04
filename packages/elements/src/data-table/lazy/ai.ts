@@ -162,16 +162,16 @@ export class AiPart<T> {
                 signal,
                 ask: (row) =>
                     askAi(provider, { task: 'table-fill', input: JSON.stringify(projectRow(row, options.inputColumns, read)), prompt, context: { column: column.header } }, signal),
-                write: (batch) =>
-                    this.host
-                        .writeCells(
-                            batch.map(({ row, value }) => {
-                                const rowId = query.rowId(row);
-                                return { target: { rowIndex: drawn.get(rowId) ?? -1, columnKey, rowId }, value };
-                            }),
-                            { emitEdit: true },
-                        )
-                        .map((r) => r.status),
+                // The column is read again per batch: one whose valueSetter went away mid-run (new `columns`) is skipped before writeCells, which
+                // would fire `cell-edit` for a value it then cannot write (that is the editor's contract, not a fill's).
+                write: (batch) => {
+                    if (!this.host.config.columns.find((c) => String(c.accessorKey) === columnKey)?.valueSetter) return batch.map(() => 'skipped' as const);
+                    const requests = batch.map(({ row, value }) => {
+                        const rowId = query.rowId(row);
+                        return { target: { rowIndex: drawn.get(rowId) ?? -1, columnKey, rowId }, value };
+                    });
+                    return this.host.writeCells(requests, { emitEdit: true }).map((r) => r.status);
+                },
                 progress: (done) => {
                     const now = Date.now();
                     if (done === total || now - lastProgress >= PROGRESS_MS) {

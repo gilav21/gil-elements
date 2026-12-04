@@ -170,8 +170,7 @@ export function createCellWriter<T>(ports: CellWritePorts<T>): CellWriter<T> {
         const results: CellWriteResult<T>[] = snapshot.map(() => ({ status: 'skipped' }));
         const pending: { at: number; item: Pending<T> }[] = [];
         snapshot.forEach(({ target, value, column, row }, at) => {
-            // A column without a valueSetter cannot be written (commit would skip it): no validation, no cell-edit for a value never applied.
-            if (!column?.valueSetter || row === undefined) return;
+            if (!column || row === undefined) return;
             const oldValue = ports.cellValue(row, column);
             const verdict = column.editValidator?.(value, row) ?? true;
             if (verdict !== true) {

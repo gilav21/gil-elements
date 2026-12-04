@@ -192,6 +192,10 @@ describe('nlColumns, fitsFilter, hardenSpec, projectRow', () => {
         expect(applied({ globalFilter: 'b', columnFilters: { status: 'bad' } }, { globalFilter: 'b' })).toEqual({ globalFilter: 'b' }); // all dropped: kept
         expect(applied({ globalFilter: 'b' }, { globalFilter: 'b' }, true)).toEqual({ globalFilter: 'b' }); // the parser dropped all (unknown columns)
         expect(applied({ columnFilters: { status: 'bad' } }, {})).toEqual({});
+        // a held value is a copy: equal, never the same array (applyFilters would count the same array as a change) (review 6)
+        const held = nlApplied({ columnFilters: { status: 'bad', name: 'bob' } }, { columnFilters: { name: 'bob' } }, true, current).columnFilters?.['status'];
+        expect(held).toEqual(['active']);
+        expect(held).not.toBe(current.status);
         const proto = nlApplied({ columnFilters: { ['__proto__']: 1, a: 'b' } }, { columnFilters: { a: 'b' } }, true, JSON.parse('{"__proto__":{"polluted":1}}'));
         expect(Object.hasOwn(proto.columnFilters ?? {}, '__proto__')).toBe(true);
         expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
@@ -460,6 +464,20 @@ describe('the AI part: NL filter', () => {
         await ai.applyNaturalLanguageFilter('active, note hi');
         expect(model.get('columnFilters')).toEqual({ status: 'active', note: 'hi' });
         expect(named('nl-filter')).toEqual([{ query: 'active, note hi', spec: { globalFilter: '', columnFilters: { status: 'active', note: 'hi' } } }]);
+    });
+
+    it('an answer whose kept parts equal the current filters and whose dropped column is held changes nothing: page kept, "no change" said (review 6)', async () => {
+        const columns = COLUMNS.map((c) =>
+            c.accessorKey === 'status' ? { ...c, filterComponent: 'ge-data-table-multiselect-filter' } : c.accessorKey === 'note' ? { ...c, enableFiltering: true } : c,
+        );
+        const { ai, model, announced } = setup({ columns, pageSize: 1, provider: makeAiProvider('{"columnFilters":{"status":"active","note":"x"}}').provider });
+        model.set('columnFilters', { status: ['active'], note: 'x' });
+        model.set('paginationState', { pageIndex: 1, pageSize: 1 });
+        const before = model.get('columnFilters');
+        await ai.applyNaturalLanguageFilter('active with note x');
+        expect(model.get('columnFilters')).toBe(before);
+        expect(model.get('paginationState').pageIndex).toBe(1);
+        expect(announced).toEqual([t.nlFilterRunning, t.nlFilterNoChange]);
     });
 
     it('a null column filter is that column with no filter, and like every answer it replaces both records (D5, review 3)', async () => {
@@ -767,6 +785,20 @@ describe('the AI part: AI fill', () => {
         await running;
         expect(named('ai-fill-complete').at(-1)).toEqual({ columnKey: 'note', count: 3, rejected: 0, skipped: 0 });
         expect(model.get('data').map((r) => r.note)).toEqual(['v', 'v', 'v']);
+    });
+
+    it('a column whose valueSetter goes away mid-run: the rest is skipped, no cell-edit for a value never written (review 6)', async () => {
+        const gate = deferred<string>();
+        let calls = 0;
+        const { ai, config, named, model } = setup({ provider: () => (++calls === 2 ? gate.promise : 'v') });
+        const run = ai.aiFillColumn('note', 'p');
+        await flush();
+        (config as { columns: ColumnDef<Row>[] }).columns = COLUMNS.map((c) => (c.accessorKey === 'note' ? { accessorKey: 'note', header: 'Note' } : c));
+        gate.resolve('w');
+        await run;
+        expect(named('cell-edit')).toHaveLength(1); // the first row only, written before the change
+        expect(model.get('data').map((r) => r.note)).toEqual(['v', '', '']);
+        expect(named('ai-fill-complete')).toEqual([{ columnKey: 'note', count: 1, rejected: 0, skipped: 2 }]);
     });
 
     it('detach mid-fill writes nothing more and reports nothing', async () => {
