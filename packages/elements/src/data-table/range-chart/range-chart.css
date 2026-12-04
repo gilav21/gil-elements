@@ -66,10 +66,13 @@ ge-dialog-content::part(panel) {
     width: 100%;
     min-height: 260px;
 }
+/*
+ * Centred, but not capped: the pie caps its own circle at its size, and from 640px its legend sits beside the circle, so a box as wide
+ * as the circle would push the legend out of it.
+ */
 .canvas ge-pie-chart {
-    display: block;
-    margin-inline: auto;
-    max-width: 280px;
+    display: flex;
+    justify-content: center;
 }
 .note {
     margin: 0;

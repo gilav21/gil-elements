@@ -11,6 +11,8 @@ export interface RangeChartLocale {
     chartType: string;
     /** Label of the series picker (bar and pie chart one series). */
     series: string;
+    /** Name of a series that has none (a column with an empty header), in the picker, the stacked legend and the data table; `{n}` is its 1-based number. */
+    seriesFallback: string;
     /** Shown under a pie whose series has negative values, which a pie cannot draw. */
     negativeNote: string;
     /** Accessible name of the chart; `{title}`, `{type}` and `{series}` (the charted series names) are filled in. */
@@ -39,6 +41,7 @@ export const RANGE_CHART_LOCALES: Record<string, RangeChartLocale | undefined> &
         stacked: 'Stacked',
         chartType: 'Chart type',
         series: 'Series',
+        seriesFallback: 'Series {n}',
         negativeNote: 'Negative values are left out of the pie.',
         chartLabel: '{title}, {type} chart: {series}',
         chartLabelNoSeries: '{title}, {type} chart',

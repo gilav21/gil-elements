@@ -567,3 +567,80 @@ describe('for', () => {
         expect(button.contains(deepActive()) || button.shadowRoot!.contains(deepActive())).toBe(true);
     });
 });
+
+describe('review 2 fixes', () => {
+    const picker = (el: GeDataTableRangeChart) => root(el).querySelector<HTMLElement & { value: unknown }>('ge-select')!;
+    const headers = (el: GeDataTableRangeChart) => [...root(el).querySelectorAll('[data-slot="range-chart-data"] thead th')].map((th) => th.textContent);
+    const three = (tag: string): RangeChartData => ({
+        categories: ['a'],
+        series: [{ name: `${tag}1`, values: [1] }, { name: `${tag}2`, values: [2] }, { name: `${tag}3`, values: [3] }],
+    });
+
+    it('stores the first series when a new range lacks the picked one, so the series drawn is the one kept for the next range', async () => {
+        const el = await chart(three('A'));
+        const picks: number[] = [];
+        el.addEventListener('series-change', (event) => picks.push((event as CustomEvent<number>).detail));
+        el.seriesIndex = 2;
+        await settle(el);
+        el.payload = { categories: ['a'], series: [{ name: 'B1', values: [1] }, { name: 'B2', values: [2] }] };
+        await settle(el);
+        expect(el.seriesIndex).toBe(0);
+        expect(picker(el).value).toBe(0);
+        el.payload = three('C');
+        await settle(el);
+        expect(el.seriesIndex).toBe(0);
+        expect(headers(el)).toEqual(['Category', 'C1']);
+        expect(picks).toEqual([]);
+    });
+
+    it('keeps the pie\'s legend inside the canvas beside the circle on a wide viewport, with long names', async () => {
+        const long: RangeChartData = {
+            categories: Array.from({ length: 6 }, (_, i) => `A rather long category name number ${i + 1}`),
+            series: [{ name: 'S', values: [1, 2, 3, 4, 5, 6] }],
+        };
+        const el = await chart(long, 'open chart-type="pie"');
+        const pie = root(el).querySelector<HTMLElement>('ge-pie-chart')!;
+        const canvas = figure(el).getBoundingClientRect();
+        const svg = pie.shadowRoot!.querySelector('svg')!.getBoundingClientRect();
+        const legend = pie.shadowRoot!.querySelector('.legend')!.getBoundingClientRect();
+        expect(legend.left).toBeGreaterThanOrEqual(svg.right - 1);
+        expect(legend.right).toBeLessThanOrEqual(canvas.right + 1);
+        expect(svg.left).toBeGreaterThanOrEqual(canvas.left - 1);
+        expect(svg.width).toBeGreaterThan(200);
+        const scroller = root(el).querySelector<HTMLElement>('[data-slot="range-chart-scroll"]')!;
+        expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth);
+    });
+
+    it('follows a page lang change while open', async () => {
+        const before = document.documentElement.lang;
+        RANGE_CHART_LOCALES['he'] = { ...RANGE_CHART_LOCALES.en, code: 'he', title: 'תרשים' } as typeof RANGE_CHART_LOCALES.en;
+        try {
+            document.documentElement.lang = 'en';
+            const el = await chart(MULTI);
+            expect(panel(el)!.getAttribute('aria-label')).toBe('Chart');
+            document.documentElement.lang = 'he';
+            await frames(1);
+            await settle(el);
+            expect(panel(el)!.getAttribute('aria-label')).toBe('תרשים');
+        } finally {
+            document.documentElement.lang = before;
+            delete RANGE_CHART_LOCALES['he'];
+        }
+    });
+
+    it('names a series without a name by its number in the picker, the stacked legend and the data table', async () => {
+        const el = await chart({ categories: ['a'], series: [{ name: '', values: [1] }, { name: 'Q2', values: [2] }] });
+        const select = picker(el);
+        await userEvent.click(select.shadowRoot!.querySelector('ge-select-trigger')!.shadowRoot!.querySelector('button')!);
+        await settle(el);
+        expect([...select.shadowRoot!.querySelectorAll('ge-select-item')].map((i) => i.textContent!.trim())).toEqual(['Series 1', 'Q2']);
+        await userEvent.keyboard('{Escape}');
+        await settle(el);
+        expect(headers(el)).toEqual(['Category', 'Series 1']);
+        el.chartType = 'stacked';
+        await settle(el);
+        expect(headers(el)).toEqual(['Category', 'Series 1', 'Q2']);
+        const stacked = root(el).querySelector('ge-stacked-bar-chart') as HTMLElement & { series: { name: string }[] };
+        expect(stacked.series.map((s) => s.name)).toEqual(['Series 1', 'Q2']);
+    });
+});

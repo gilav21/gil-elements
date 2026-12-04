@@ -25,6 +25,10 @@ const CHART_SIZE = 280;
 
 const stop = (event: Event): void => event.stopPropagation();
 
+/** A series' name, or the numbered fallback for one without (a column with an empty header). */
+const seriesName = (t: RangeChartLocale, series: readonly { name: string }[], index: number): string =>
+    series[index]?.name || interpolate(t.seriesFallback, { n: index + 1 });
+
 /**
  * A dialog that charts a data-table range selection: bar, pie or (with several series) stacked bars. Give it the table's
  * `range-chart-open` detail as `payload` and open it, or set `for` to the table's id and it does both itself when the range
@@ -41,9 +45,12 @@ const stop = (event: Event): void => event.stopPropagation();
  * @attr {boolean} open - Whether the dialog is showing.
  * @attr {string} heading - Dialog title; defaults to the locale's "Chart".
  * @attr {'bar' | 'pie' | 'stacked'} chart-type - The chart drawn. `stacked` with a single series draws a bar chart.
- * @attr {number} series-index - The series the bar and pie chart draw; out of range means the first.
- * @attr {string} for - Id of a `ge-data-table` in the same document or shadow root: its `range-chart-open` sets `payload` and opens the dialog.
- * @attr {string} locale - Locale id (or, as a property, a partial dictionary); an unknown id or none means the page's `lang` (`<html lang>`), then `en`, as the table resolves its own.
+ * @attr {number} series-index - The series the bar and pie chart draw; out of range means the first. A new range keeps it when it has
+ * that series and sets it to the first (without `series-change`) when it has not, so it always names the series drawn.
+ * @attr {string} for - Id of a `ge-data-table` in the same document or shadow root, or in an open shadow root inside it: its
+ * `range-chart-open` sets `payload` and opens the dialog. A table inside a closed shadow root is not found; give `payload` and `open` there.
+ * @attr {string} locale - Locale id (or, as a property, a partial dictionary); an unknown id or none means the page's `lang` (`<html lang>`),
+ * then `en`, as the table resolves its own, and it follows a later `lang` change.
  * @prop {RangeChartData | null} payload - The categories and series to chart; the table's `RangeChartPayload` fits.
  * @csspart body - The wrapper of the switcher, the chart and the note (Angular's `class` input lands here).
  */
@@ -69,6 +76,8 @@ export class GeDataTableRangeChart extends UiElement {
 
     /** The root node the `for` listener sits on; the table's event bubbles (composed) up to it. */
     private source: Document | ShadowRoot | null = null;
+    /** Watches the page's `lang`, which the strings follow when no `locale` names a dictionary. */
+    private langObserver: MutationObserver | null = null;
 
     constructor() {
         super();
@@ -85,15 +94,24 @@ export class GeDataTableRangeChart extends UiElement {
         super.connectedCallback();
         this.dataset.slot = 'data-table-range-chart';
         this.listen();
+        const html = this.ownerDocument?.documentElement;
+        if (html && typeof MutationObserver === 'function') {
+            this.langObserver = new MutationObserver(() => this.requestUpdate());
+            this.langObserver.observe(html, { attributes: true, attributeFilter: ['lang'] });
+        }
     }
 
     override disconnectedCallback(): void {
         super.disconnectedCallback();
         this.unlisten();
+        this.langObserver?.disconnect();
+        this.langObserver = null;
     }
 
     protected override willUpdate(changed: PropertyValues<this>): void {
-        // a new payload keeps the picked series index; `seriesIndexOf` clamps it to the new range when it no longer exists
+        // A new payload keeps the picked series index when the range has that series, and stores the first when it has not: the stored
+        // index is then the one drawn, so a pick of the shown series (the picker fires nothing for its current value) is not lost later.
+        if (changed.has('payload') && this.payload) this.seriesIndex = seriesIndexOf(this.payload, this.seriesIndex);
         if (changed.has('for') && this.isConnected) this.listen();
     }
 
@@ -203,7 +221,7 @@ export class GeDataTableRangeChart extends UiElement {
                 aria-labelledby="series-label"
                 position="popper"
                 .options=${series.map((_, i) => i)}
-                .displayWith=${(option: unknown) => series[option as number]?.name ?? ''}
+                .displayWith=${(option: unknown) => seriesName(t, series, option as number)}
                 .value=${live(index)}
                 @value-change=${this.onSeriesChange}
                 @input=${stop}
@@ -216,7 +234,8 @@ export class GeDataTableRangeChart extends UiElement {
         const heading = this.heading || this.text.title;
         if (type === 'pie') return html`<ge-pie-chart heading=${heading} .data=${pie?.data ?? []} .size=${CHART_SIZE}></ge-pie-chart>`;
         if (type === 'stacked') {
-            const series: ChartSeries[] = stackedSeries(this.payload);
+            const t = this.text;
+            const series: ChartSeries[] = stackedSeries(this.payload).map((s, i) => ({ ...s, name: seriesName(t, this.payload?.series ?? [], i) }));
             return html`<ge-stacked-bar-chart heading=${heading} .series=${series} .categories=${chartCategories(this.payload)} .height=${CHART_SIZE}></ge-stacked-bar-chart>`;
         }
         return html`<ge-bar-chart heading=${heading} .data=${barData(this.payload, index)} .height=${CHART_SIZE}></ge-bar-chart>`;
@@ -239,7 +258,7 @@ export class GeDataTableRangeChart extends UiElement {
             <thead>
                 <tr>
                     <th scope="col">${t.category}</th>
-                    ${table.columns.map((name) => html`<th scope="col">${name}</th>`)}
+                    ${table.columns.map((name, i) => html`<th scope="col">${name || interpolate(t.seriesFallback, { n: (type === 'stacked' ? i : index) + 1 })}</th>`)}
                 </tr>
             </thead>
             <tbody>
