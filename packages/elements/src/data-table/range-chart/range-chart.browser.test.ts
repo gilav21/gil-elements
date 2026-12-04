@@ -928,3 +928,43 @@ describe('review 9 fixes', () => {
         expect(caption(el)).toBe('Chart data — Showing the first 20 of 25 columns.');
     });
 });
+
+describe('review 10 fixes', () => {
+    it('keeps the inner charts\' events inside', async () => {
+        const el = await chart(MULTI);
+        const leaked: string[] = [];
+        const names = ['bar-click', 'bar-hover', 'slice-click', 'slice-hover', 'segment-click'];
+        const record = (event: Event): void => void leaked.push(event.type);
+        for (const name of names) document.addEventListener(name, record);
+        try {
+            const bar = root(el).querySelector('ge-bar-chart')!.shadowRoot!.querySelector<SVGGElement>('.bar')!;
+            bar.focus();
+            await userEvent.click(bar);
+            await settle(el);
+            expect(leaked).toEqual([]);
+        } finally {
+            for (const name of names) document.removeEventListener(name, record);
+        }
+    });
+
+    it('reflects the stored series index to its attribute', async () => {
+        const el = await chart(MULTI, 'open series-index="1"');
+        expect(el.getAttribute('series-index')).toBe('1');
+        el.payload = SINGLE;
+        await settle(el);
+        expect(el.getAttribute('series-index')).toBe('0');
+    });
+
+    it('shows a later edit to a complete dictionary', async () => {
+        const before = RANGE_CHART_LOCALES.en.title;
+        try {
+            const el = await chart(MULTI);
+            RANGE_CHART_LOCALES.en.title = 'Graph';
+            el.requestUpdate();
+            await settle(el);
+            expect(panel(el)!.getAttribute('aria-label')).toBe('Graph');
+        } finally {
+            RANGE_CHART_LOCALES.en.title = before;
+        }
+    });
+});

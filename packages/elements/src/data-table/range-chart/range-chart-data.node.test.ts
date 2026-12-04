@@ -83,6 +83,8 @@ describe('the chart data (Angular data-table-range-chart spec 87-141)', () => {
         expect(chartableData(payload, Number.NaN, Number.NaN)).toEqual({ data: payload, total: 2, seriesTotal: 3 });
         expect(chartableData(payload, 1.7, 1.2).data).toEqual({ categories: ['a'], series: [{ name: 'S1', values: [1] }] });
         expect(dataTableOf(payload, 'bar', 0, Number.NaN).rows).toHaveLength(2);
+        expect(chartableData(payload, null as never, null as never)).toEqual({ data: payload, total: 2, seriesTotal: 3 });
+        expect(dataTableOf(payload, 'bar', 0, null as never).rows).toHaveLength(2);
     });
 
     it('builds no data table for a payload without series, whatever the type', () => {

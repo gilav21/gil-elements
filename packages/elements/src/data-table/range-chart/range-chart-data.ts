@@ -23,8 +23,8 @@ export const CHART_CATEGORY_CAP = 100;
 /** At most this many series (columns) are charted, picked from and tabled, for the same reason across a wide range. */
 export const CHART_SERIES_CAP = 20;
 
-/** A cap as a whole count: a negative one is 0, and one that is not a number at all (`NaN`) is `fallback`. */
-const capOf = (cap: number, fallback: number): number => (Number.isNaN(cap) ? fallback : Math.max(0, Math.floor(cap)));
+/** A cap as a whole count: a negative one is 0, and anything that is not a number (`NaN`, `null`) is `fallback`. */
+const capOf = (cap: unknown, fallback: number): number => (typeof cap !== 'number' || Number.isNaN(cap) ? fallback : Math.max(0, Math.floor(cap)));
 
 /** Whether a value has the payload's shape: a categories array, and a series array whose entries each carry a values array. */
 export function isRangeChartData(value: unknown): value is RangeChartData {

@@ -39,6 +39,8 @@ const filled = new WeakMap<RangeChartLocale, { en: RangeChartLocale; result: Ran
  */
 function nonEmpty(t: RangeChartLocale): RangeChartLocale {
     const en = RANGE_CHART_LOCALES.en;
+    // a dictionary with nothing to fill is used as it is, so a later edit to it shows
+    if (!Object.entries(t).some(([key, value]) => key !== 'code' && value === '')) return t;
     const known = filled.get(t);
     if (known?.en === en) return known.result;
     const result = { ...t };
@@ -64,7 +66,8 @@ const seriesName = (t: RangeChartLocale, series: readonly { name: string }[], in
  *
  * @fires open-change - The user closed the dialog, or `for`'s table opened it; `detail` is the new state. Setting `open` yourself does not fire it.
  * @fires chart-type-change - The user picked another chart type; `detail` is the type.
- * @fires series-change - The user picked another series for the bar and pie chart; `detail` is its index.
+ * @fires series-change - The user picked another series for the bar and pie chart; `detail` is its index. The inner charts' own events
+ * (`bar-click`, `slice-hover` and the like) stay inside, as the dialog's and the picker's do.
  * @attr {boolean} open - Whether the dialog is showing.
  * @attr {string} heading - Dialog title; defaults to the locale's "Chart".
  * @attr {'bar' | 'pie' | 'stacked'} chart-type - The chart drawn. `stacked` with a single series draws a bar chart (Bar shown pressed) and
@@ -93,7 +96,7 @@ export class GeDataTableRangeChart extends UiElement {
         open: { type: Boolean, reflect: true },
         heading: {},
         chartType: { attribute: 'chart-type', reflect: true },
-        seriesIndex: { type: Number, attribute: 'series-index' },
+        seriesIndex: { type: Number, attribute: 'series-index', reflect: true },
         for: {},
         locale: {},
     };
@@ -340,7 +343,14 @@ export class GeDataTableRangeChart extends UiElement {
             </div>
             <div class="scroll" data-slot="range-chart-scroll">
                 <div class="content">
-                    <div class="canvas" role="figure" aria-label=${this.chartLabel(t, data, type, index)} data-slot="range-chart-canvas">
+                    <div
+                        class="canvas"
+                        @bar-click=${stop}
+                        @bar-hover=${stop}
+                        @slice-click=${stop}
+                        @slice-hover=${stop}
+                        @segment-click=${stop}
+                        role="figure" aria-label=${this.chartLabel(t, data, type, index)} data-slot="range-chart-canvas">
                         ${this.chart(t, data, type, index, pie)} ${this.dataTable(t, data, type, index, [rowsNote, type === 'stacked' ? seriesNote : ''].filter(Boolean).join(' '))}
                     </div>
                     ${rowsNote ? html`<p class="note" data-slot="range-chart-capped">${rowsNote}</p>` : nothing}
