@@ -108,7 +108,7 @@ function relsXml(): string {
 function workbookXml(sheetName: string): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="${escapeXml(sheetName)}" sheetId="1" r:id="rId1"/></sheets>
+<sheets><sheet name="${escapeXml(escapeXstring(sheetName))}" sheetId="1" r:id="rId1"/></sheets>
 </workbook>`;
 }
 
@@ -153,9 +153,15 @@ function stylesXml(): string {
 /** `xml:space="preserve"` when the text starts or ends with whitespace or holds a line break: Excel trims it otherwise. */
 function textElement(s: string): string {
   const space = /^\s|\s$|[\r\n]/.test(s) ? ' xml:space="preserve"' : '';
-  // Excel reads `_xHHHH_` in text as the character U+HHHH; a literal one keeps its underscore escaped (`_x005F_`), as Excel writes it. A
-  // lookahead, so two sequences sharing an underscore (`_x0041_x0042_`) are both escaped.
-  return `<t${space}>${escapeXml(s.replace(/_(?=x[0-9A-Fa-f]{4}_)/g, '_x005F_'))}</t>`;
+  return `<t${space}>${escapeXml(escapeXstring(s))}</t>`;
+}
+
+/**
+ * Excel reads `_xHHHH_` in text and in attribute strings (ST_Xstring) as the character U+HHHH; a literal one keeps its underscore escaped
+ * (`_x005F_`), as Excel writes it. A lookahead, so two sequences sharing an underscore (`_x0041_x0042_`) are both escaped.
+ */
+function escapeXstring(s: string): string {
+  return s.replace(/_(?=x[0-9A-Fa-f]{4}_)/g, '_x005F_');
 }
 
 function sharedStringsXml(strings: readonly string[], references: number): string {
@@ -178,6 +184,11 @@ function dateSerial(date: Date): number | null {
   const wall = Date.UTC(year, date.getMonth(), date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds());
   if (wall < FIRST_SAFE_DATE) return null;
   return wall / 86_400_000 + 25_569;
+}
+
+/** Whether `date` is written as an Excel date (1900-03-01 to 9999-12-31, local time); any other Date is written as its ISO text. */
+export function isExcelDate(date: Date): boolean {
+  return dateSerial(date) !== null;
 }
 
 /** Collects the shared strings: each distinct text once, in first-use order, and how many cells reference one. */

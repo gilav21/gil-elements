@@ -246,6 +246,7 @@ describe('generateXlsx (node, independent reader)', () => {
         expect(sanitizeSheetName('History')).toBe('Sheet1'); // reserved by Excel (export review 4)
         expect(sanitizeSheetName('hIsToRy')).toBe('Sheet1');
         expect(sanitizeSheetName('History 2')).toBe('History 2');
+        expect(workbook('Q_x0031_')).toContain('<sheet name="Q_x005F_x0031_"'); // Excel decodes _xHHHH_ in the name too (export review 5)
     });
 
     it('keeps every part well formed for hostile strings (tag balancer)', () => {

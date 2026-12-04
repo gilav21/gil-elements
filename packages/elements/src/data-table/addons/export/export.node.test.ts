@@ -306,11 +306,30 @@ describe('export addon: rows, columns and data', () => {
         expect((typedCell('2024-02-29') as Date).getDate()).toBe(29);
         expect(typedCell('2024-02-29T10:00:00Z')).toBeInstanceOf(Date);
         expect(typedCell('12')).toBeUndefined();
-        expect((typedCell('0050-06-15') as Date).getFullYear()).toBe(50); // not 1950 (export review 4)
-        expect((typedCell('0050-06-15') as Date).getDate()).toBe(15);
-        expect(typedCell('0050-02-29')).toBeUndefined(); // year 50 is no leap year (1950 neither, but 0048 is)
-        expect((typedCell('0048-02-29') as Date).getMonth()).toBe(1);
+        // A date Excel cannot show keeps the exported text, never a 1900s date or a UTC timestamp (export review 4 and 5).
+        expect(typedCell('0050-06-15')).toBeUndefined();
+        expect(typedCell('1850-06-01')).toBeUndefined();
+        expect(typedCell('1900-02-28')).toBeUndefined();
+        expect((typedCell('1900-03-01') as Date).getFullYear()).toBe(1900);
+        expect((typedCell('9999-12-31') as Date).getFullYear()).toBe(9999);
+        expect(typedCell(new Date(1850, 5, 1))).toBeUndefined();
+        const late = new Date(2000, 0, 1);
+        late.setFullYear(10_000);
+        expect(typedCell(late)).toBeUndefined();
         expect(typedCell(null)).toBeUndefined();
+    });
+
+    it('keeps the text of a date-only string whose local midnight a DST change skips, not a date at 01:00 (export review 5)', () => {
+        const tz = process.env.TZ;
+        process.env.TZ = 'America/Sao_Paulo'; // DST began at midnight on 2018-11-04
+        try {
+            expect(new Date(2018, 10, 4).getHours()).toBe(1); // the zone took effect
+            expect(typedCell('2018-11-04')).toBeUndefined();
+            expect((typedCell('2018-11-05') as Date).getHours()).toBe(0);
+        } finally {
+            if (tz === undefined) delete process.env.TZ;
+            else process.env.TZ = tz;
+        }
     });
 
     it('bolds no row without a header, and none with boldHeader: false', async () => {

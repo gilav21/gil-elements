@@ -4,7 +4,7 @@
  */
 import { resolveAddonLocale } from '../../../shared/addon-locale.js';
 import { CSV_BOM, toCsv } from '../../../shared/csv.js';
-import { generateXlsx, type XlsxCell } from '../../../shared/xlsx.js';
+import { generateXlsx, isExcelDate, type XlsxCell } from '../../../shared/xlsx.js';
 import type { DataTableAddon, DataTableAddonHost } from '../../data-table-addon-kit.js';
 import type { QueryService } from '../../data-table-providers.js';
 import type { ColumnDef, DataTableExportQuery } from '../../data-table.types.js';
@@ -145,17 +145,17 @@ function isoDate(value: string): Date | null {
         date = new Date(0);
         date.setFullYear(year, month, day);
         date.setHours(0, 0, 0, 0);
+        if (date.getHours() !== 0) return null; // local midnight skipped by a DST change: no Date says this day without an hour, keep the text
     }
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** The typed cell of a raw value, or undefined to keep the exported text. */
+/** The typed cell of a raw value, or undefined to keep the exported text (also for a date Excel cannot show: before 1900-03-01, after 9999). */
 export function typedCell(raw: unknown): XlsxCell | undefined {
     if (typeof raw === 'number') return Number.isFinite(raw) ? raw : undefined;
     if (typeof raw === 'boolean') return raw;
-    if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? undefined : raw;
-    if (typeof raw === 'string') return isoDate(raw) ?? undefined;
-    return undefined;
+    const date = raw instanceof Date ? raw : typeof raw === 'string' ? isoDate(raw) : null;
+    return date && isExcelDate(date) ? date : undefined;
 }
 
 function abortReason(signal: AbortSignal | undefined): unknown {
