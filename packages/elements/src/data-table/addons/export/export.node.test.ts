@@ -260,7 +260,7 @@ describe('export addon: rows, columns and data', () => {
         try {
             await t.api.toCsv();
             expect(timer).not.toHaveBeenCalled();
-            expect(post).toHaveBeenCalledTimes(2);
+            expect(post).toHaveBeenCalledTimes(3); // before each of the three chunks, the first too (review 8)
         } finally {
             timer.mockRestore();
             post.mockRestore();
@@ -332,6 +332,14 @@ describe('export addon: rows, columns and data', () => {
         const late = new Date(2000, 0, 1);
         late.setFullYear(10_000);
         expect(typedCell(late)).toBeUndefined();
+        // A number Excel would change keeps its text: over 15 integer digits, or above Excel's largest (review 8).
+        expect(typedCell(1234567890123456)).toBeUndefined();
+        expect(typedCell(-1234567890123456)).toBeUndefined();
+        expect(typedCell(123456789012345)).toBe(123456789012345);
+        expect(typedCell(1.5e308)).toBeUndefined();
+        expect(typedCell(1e21)).toBe(1e21);
+        expect(typedCell(1200)).toBe(1200);
+        expect(typedCell(0.1 + 0.2)).toBe(0.1 + 0.2); // a fraction's float noise may go
         expect(typedCell(null)).toBeUndefined();
     });
 

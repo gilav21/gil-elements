@@ -211,6 +211,23 @@ describe('generateXlsx (node, independent reader)', () => {
         expect(stringsOf(generateXlsx([[Number.POSITIVE_INFINITY]]))).toContain('<t>Infinity</t>');
     });
 
+    it('bolds a date in a bold first row, keeping its date format (review 8)', () => {
+        const sheet = sheetOf(generateXlsx([[new Date(2024, 1, 29), new Date(2024, 1, 29, 6, 0), 'x'], [new Date(2024, 1, 29)]]));
+        expect(sheet).toContain('<c r="A1" s="4"><v>45351</v></c>');
+        expect(sheet).toContain('<c r="B1" s="5"><v>45351.25</v></c>');
+        expect(sheet).toContain('<c r="A2" s="2"><v>45351</v></c>');
+        expect(sheetOf(generateXlsx([[new Date(2024, 1, 29)]], { boldFirstRow: false }))).toContain('<c r="A1" s="2">');
+        const styles = parts(generateXlsx([['x']])).get('xl/styles.xml') ?? '';
+        expect(styles).toContain('<cellXfs count="6">');
+        expect(styles).toContain('<xf numFmtId="14" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>');
+    });
+
+    it('keeps a carriage return as _x000D_, which an XML parser would turn into a line feed (review 8)', () => {
+        const ss = stringsOf(generateXlsx([['a\r\nb', 'c\rd']]));
+        expect(ss).toContain('<t xml:space="preserve">a_x000D_\nb</t>');
+        expect(ss).toContain('<t xml:space="preserve">c_x000D_d</t>');
+    });
+
     it('writes a date before 1900-03-01 (Excel calendar bug) and an invalid date as text', () => {
         const ss = stringsOf(generateXlsx([[new Date(Date.UTC(1900, 0, 1)), new Date(Number.NaN)]]));
         expect(ss).toContain('<t>1900-01-01T00:00:00.000Z</t>');

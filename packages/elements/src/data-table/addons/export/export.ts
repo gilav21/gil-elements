@@ -102,7 +102,10 @@ declare module '../../data-table-events.js' {
 export const CSV_MIME = 'text/csv;charset=utf-8;';
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-/** Rows per `exportData` call; between two the export yields to the event loop, so the busy overlay paints on a large export. */
+/**
+ * Rows per `exportData` call. Before each the export yields to the event loop: input and an abort run, and the busy overlay paints when
+ * a frame is due, so a large export does not freeze the page.
+ */
 export const EXPORT_CHUNK_ROWS = 5000;
 
 /** How long the object URL lives after the click: revoking it at once cancels the download in Safari and some Firefox builds (Angular B1). */
@@ -171,9 +174,25 @@ function isoDate(value: string): Date | null {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** The typed cell of a raw value, or undefined to keep the exported text (also for a date Excel cannot show: before 1900-03-01, after 9999). */
+/** The significant digits of `n` as JavaScript prints it (`1.2e+21` has 2, `1234567890123456` 16, `1200` 2). */
+function significantDigits(n: number): number {
+    const mantissa = String(Math.abs(n)).split('e')[0] ?? '';
+    return mantissa.replace('.', '').replace(/^0+/, '').replace(/0+$/, '').length;
+}
+
+/** Excel's largest number; a bigger one makes it repair the file. */
+const EXCEL_MAX_NUMBER = 9.99999999999999e307;
+
+/**
+ * The typed cell of a raw value, or undefined to keep the exported text: also for a date Excel cannot show (before 1900-03-01, after
+ * 9999), a number above Excel's largest, and an integer of more than 15 digits (an id: Excel keeps 15 significant digits and would
+ * change the last ones; a fraction's 16th digit is float noise and may go).
+ */
 export function typedCell(raw: unknown): XlsxCell | undefined {
-    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : undefined;
+    if (typeof raw === 'number') {
+        if (!Number.isFinite(raw) || Math.abs(raw) > EXCEL_MAX_NUMBER) return undefined;
+        return Number.isInteger(raw) && significantDigits(raw) > 15 ? undefined : raw;
+    }
     if (typeof raw === 'boolean') return raw;
     const date = raw instanceof Date ? raw : typeof raw === 'string' ? isoDate(raw) : null;
     return date && isExcelDate(date) ? date : undefined;
@@ -369,10 +388,8 @@ class TableExporter<T> {
         }
         const grid: XlsxCell[][] = request.includeHeaders === false ? [] : query.exportData({ ...options, includeHeaders: true }, [], columns);
         for (let start = 0; start < rows.length; start += EXPORT_CHUNK_ROWS) {
-            if (start > 0) {
-                await yieldTask();
-                this.check(request.signal);
-            }
+            await yieldTask(); // the first chunk too: the busy label set in this task gets its chance to paint
+            this.check(request.signal);
             const chunk = rows.slice(start, start + EXPORT_CHUNK_ROWS);
             const cells = query.exportData({ ...options, includeHeaders: false }, chunk, columns);
             for (const [i, line] of cells.entries()) grid.push(typed ? this.typedLine(query, columns, chunk[i] as T, line) : line);

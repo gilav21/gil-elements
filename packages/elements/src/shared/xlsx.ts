@@ -121,10 +121,12 @@ function workbookRelsXml(): string {
 </Relationships>`;
 }
 
-/** Cell styles: 0 plain, 1 bold, 2 date (built-in format 14), 3 date and time (built-in format 22). */
+/** Cell styles: 0 plain, 1 bold, 2 date (built-in format 14), 3 date and time (built-in format 22), 4 and 5 the same two bold. */
 const STYLE_BOLD = 1;
 const STYLE_DATE = 2;
 const STYLE_DATE_TIME = 3;
+const STYLE_BOLD_DATE = 4;
+const STYLE_BOLD_DATE_TIME = 5;
 
 function stylesXml(): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -141,11 +143,13 @@ function stylesXml(): string {
 <border><left/><right/><top/><bottom/><diagonal/></border>
 </borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="4">
+<cellXfs count="6">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 <xf numFmtId="22" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="14" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
+<xf numFmtId="22" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
 </cellXfs>
 </styleSheet>`;
 }
@@ -153,7 +157,8 @@ function stylesXml(): string {
 /** `xml:space="preserve"` when the text starts or ends with whitespace or holds a line break: Excel trims it otherwise. */
 function textElement(s: string): string {
   const space = /^\s|\s$|[\r\n]/.test(s) ? ' xml:space="preserve"' : '';
-  return `<t${space}>${escapeXml(escapeXstring(s))}</t>`;
+  // A carriage return as `_x000D_` (as Excel writes it): XML reads a raw CR, alone or before LF, as LF.
+  return `<t${space}>${escapeXml(escapeXstring(s).replaceAll('\r', '_x000D_'))}</t>`;
 }
 
 /**
@@ -222,7 +227,8 @@ function cellXml(ref: string, value: XlsxCell, bold: boolean, strings: SharedStr
   if (value instanceof Date) {
     const serial = dateSerial(value);
     if (serial === null) return textCell(ref, Number.isNaN(value.getTime()) ? String(value) : value.toISOString(), style, strings);
-    return `<c r="${ref}" s="${serial % 1 === 0 ? STYLE_DATE : STYLE_DATE_TIME}"><v>${serial}</v></c>`;
+    const dateStyle = serial % 1 === 0 ? (bold ? STYLE_BOLD_DATE : STYLE_DATE) : bold ? STYLE_BOLD_DATE_TIME : STYLE_DATE_TIME;
+    return `<c r="${ref}" s="${dateStyle}"><v>${serial}</v></c>`;
   }
   return textCell(ref, String(value), style, strings);
 }
