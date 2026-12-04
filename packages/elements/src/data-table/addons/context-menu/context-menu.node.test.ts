@@ -2,14 +2,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ContextMenuItem } from '../../../context-menu/context-menu.js';
 import { AddonSet, type DataTableAddonHost } from '../../data-table-addon-kit.js';
-import { DOM_PROTOCOL } from '../../data-table-host.js';
+import { DOM_PROTOCOL, TEXT_FIELD as CORE_TEXT_FIELD } from '../../data-table-host.js';
 import { DATA_TABLE_LOCALES } from '../../data-table.locales.js';
 import type { CellActionSlot, HeaderActionSlot } from '../../data-table-providers.js';
 import type { CellRange, ColumnDef, SortDirection } from '../../data-table.types.js';
 import { contextMenuAddon } from './context-menu.js';
 import { buildColumnMenuItems, type ColumnMenuServices, type ContextMenuLabels } from './context-menu-items.js';
 import { isCellInRange, normalizeCellRange } from '../../data-table-range.js';
-import { anchorLeft, buttonAnchor, CELL_SELECTOR, COLUMN, inCellRange, isMenuKey, keyboardAnchor, rangeTakesHold, ROW_INDEX, ROW_SELECTOR, TABLE_OWNED_COLUMNS } from './context-menu-gesture.js';
+import { anchorLeft, buttonAnchor, CELL_SELECTOR, COLUMN, inCellRange, isMenuKey, keyboardAnchor, rangeTakesHold, ROW_INDEX, ROW_SELECTOR, TABLE_OWNED_COLUMNS, TEXT_FIELD } from './context-menu-gesture.js';
 import { SPECIAL_COLUMN_KEYS } from '../../data-table.utils.js';
 
 type Row = { id: string; name: string };
@@ -315,5 +315,9 @@ describe('the DOM protocol', () => {
 
     it('knows the same table-owned columns as the core (repeated: the addon may not import data-table.utils.ts for real)', () => {
         expect([...TABLE_OWNED_COLUMNS].sort()).toEqual([...SPECIAL_COLUMN_KEYS].sort());
+    });
+
+    it('knows the same text fields as the core', () => {
+        expect(TEXT_FIELD).toBe(CORE_TEXT_FIELD);
     });
 });

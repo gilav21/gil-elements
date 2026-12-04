@@ -4,13 +4,14 @@
  * DOM; here every case runs on the table itself.
  */
 import axe from 'axe-core';
+import { html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import type { ContextMenuHost } from '../../../context-menu/context-menu.js';
 import type { GeDataTable } from '../../data-table.js';
 import { axProps, axTree, cellAt, headCell, mountTable, q, qa, SAMPLE_ROWS, send, settle, type SampleRow } from '../../data-table-fixtures.js';
 import { emulateTouch, frames, mouseDrag, parkMouse, press, scrollGrid, touchDrag, touchLongPress, touchTap, withRtl, withTheme } from '../../data-table-input-fixtures.js';
-import type { RowActionContext } from '../../data-table.types.js';
+import type { ColumnDef, RowActionContext } from '../../data-table.types.js';
 import { ownCellAt } from './context-menu-gesture.js';
 import { contextMenuAddon, type ContextMenuItem, type ContextMenuOptions } from './define.js';
 
@@ -887,5 +888,75 @@ describe('review 3 (PR #79)', () => {
         await userEvent.click(headButton(table, 'name'));
         await frames(2);
         expect(labelsOf(builtMenu('column')!).slice(0, 2)).toEqual(['Sort Ascending', 'Down']);
+    });
+});
+
+describe('review 4 (PR #79): the browser keeps its menu on text fields, links and focus-keeping widgets', () => {
+    const gesture = (el: Element): boolean => el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true, clientX: 30, clientY: 30 }));
+    const withControls: ColumnDef<SampleRow>[] = [
+        {
+            accessorKey: 'name',
+            header: 'Name',
+            width: '260px',
+            cellRenderer: ({ row }) => html`<input aria-label="name" .value=${row.name} /><a href="#x">link</a><button type="button">go</button><span data-table-keeps-focus><span class="kept">kept</span></span>`,
+        },
+        { accessorKey: 'age', header: 'Age', width: '120px' },
+    ];
+
+    it.each(['input', 'a', '.kept'])('a right click on a cell\'s %s is the browser\'s: no menu, no event, no focus move', async (selector) => {
+        const table = await mount({ rowActions: ROW_ITEMS }, { columns: withControls });
+        const heard = events(table, 'row-menu-open');
+        const native = nativeMenus();
+        try {
+            const target = cellAt(table, 1, 'name')!.querySelector(selector)!;
+            await rightClick(target);
+            expect(builtMenu('row')?.open ?? false).toBe(false);
+            expect(heard).toHaveLength(0);
+            expect(native.reached).toHaveLength(1);
+            if (selector !== '.kept') expect(deepActive()).toBe(target); // the field keeps the focus its press gave it
+        } finally {
+            native.stop();
+        }
+    });
+
+    it('a right click on a button in a cell opens the menu but leaves the grid focus where it was (the button\'s own, as for a press)', async () => {
+        const table = await mount({ rowActions: ROW_ITEMS }, { columns: withControls });
+        const button = cellAt(table, 1, 'name')!.querySelector('button')!;
+        await rightClick(button);
+        const menu = builtMenu('row')!;
+        expect(menu.open).toBe(true);
+        await focusedItem(menu);
+        await press('{Escape}');
+        await frames(2);
+        expect(deepActive()).toBe(button); // the focus the menu returns is the button's, not moved to its cell
+    });
+
+    it('rowsOnly false: the floating-filter row and the header filter panel are no column header', async () => {
+        const menu = ownMenu();
+        leftovers.push(menu);
+        const columns: ColumnDef<SampleRow>[] = [
+            { accessorKey: 'name', header: 'Name', width: '200px', enableFiltering: true },
+            { accessorKey: 'age', header: 'Age', width: '120px', enableFiltering: true, filterComponent: 'x-unused-filter' }, // draws the header filter panel
+        ];
+        const table = await mount({ menu, rowsOnly: false }, { columns, enableFloatingFilters: true, enableFiltering: true });
+        const heard = events(table, 'header-context-menu');
+        const native = nativeMenus();
+        try {
+            await rightClick(table.querySelector('[data-kind="filter"] ge-input')!);
+            const filterCell = table.querySelector('[data-kind="filter"] [data-slot="table-head"]')!;
+            gesture(filterCell); // a floating-filter cell outside its input: not a header either
+            const panel = headCell(table, 'age').querySelector('[data-slot="data-table-filter-panel"]');
+            expect(panel).not.toBeNull();
+            gesture(panel!);
+            await frames(2);
+            expect(menu.open).toBe(false);
+            expect(heard).toHaveLength(0);
+            expect(native.reached).toHaveLength(3);
+            await rightClick(headCell(table, 'name'));
+            expect(heard).toHaveLength(1);
+            expect(heard[0]!.detail.column).toMatchObject({ id: 'name', name: 'Name' });
+        } finally {
+            native.stop();
+        }
     });
 });

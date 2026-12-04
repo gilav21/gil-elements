@@ -13,8 +13,27 @@ export const COLUMN = 'data-column';
 /** A data row (not one of its cells; group headers, detail, empty, footer and spacer rows carry no index). */
 export const ROW_SELECTOR = `[${ROW_INDEX}]:not([${COLUMN}])`;
 export const CELL_SELECTOR = `[${COLUMN}][${ROW_INDEX}]`;
-/** A data column's header: not a special column's (`_selection`, `_expander`, `_actions` carry `data-special`), and the trailing border filler is `role="presentation"`. */
-export const HEADER_SELECTOR = '[data-slot="table-head"][role="columnheader"]:not([data-special])';
+/**
+ * A data column's header: not a special column's (`_selection`, `_expander`, `_actions` carry `data-special`), the trailing border filler is
+ * `role="presentation"`, and a floating-filter cell (same slot and role) carries no `data-column-id`.
+ */
+export const HEADER_SELECTOR = '[data-slot="table-head"][role="columnheader"][data-column-id]:not([data-special])';
+/** The core's `TEXT_FIELD` (`data-table-host.ts`), repeated: a node test keeps the two equal. */
+export const TEXT_FIELD = 'input:not([type="checkbox"], [type="radio"], [type="button"]), textarea, select, [contenteditable]:not([contenteditable="false"])';
+/**
+ * A gesture on one of these inside the table is the browser's (paste, spelling, open link): a text field (a renderer's, a floating filter's),
+ * a link, or a widget that owns its input (`data-table-keeps-focus`: the header filter panel, a consumer's).
+ */
+export const BROWSER_OWNED = `${TEXT_FIELD}, a[href], [data-table-keeps-focus]`;
+
+/** Whether a node of `path` (innermost first, through open shadow roots) inside `root`, before `root` itself, matches `selector`. */
+export function onPath(root: Element, path: readonly EventTarget[], selector: string): boolean {
+    for (const node of path) {
+        if (node === root) return false;
+        if (node instanceof Element && node.matches(selector)) return true;
+    }
+    return false;
+}
 
 /** This table's drawn cell at `address` (not a cell of a table nested in one of its rows), or null. */
 export function ownCellAt(root: Element, address: CellAddress): HTMLElement | null {

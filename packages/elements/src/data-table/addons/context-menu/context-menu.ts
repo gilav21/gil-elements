@@ -16,6 +16,7 @@ import type { ColumnDef, RowActionContext } from '../../data-table.types.js';
 import { buildColumnMenuItems, type ContextMenuLabels } from './context-menu-items.js';
 import {
     anchorLeft,
+    BROWSER_OWNED,
     buttonAnchor,
     CELL_SELECTOR,
     cellAddress,
@@ -26,6 +27,7 @@ import {
     KEYBOARD_ORIGIN_MS,
     keyboardAnchor,
     ownClosest,
+    onPath,
     rangeTakesHold,
     ROW_SELECTOR,
     TABLE_OWNED_COLUMNS,
@@ -313,6 +315,8 @@ export const contextMenuAddon = defineAddon<ContextMenuOptions, unknown>('contex
         const menu = boundMenu();
         // Both modes: a touch hold the range selection takes (an unselected data cell while range selection is on) opens no menu.
         if (gesture.viaTouch && rangeHold) return false;
+        // A text field, a link or a focus-keeping widget (the header filter panel) keeps the browser's menu.
+        if (onPath(root, gesture.path, BROWSER_OWNED)) return false;
         const rowEl = ownClosest(root, gesture.target, ROW_SELECTOR);
         if (rowEl) return openForRow(gesture, rowEl, menu);
         return menu ? openForHeader(gesture, menu) : false;
@@ -346,9 +350,9 @@ export const contextMenuAddon = defineAddon<ContextMenuOptions, unknown>('contex
             if (rowMenu) showRowMenu(rowMenu, anchor, context);
             else if (menu) showAt(menu, anchor, node ? { ...node, row } : row);
         };
-        // Both modes move the grid focus to the cell (Angular only in custom mode); the table's own columns keep it where it is. The menu opens after
-        // the scroll that focus may cause, which would close it.
-        if (cell && !TABLE_OWNED_COLUMNS.has(cell.columnKey) && interaction) {
+        // Both modes move the grid focus to the cell (Angular only in custom mode); the table's own columns, and a control in the cell (as for a
+        // press on one, the control's own), keep it where it is. The menu opens after the scroll that focus may cause, which would close it.
+        if (cell && !TABLE_OWNED_COLUMNS.has(cell.columnKey) && !onPath(root, gesture.path, TOUCH_CONTROLS) && interaction) {
             interaction.focusCell(cell.rowIndex, cell.columnKey);
             afterScroll(open);
         } else open();

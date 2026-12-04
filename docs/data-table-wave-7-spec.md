@@ -204,6 +204,7 @@ All values are estimates before any build; the one measured fact is the xlsx sou
 - The core tap-focus check's `active !== null` is implied by `inMenu(active)` (redundant).
 - Chromium's touch emulation sends a held link (`<a>`) a click with no `touchend` before it, so `swallowReleaseClick` (armed by the release) is not armed and the click closes the menu the hold opened.
 - Fixture `cellAt` (data-table-fixtures.ts) is not scoped to its table: with a nested table it can return the inner table's cell.
+- Deviation from Angular (review 4): a gesture on a text field, a link (`a[href]`) or a `data-table-keeps-focus` widget inside the table (a renderer's, a floating filter's, the header filter panel) is the browser's (paste, spelling, open link); a gesture on another control in a cell (a button) opens the menu without moving the grid focus, as the core treats a press on one. Angular's directive takes all of them. The header selector also requires `data-column-id`, so a floating-filter cell is no column header.
 
 ## H. Work packages (strict file ownership after step 0)
 
