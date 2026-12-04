@@ -60,5 +60,6 @@ export function buildView<T>(host: DataTableViewHost<T>, rangeActive?: boolean):
         }),
         // The footer rows are the sorted rows; without a footer nobody reads them, so the flat pipeline is not asked.
         footer: { visible: showFooter, values: footer?.values() ?? new Map(), rows: showFooter ? requireProvider(host, 'query').sortedData() : [] },
+        busy: host.provider('ai')?.busy?.() === true,
     };
 }

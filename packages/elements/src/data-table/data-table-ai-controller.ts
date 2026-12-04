@@ -8,7 +8,7 @@ import type { TemplateResult } from 'lit';
 import type { DataTableCoreHost } from './data-table-host.js';
 import { callPart, lazyPart } from './data-table-lazy.js';
 import type { AiService } from './data-table-providers.js';
-import type { AiPart } from './lazy/ai.js';
+import type { AiPart, NlBox } from './lazy/ai.js';
 
 export class AiController<T> {
     private unprovide: (() => void) | undefined;
@@ -18,7 +18,9 @@ export class AiController<T> {
     private failed = false;
     /** Bumped when the provider goes away, at detach and by `cancelAi()`: a method that waited across a bump does nothing. */
     private generation = 0;
-    private readonly lazy = lazyPart<AiPart<T>>(() => import('./lazy/ai.js').then((m) => new m.AiPart(this.host)), {
+    /** The NL box text, kept across parts: a table moved in the document (detach, attach) gets a new part and the same text. */
+    private readonly box: NlBox = { text: '' };
+    private readonly lazy = lazyPart<AiPart<T>>(() => import('./lazy/ai.js').then((m) => new m.AiPart(this.host, this.box)), {
         changed: () => {
             this.wake();
             this.host.requestRender(); // the box

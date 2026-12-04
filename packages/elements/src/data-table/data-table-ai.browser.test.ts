@@ -171,7 +171,7 @@ describe('the NL filter box', () => {
 });
 
 describe('AI fill on a real table', () => {
-    it('draws aria-busy on the table while a fill runs and fills the filtered rows of every page', async () => {
+    it('draws aria-busy on the grid while a fill runs and fills the filtered rows of every page', async () => {
         const columns: ColumnDef<SampleRow>[] = [...SAMPLE_COLUMNS, { accessorKey: 'note', header: 'Note', valueSetter: (r, v) => ({ ...r, note: String(v) }) }];
         const gate = deferred<void>();
         const provider: AiProvider = async (request) => {
@@ -183,11 +183,15 @@ describe('AI fill on a real table', () => {
         table.addEventListener('ai-fill-complete', (e) => done.push((e as CustomEvent).detail));
         const run = table.aiFillColumn('note', 'greet');
         await settle(table);
-        expect(table.getAttribute('aria-busy')).toBe('true');
+        // on the grid, not the host: the host holds the announcer, whose progress must still be spoken (review 4)
+        const grid = table.querySelector('[data-slot="table"]') as HTMLElement;
+        expect(grid.getAttribute('aria-busy')).toBe('true');
+        expect(table.hasAttribute('aria-busy')).toBe(false);
+        expect(table.querySelector('[data-slot="data-table-announcer"]')?.closest('[aria-busy="true"]')).toBeNull();
         gate.resolve();
         await run;
         await settle(table);
-        expect(table.hasAttribute('aria-busy')).toBe(false);
+        expect(table.querySelector('[data-slot="table"]')?.hasAttribute('aria-busy')).toBe(false);
         expect(table.data.map((r) => r['note'])).toEqual(['hi Carol', 'hi Alice', 'hi Bob', 'hi Dave']);
         expect(done).toEqual([{ columnKey: 'note', count: 4, rejected: 0, skipped: 0 }]);
         expect(announcer(table)).toBe('4 cells filled');

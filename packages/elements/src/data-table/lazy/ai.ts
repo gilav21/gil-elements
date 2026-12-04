@@ -26,15 +26,21 @@ interface FilterRun {
     done?: Promise<void>;
 }
 
+/** What the NL box holds: owned by the shell controller, so a new part (the table moved, the provider swapped) keeps the typed text. */
+export interface NlBox {
+    text: string;
+}
+
 export class AiPart<T> {
     private attached = false;
-    /** What the box holds. */
-    private text = '';
     /** The running NL request. */
     private filterRun: FilterRun | undefined;
     private fillRun: AbortController | undefined;
 
-    constructor(private readonly host: DataTableCoreHost<T>) {}
+    constructor(
+        private readonly host: DataTableCoreHost<T>,
+        private readonly box: NlBox = { text: '' },
+    ) {}
 
     attach(): void {
         this.attached = true;
@@ -55,9 +61,9 @@ export class AiPart<T> {
         if (!config.enableNlFilter) return null;
         return renderNlFilter({
             locale: resolvedLocale,
-            text: this.text,
+            text: this.box.text,
             busy: this.filterRun !== undefined,
-            onInput: (text) => (this.text = text),
+            onInput: (text) => (this.box.text = text),
             submit: () => void this.runBox(),
         });
     }
@@ -67,7 +73,7 @@ export class AiPart<T> {
      * running one (also when that one is then replaced or cancelled); a changed one replaces it.
      */
     runBox(): Promise<void> {
-        const query = this.text.trim();
+        const query = this.box.text.trim();
         if (!query) return Promise.resolve();
         return this.filterRun?.query === query ? (this.filterRun.done ?? Promise.resolve()) : this.filter(query);
     }
@@ -83,7 +89,7 @@ export class AiPart<T> {
         this.filterRun?.abort.abort();
         const run: FilterRun = { query: query.trim(), abort: new AbortController() };
         this.filterRun = run;
-        return (run.done = this.runFilter(provider, query, run));
+        return (run.done = this.runFilter(provider, run.query, run));
     }
 
     private async runFilter(provider: AiProvider, query: string, run: FilterRun): Promise<void> {
@@ -99,6 +105,7 @@ export class AiPart<T> {
             const parsed = parseNlFilterSpec(answer, keys);
             const spec = hardenSpec(parsed, config.columns);
             this.host.emit('nl-filter', { query, spec });
+            run.abort.signal.throwIfAborted(); // an nl-filter listener cancelled it or asked another question: this answer is not applied
             const { model } = this.host;
             const global = model.get('globalFilter');
             const filters = model.get('columnFilters');

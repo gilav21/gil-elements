@@ -145,8 +145,12 @@ export async function askAi(provider: AiProvider, request: Omit<AiRequest, 'sign
     const aborted = new Promise<never>((_, reject) => {
         onAbort = () => {
             reject(combined.reason);
-            // `return()` may answer synchronously (a hand-written iterator): wrap it so neither form throws here.
-            Promise.resolve(iterator?.return?.()).catch(() => undefined);
+            // `return()` may answer synchronously or throw (a hand-written iterator): neither a rejection nor a throw escapes this listener.
+            try {
+                Promise.resolve(iterator?.return?.()).catch(() => undefined);
+            } catch {
+                // the stream is being dropped: its failure to close says nothing about the answer
+            }
         };
         combined.addEventListener('abort', onAbort, { once: true });
     });

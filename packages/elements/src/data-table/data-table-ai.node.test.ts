@@ -224,6 +224,34 @@ describe('askAi', () => {
         await expect(askAi(never, { task: 'nl-filter', input: 'q' }, new AbortController().signal, 5)).rejects.toMatchObject({ name: 'TimeoutError' });
     });
 
+    it('an iterator whose return() throws synchronously is dropped without an error escaping the abort (review 4)', async () => {
+        let returned = false;
+        const stream: AiProvider = () => ({
+            [Symbol.asyncIterator]: () => ({
+                next: () => new Promise<IteratorResult<string>>(() => undefined),
+                return: () => {
+                    returned = true;
+                    throw new Error('closed');
+                },
+            }),
+        });
+        const abort = new AbortController();
+        const pending = askAi(stream, { task: 'nl-filter', input: 'q' }, abort.signal);
+        await new Promise((r) => setTimeout(r, 0));
+        const errors: unknown[] = [];
+        const onError = (error: unknown) => errors.push(error);
+        process.on('uncaughtException', onError);
+        try {
+            abort.abort(new Error('stop'));
+            await expect(pending).rejects.toThrow('stop');
+            await new Promise((r) => setTimeout(r, 0));
+        } finally {
+            process.off('uncaughtException', onError);
+        }
+        expect(returned).toBe(true);
+        expect(errors).toEqual([]);
+    });
+
     it('an iterator whose return() is synchronous (no promise) is stopped without an error (final review)', async () => {
         let returned = false;
         const stream: AiProvider = () => ({
@@ -422,12 +450,34 @@ describe('the AI part: NL filter', () => {
         host.announce = () => {
             throw new Error('no live region');
         };
-        (controller as unknown as { text: string }).text = 'show bob';
+        (controller as unknown as { box: { text: string } }).box.text = 'show bob';
         await expect(ai.runAiFilter()).rejects.toThrow('no live region');
         expect((controller as unknown as { filterRun: unknown }).filterRun).toBeUndefined();
         host.announce = announce;
         await ai.runAiFilter();
         expect(model.get('globalFilter')).toBe('bob');
+    });
+
+    it('an nl-filter listener that cancels (or asks another question) stops this answer from being applied (review 4)', async () => {
+        const { ai, model, events } = setup({ provider: makeAiProvider('{"globalFilter":"x"}').provider });
+        model.set('columnFilters', { status: 'active' });
+        const push = events.push.bind(events);
+        events.push = (...items) => {
+            const n = push(...items);
+            if (items.some(([name]) => name === 'nl-filter')) ai.cancelAi();
+            return n;
+        };
+        await ai.applyNaturalLanguageFilter('x');
+        expect(model.get('globalFilter')).toBe('');
+        expect(model.get('columnFilters')).toEqual({ status: 'active' });
+    });
+
+    it('sends and reports the trimmed question (review 4)', async () => {
+        const scripted = makeAiProvider('{"globalFilter":"x"}');
+        const { ai, named } = setup({ provider: scripted.provider });
+        await ai.applyNaturalLanguageFilter('  active users  ');
+        expect(scripted.requests[0]?.input).toBe('active users');
+        expect(named('nl-filter')).toEqual([{ query: 'active users', spec: { globalFilter: 'x' } }]);
     });
 
     it('a failure is announced, never thrown, and the running state is reset (Angular B8)', async () => {
@@ -459,7 +509,7 @@ describe('the AI part: NL filter', () => {
         const gate = deferred<string>();
         const scripted = makeAiProvider(() => gate.promise);
         const { ai, controller, model } = setup({ provider: scripted.provider });
-        const box = controller as unknown as { text: string };
+        const { box } = controller as unknown as { box: { text: string } };
         box.text = '   ';
         await ai.runAiFilter();
         expect(scripted.requests).toHaveLength(0);

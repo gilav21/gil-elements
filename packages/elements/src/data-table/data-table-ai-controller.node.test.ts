@@ -4,14 +4,15 @@ import { AiController } from './data-table-ai-controller.js';
 import type { DataTableCoreHost } from './data-table-host.js';
 import type { AiService, DataTableConfig } from './data-table-providers.js';
 
-const load = vi.hoisted(() => ({ count: 0, fail: false, detachThrows: false, calls: [] as string[] }));
+const load = vi.hoisted(() => ({ count: 0, fail: false, detachThrows: false, calls: [] as string[], boxes: [] as unknown[] }));
 
 // `count`: parts built (one per load); `fail`: the load rejects (the module mock is cached across tests, so the failure is in building the part).
 vi.mock('./lazy/ai.js', () => {
     return {
         AiPart: class {
-            constructor() {
+            constructor(_host: unknown, box: unknown) {
                 load.count++;
+                load.boxes.push(box);
                 if (load.fail) throw new Error('chunk gone');
             }
             attach = () => load.calls.push('attach');
@@ -45,7 +46,7 @@ function setup(aiProvider: unknown) {
 
 afterEach(() => {
     vi.restoreAllMocks();
-    Object.assign(load, { count: 0, fail: false, detachThrows: false, calls: [] });
+    Object.assign(load, { count: 0, fail: false, detachThrows: false, calls: [], boxes: [] });
 });
 
 describe('the ai shell', () => {
@@ -77,6 +78,18 @@ describe('the ai shell', () => {
         expect(renders()).toBe(1);
         controller.detach();
         expect(load.calls).toEqual(['attach', 'detach']);
+    });
+
+    it('hands every part the same NL box, so a table moved in the document keeps the typed text (review 4)', async () => {
+        const { controller } = setup(() => '{}');
+        controller.hostUpdate();
+        await vi.waitFor(() => expect(load.calls).toEqual(['attach']));
+        controller.detach();
+        controller.attach();
+        controller.hostUpdate();
+        await vi.waitFor(() => expect(load.count).toBe(2));
+        expect(load.boxes[0]).toEqual({ text: '' });
+        expect(load.boxes[1]).toBe(load.boxes[0]);
     });
 
     it('a method called before the load waits for it, then runs on the part', async () => {
