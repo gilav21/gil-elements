@@ -263,6 +263,8 @@
   "rich-text-editor/locales/zh.js": 2370,
   "rich-text-editor/toolbar/define.js": 7920,
   "rich-text-editor/toolbar/index.js": 7290,
+  "rich-text-view/define.js": 37570,
+  "rich-text-view/index.js": 37520,
   "ripple/define.js": 1460,
   "ripple/index.js": 1390,
   "scatter-chart/define.js": 9540,

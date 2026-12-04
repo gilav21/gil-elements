@@ -1,0 +1,19 @@
+/* ge-rich-text-view: the host only. The document is a light-DOM child styled by rich-text-content.css, shared with the editor. */
+:host {
+    display: block;
+}
+
+:host([hidden]) {
+    display: none;
+}
+
+/* Text-size presets, the editor's `size` values; the document inherits them through the slot. */
+:host([size='sm']) {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+}
+
+:host([size='lg']) {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+}

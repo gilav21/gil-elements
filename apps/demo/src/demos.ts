@@ -6620,4 +6620,92 @@ phone.addEventListener('input', () => { document.getElementById('ph1-out').textC
             { name: 'ge-page-renderer: data / components / context', type: 'properties', default: '-', description: 'The read-only counterpart. A binding maps an input name to a dot-path in `context`; a path that resolves overrides the saved value.' },
         ],
     },
+    {
+        id: 'rich-text-view',
+        group: 'Display',
+        name: 'Rich text view',
+        tag: 'ge-rich-text-view',
+        description: 'Renders what `ge-rich-text-editor` produced, read-only: author here, render there. The document goes through the editor\'s sanitizer and Markdown parser and carries its typography, so a published page looks like the editing surface did.',
+        examples: [
+            {
+                title: 'Markdown',
+                note: '`value` is Markdown by default, like the editor. Code blocks that name a language are highlighted.',
+                block: true,
+                html: `<ge-rich-text-view id="rtv1" style="max-width:44rem"></ge-rich-text-view>
+<script>document.getElementById('rtv1').value = '# Release notes\\n\\nWe shipped **a read-only renderer** for editor output.\\n\\n- Same sanitizer\\n- Same markdown parser\\n- Same typography\\n\\n- [x] Ported\\n- [ ] Published\\n\\n> Author here, render there.\\n\\n\`\`\`ts\\nconst view = "read-only";\\n\`\`\`';</script>`,
+            },
+            {
+                title: 'HTML, sanitized',
+                note: '`mode="html"` reads `value` as HTML. Scripts, event handlers and `javascript:` links never reach the page.',
+                block: true,
+                html: `<ge-rich-text-view mode="html" style="max-width:44rem" value="<h2>Pricing</h2><p>Plans start at <strong>$9</strong> a month. <a href=&quot;https://example.com&quot;>Compare plans</a>.</p><p><a href=&quot;javascript:alert(1)&quot;>This link lost its href</a><img src=&quot;x&quot; onerror=&quot;alert(1)&quot; alt=&quot;&quot;></p><table><tbody><tr><th>Plan</th><th>Price</th></tr><tr><td>Pro</td><td>$9</td></tr></tbody></table>"></ge-rich-text-view>`,
+            },
+            {
+                title: 'Live preview beside an editor',
+                note: 'Write in the editor; the view renders its `value` on every `value-change`.',
+                block: true,
+                html: `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1rem;max-width:60rem">
+  <ge-rich-text-editor id="rtv3-editor" min-height="12rem"></ge-rich-text-editor>
+  <ge-rich-text-view id="rtv3-view" style="padding:.75rem;border:1px solid var(--border);border-radius:var(--radius)"></ge-rich-text-view>
+</div>
+<script>(() => {
+  const editor = document.getElementById('rtv3-editor');
+  const view = document.getElementById('rtv3-view');
+  editor.addEventListener('value-change', (e) => { view.value = e.detail.value; });
+  editor.value = view.value = '## Draft\\n\\nType here and watch the **preview**.';
+})();</script>`,
+            },
+            {
+                title: 'Remote image policy',
+                note: 'A remote image is a request every reader\'s browser makes. `allowed-image-hosts` limits it; a blocked image keeps its alt and a caption, and fires `image-blocked`.',
+                block: true,
+                html: `<div style="display:grid;gap:1rem;max-width:44rem">
+  <ge-rich-text-view id="rtv4" allowed-image-hosts="cdn.trusted.com"></ge-rich-text-view>
+  <p id="rtv4-out" style="font-size:.875rem;color:var(--muted-foreground)"></p>
+</div>
+<script>(() => {
+  const view = document.getElementById('rtv4');
+  const out = document.getElementById('rtv4-out');
+  view.addEventListener('image-blocked', (e) => { out.textContent = 'Blocked a ' + e.detail.kind + ' from ' + e.detail.host; });
+  view.value = 'Thanks for reading.\\n\\n![Tracking pixel](https://pixel.tracker.example/open.png?id=42)';
+})();</script>`,
+            },
+            {
+                title: 'Sizes and direction',
+                note: '`size` takes the editor\'s presets; `dir` sets the text direction and is inherited from the page when unset.',
+                block: true,
+                html: `<div style="display:grid;gap:1rem;max-width:44rem">
+  <ge-rich-text-view size="sm" value="**Small.** The quick brown fox jumps over the lazy dog."></ge-rich-text-view>
+  <ge-rich-text-view value="**Default.** The quick brown fox jumps over the lazy dog."></ge-rich-text-view>
+  <ge-rich-text-view size="lg" value="**Large.** The quick brown fox jumps over the lazy dog."></ge-rich-text-view>
+  <ge-rich-text-view dir="rtl" value="# הערות שחרור&#10;&#10;הוספנו **מציג לקריאה בלבד** לפלט העורך."></ge-rich-text-view>
+</div>`,
+            },
+            {
+                title: 'Actions, with no editor on the page',
+                note: 'Pass the view as `sanitizer` to `bindRichTextActions` and the `data-action-*` attributes the actions addon saved survive sanitizing; the view renders again with them.',
+                block: true,
+                html: `<ge-rich-text-view id="rtv6" mode="html" style="max-width:44rem"></ge-rich-text-view>
+<p id="rtv6-out" style="margin-top:.5rem;font-size:.875rem;color:var(--muted-foreground)">Nothing happened yet.</p>
+<script>(() => {
+  const view = document.getElementById('rtv6');
+  const out = document.getElementById('rtv6-out');
+  view.value = '<p>Plans start at $9 a month. <span data-action-click="open-pricing" data-action-click-params=\\'{"plan":"pro"}\\' style="text-decoration:underline">See the Pro plan</span>.</p>';
+  globalThis.geBindRichTextActions(view, {
+    sanitizer: view,
+    handlers: { 'open-pricing': (event) => { out.textContent = 'Action fired: open-pricing, plan ' + event.params.plan; } },
+  });
+})();</script>`,
+            },
+        ],
+        api: [
+            { name: 'value / mode', type: "string / 'markdown' | 'html'", default: "'' / 'markdown'", description: 'The document, in the `mode` format: the string the editor emits.' },
+            { name: 'size', type: "'default' | 'sm' | 'lg'", default: "'default'", description: 'Text size preset, the editor\'s values.' },
+            { name: 'dir', type: "'ltr' | 'rtl' | 'auto'", default: '-', description: 'Text direction of the document; unset inherits from the page.' },
+            { name: 'allowed-image-hosts / allowed-link-schemes', type: 'string', default: '-', description: 'Resource policy, as on the editor. A list the view sets wins over a `ge-rich-text-allow` wrapper\'s, never merged.' },
+            { name: 'blocked-image-message / locale', type: 'string', default: '-', description: 'Caption on a refused image (set as text), or the translated default from `locale`.' },
+            { name: 'registerAttributeRules(rules) / sanitizer / contentElement', type: 'API', default: '-', description: 'Widens this view\'s sanitizer and renders again; pass the view as `sanitizer` to `bindRichTextActions`. `contentElement` is the rendered document.' },
+            { name: 'image-blocked', type: 'event', default: '-', description: 'Once per remote image or CSS background the policy refused, with the decision.' },
+        ],
+    },
 ];

@@ -1,4 +1,9 @@
-/* ge-rich-text-editor content: the editable and the counter are light-DOM children, so their styles live in the document. */
+/*
+ * Rich text content: the editor's editable, the editor's counter and ge-rich-text-view's document are light-DOM
+ * children, so their styles live in the document. The typography is one block shared by the editor and the view,
+ * so a document looks the same authored and published; editor chrome (placeholder, outline suppression, image
+ * cursor, cell-selection tint, disabled cursor) is in its own block below and never reaches the view.
+ */
 ge-rich-text-editor > [data-slot='editor'] {
     box-sizing: border-box;
     width: 100%;
@@ -20,8 +25,35 @@ ge-rich-text-editor > [data-slot='editor'] {
         cursor: not-allowed;
     }
 
+    & img { cursor: pointer; }
+
+    & .rte-cell-selected { position: relative; }
+    & .rte-cell-selected::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: color-mix(in oklab, var(--primary) 20%, transparent);
+        pointer-events: none;
+    }
+}
+
+ge-rich-text-view > [data-slot='rich-text-view'] {
+    display: block;
+    width: 100%;
+
+    /* Mention and tag chips are styled by the data attributes the sanitizer keeps: `class` never survives it. A chip
+       with a class of its own or a text/link entity mode keeps the consumer's look. */
+    & :is(span, a):is([data-mention], [data-tag]):not([class], [data-entity-mode]) {
+        padding-inline: 0.25rem;
+        border-radius: 0.25rem;
+        background-color: var(--accent);
+        color: var(--accent-foreground);
+    }
+}
+
+:is(ge-rich-text-editor > [data-slot='editor'], ge-rich-text-view > [data-slot='rich-text-view']) {
     & h1 { margin: 1rem 0 0.5rem; font-size: 1.875rem; line-height: 1.2; font-weight: 700; }
-    & h2 { margin: 0.75rem 0 0.5rem; font-size: 1.5rem; line-height: 1.3; font-weight: 600; }
+    & h2 { margin: 0.75rem 0 0.5rem; font-size: 1.5rem; line-height: calc(2 / 1.5); font-weight: 600; }
     & h3 { margin: 0.5rem 0 0.25rem; font-size: 1.25rem; line-height: 1.4; font-weight: 600; }
 
     & ul, & ol { margin: 0.5rem 0; padding-inline-start: 1.5rem; }
@@ -44,9 +76,13 @@ ge-rich-text-editor > [data-slot='editor'] {
         border-radius: 0.25rem;
         background: var(--muted);
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: 0.875em;
+        font-size: 0.875rem;
+        line-height: calc(1.25 / 0.875);
     }
     & pre {
+        margin: 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 1em;
         padding: 0.75rem;
         border-radius: var(--radius);
         background: var(--muted);
@@ -54,20 +90,11 @@ ge-rich-text-editor > [data-slot='editor'] {
     }
     & pre code { padding: 0; background: transparent; }
 
-    & img { display: inline; max-width: 100%; height: auto; margin: 0; cursor: pointer; }
+    & img { display: inline; max-width: 100%; height: auto; margin: 0; }
 
     & table { width: 100%; margin: 0.5rem 0; border-collapse: collapse; }
     & td, & th { box-sizing: border-box; min-width: 60px; padding: 0.5rem; border: 1px solid var(--border); }
     & th { background: var(--muted); font-weight: 600; text-align: start; }
-    & .rte-cell-selected { position: relative; }
-    & .rte-cell-selected::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: color-mix(in oklab, var(--primary) 20%, transparent);
-        pointer-events: none;
-    }
-
     & ul[data-task-list] { margin: 0.5rem 0; padding-inline-start: 0; list-style: none; }
     & li ul[data-task-list] { margin: 0; padding-inline-start: 1.5rem; }
     & li[data-task] { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem; margin: 0.25rem 0; }
@@ -76,7 +103,7 @@ ge-rich-text-editor > [data-slot='editor'] {
         flex-shrink: 0;
         width: 1rem;
         height: 1rem;
-        margin-top: 0.25rem;
+        margin: 0.25rem 0 0;
         accent-color: var(--primary);
         cursor: pointer;
     }
@@ -137,7 +164,7 @@ ge-rich-text-editor > [data-slot='editor'] {
     & .token-attr, & .token-property { color: var(--rte-attr); }
 }
 
-ge-rich-text-editor {
+ge-rich-text-editor, ge-rich-text-view {
     --rte-keyword: oklch(0.491 0.27 292.581);
     --rte-string: oklch(0.508 0.118 165.612);
     --rte-number: oklch(0.555 0.163 48.998);
@@ -147,7 +174,7 @@ ge-rich-text-editor {
     --rte-attr: oklch(0.5 0.134 242.749);
 }
 
-.dark ge-rich-text-editor {
+.dark :is(ge-rich-text-editor, ge-rich-text-view) {
     --rte-keyword: oklch(0.811 0.111 293.571);
     --rte-string: oklch(0.845 0.143 164.978);
     --rte-number: oklch(0.879 0.169 91.605);
@@ -179,6 +206,6 @@ ge-rich-text-editor > [data-slot='counter'] {
         overflow: visible !important;
     }
 
-    ge-rich-text-editor tr, ge-rich-text-editor img { break-inside: avoid; }
-    ge-rich-text-editor h1, ge-rich-text-editor h2, ge-rich-text-editor h3 { break-after: avoid; }
+    :is(ge-rich-text-editor, ge-rich-text-view) :is(tr, img) { break-inside: avoid; }
+    :is(ge-rich-text-editor, ge-rich-text-view) :is(h1, h2, h3) { break-after: avoid; }
 }
