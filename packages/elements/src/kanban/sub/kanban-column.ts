@@ -3,7 +3,7 @@ import { UiElement } from '@gilav21/elements-base';
 import { adoptChildren, findParent } from '../../shared/compound.js';
 import { onContextGesture, type ContextGesture } from '../../shared/touch.js';
 import { KANBAN_COLUMN_REGISTER, KANBAN_REGISTER, type KanbanColumnHost, type KanbanHost, type KanbanPart } from '../kanban-types.js';
-import { resolveKanbanLocale, type KanbanLocale } from '../kanban.locales.js';
+import { resolveKanbanLocale, type KanbanLocale, type ResolvedKanbanLocale } from '../kanban.locales.js';
 import css from './kanban-column.css?inline';
 
 const defaultTrue = { fromAttribute: (value: string | null) => value !== 'false', toAttribute: (value: boolean) => (value ? null : 'false') };
@@ -80,7 +80,7 @@ export class GeKanbanColumn extends UiElement implements KanbanColumnHost, Kanba
     }
 
     /** The dictionary `locale` means: an id or object, else the page's `lang`, then English. The board passes its own. */
-    private get t(): KanbanLocale {
+    private get t(): ResolvedKanbanLocale {
         return resolveKanbanLocale(this.locale);
     }
 

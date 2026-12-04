@@ -21,7 +21,7 @@ import { extractDominantColors, type ExtractAlgorithm } from '../shared/color-ex
 import { attachHint } from '../shared/hint.js';
 import { onPointerDrag } from '../shared/touch.js';
 import css from './color-picker.css?inline';
-import { resolveColorPickerLocale, type ColorPickerLocale } from './color-picker.locales.js';
+import { resolveColorPickerLocale, type ColorPickerLocale, type ResolvedColorPickerLocale } from './color-picker.locales.js';
 import { interpolate } from '../shared/interpolate.js';
 import { keyboardStep, paletteToHex, readRecents, unshiftUniqueColor, wcagBadge, writeRecents } from './color-picker.utils.js';
 
@@ -219,7 +219,7 @@ export class GeColorPicker extends UiElement {
         this.internals = this.attachInternals?.();
     }
 
-    private get t(): ColorPickerLocale {
+    private get t(): ResolvedColorPickerLocale {
         return resolveColorPickerLocale(this.locale);
     }
 

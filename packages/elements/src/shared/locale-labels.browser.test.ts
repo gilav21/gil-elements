@@ -276,6 +276,25 @@ describe('default accessible names follow the page language', () => {
         expect(found).not.toContain(he(SPINNER_LOCALES).loading);
     });
 
+    it("gives a hand-placed part its parent's locale, and follows a change to it", async () => {
+        document.documentElement.lang = 'en';
+        const page = await mount(`<ge-breadcrumb locale="he"><ge-breadcrumb-ellipsis></ge-breadcrumb-ellipsis></ge-breadcrumb>
+            <ge-pagination locale="de"><ge-pagination-previous></ge-pagination-previous><ge-pagination-ellipsis></ge-pagination-ellipsis><ge-pagination-next locale="fr"></ge-pagination-next></ge-pagination>`);
+        await settle(page);
+        let found = names(page);
+        expect(found).toContain(he(BREADCRUMB_LOCALES).more);
+        expect(found).toContain(PAGINATION_LOCALES['de']!.previous);
+        expect(found).toContain(PAGINATION_LOCALES['de']!.morePages);
+        expect(found).toContain(PAGINATION_LOCALES['fr']!.next);
+
+        page.querySelector<HTMLElement & { locale: unknown }>('ge-pagination')!.locale = 'ja';
+        await settle(page);
+        found = names(page);
+        expect(found).toContain(PAGINATION_LOCALES['ja']!.previous);
+        expect(found).toContain(PAGINATION_LOCALES['ja']!.morePages);
+        expect(found).toContain(PAGINATION_LOCALES['fr']!.next);
+    });
+
     it('lets a locale attribute or a custom dictionary win over the page language', async () => {
         const page = await mount('<ge-spinner locale="de"></ge-spinner><ge-chart-brush id="custom"></ge-chart-brush>');
         const brush = page.querySelector<HTMLElement & { locale: unknown }>('#custom')!;

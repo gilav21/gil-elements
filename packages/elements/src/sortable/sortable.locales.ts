@@ -1,4 +1,4 @@
-import { pickLocale } from '../shared/locale-lookup.js';
+import { pickLocale, type CompleteLocale } from '../shared/locale-lookup.js';
 
 /**
  * Localized announcement strings emitted by `<ge-sortable>` via the
@@ -8,6 +8,9 @@ import { pickLocale } from '../shared/locale-lookup.js';
  * label, position, total, or reason. Plug into the shared `LocaleMeta`
  * base so the same `createLocaleSelector` / `provideUiLocale` plumbing
  * that the rest of the library uses also wires the sortable.
+
+ * Keys added after the first release are optional, so a dictionary written before them still type-checks;
+ * the resolver fills them from English.
  */
 export interface SortableLocale {
     code: string;
@@ -25,12 +28,15 @@ export interface SortableLocale {
     /** Keyboard drag cancelled (Escape) or mid-drag interruption. */
     cancelled: string;
     /** `aria-roledescription` of each item: what a screen reader calls it. */
-    itemRoleDescription: string;
+    itemRoleDescription?: string;
     /** Spoken name of an item when `ariaItemLabel` is not set: `item 3`. */
-    item: (position: number) => string;
+    item?: (position: number) => string;
 }
 
-export const SORTABLE_LOCALES: Record<string, SortableLocale | undefined> & { en: SortableLocale } = {
+/** A SortableLocale with every key: what the resolver returns and the built-in table holds. */
+export type ResolvedSortableLocale = CompleteLocale<SortableLocale>;
+
+export const SORTABLE_LOCALES: Record<string, ResolvedSortableLocale | undefined> & { en: ResolvedSortableLocale } = {
     en: {
         code: 'en',
         pickedUp: (label, n, total) => `${label} picked up. Position ${n} of ${total}.`,
@@ -146,6 +152,6 @@ export const SORTABLE_LOCALES: Record<string, SortableLocale | undefined> & { en
 };
 
 /** An object is filled from English; an id is looked up; anything else follows the page's `lang`, then English. */
-export function resolveSortableLocale(input?: string | SortableLocale | null): SortableLocale {
-    return pickLocale(SORTABLE_LOCALES, input);
+export function resolveSortableLocale(input?: string | SortableLocale | null): ResolvedSortableLocale {
+    return pickLocale(SORTABLE_LOCALES, input as string | ResolvedSortableLocale | null | undefined);
 }

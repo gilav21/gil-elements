@@ -19,7 +19,7 @@ import {
     type KanbanSwimlaneBy,
     type KanbanColumnDialogMode,
 } from './kanban-types.js';
-import { KANBAN_LOCALE_EN, resolveKanbanLocale, type KanbanLocale } from './kanban.locales.js';
+import { KANBAN_LOCALE_EN, resolveKanbanLocale, type KanbanLocale, type ResolvedKanbanLocale } from './kanban.locales.js';
 import type { GeKanbanCardDialog, KanbanCardDialogSubmit } from './sub/kanban-card-dialog.js';
 import type { GeKanbanColumnDialog, KanbanColumnDialogSubmit } from './sub/kanban-column-dialog.js';
 import type { GeKanbanDeleteColumnDialog } from './sub/kanban-delete-column-dialog.js';
@@ -168,7 +168,7 @@ export class GeKanban extends UiElement implements KanbanHost {
         this.parts.delete(part);
     }
 
-    private get text(): KanbanLocale {
+    private get text(): ResolvedKanbanLocale {
         return resolveKanbanLocale(this.locale);
     }
 

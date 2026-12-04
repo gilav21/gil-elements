@@ -102,7 +102,6 @@ export class GeComboChart extends GeChartBase {
         return this.barSeries[0]?.data.map((d) => d.name) ?? [];
     }
 
-    /** The hovered category. An index counts only while it names a category, so a stale one reads as no hover. */
     /** The dictionary the `locale` setting means. */
     private get t(): ComboChartLocale {
         return resolveComboChartLocale(this.locale);
@@ -113,6 +112,7 @@ export class GeComboChart extends GeChartBase {
         return this.cumulativeLabel ?? this.t.cumulative;
     }
 
+    /** The hovered category. An index counts only while it names a category, so a stale one reads as no hover. */
     private get hovered(): number | null {
         const i = this.hoverIndex;
         return i !== null && Number.isInteger(i) && i >= 0 && i < this.categories.length ? i : null;

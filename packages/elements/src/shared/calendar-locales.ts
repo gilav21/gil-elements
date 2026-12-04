@@ -216,14 +216,20 @@ export const CALENDAR_LOCALES: Record<string, CalendarLocale | undefined> & { en
 };
 
 /** English without its direction: what fills the labels a chosen dictionary leaves out. */
-const { rtl: _englishDirection, ...ENGLISH_LABELS } = CALENDAR_LOCALES.en;
-const filled = new WeakMap<CalendarLocale, ResolvedCalendarLocale>();
+const filled = new WeakMap<CalendarLocale, { english: CalendarLocale; result: ResolvedCalendarLocale }>();
+
+/** The labels English fills in: not its direction, and not its `code`, so a dictionary without one stays unnamed (`''`). */
+function englishLabels(english: CalendarLocale): CalendarLocale {
+    const { rtl: _direction, code: _code, ...labels } = english;
+    return { ...labels, code: '' };
+}
 
 /**
  * Picks the dictionary for `input`: an object as given, an id looked up in the registry (see {@link lookupLocale}), and
  * anything else follows the page's `lang`, then English. The `lang` step stands in for Angular's global `UI_LOCALE_ID`.
  * English fills every label the pick leaves out, but never `rtl`: a dictionary that does not say its direction leaves the
- * element's own. Replace a custom object to change it: the filled result is remembered per object.
+ * element's own, and never `code`: one without is unnamed, `''`. Replace a custom object to change it: the filled result is
+ * remembered per object (and per current English dictionary).
  */
 export function resolveCalendarLocale(input?: string | CalendarLocale | null): ResolvedCalendarLocale {
     const pageLang = typeof document === 'undefined' ? '' : document.documentElement.lang;
@@ -231,10 +237,10 @@ export function resolveCalendarLocale(input?: string | CalendarLocale | null): R
         input && typeof input === 'object'
             ? input
             : (lookupLocale(CALENDAR_LOCALES, typeof input === 'string' ? input : '') ?? lookupLocale(CALENDAR_LOCALES, pageLang) ?? CALENDAR_LOCALES.en);
-    let result = filled.get(picked);
-    if (!result) {
-        result = withFallback(ENGLISH_LABELS as CalendarLocale, picked) as ResolvedCalendarLocale;
-        filled.set(picked, result);
-    }
+    const english = CALENDAR_LOCALES.en;
+    const known = filled.get(picked);
+    if (known?.english === english) return known.result;
+    const result = withFallback(englishLabels(english), picked) as ResolvedCalendarLocale;
+    filled.set(picked, { english, result });
     return result;
 }

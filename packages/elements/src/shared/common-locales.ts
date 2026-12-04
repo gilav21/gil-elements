@@ -1,8 +1,11 @@
-import { pickLocale } from './locale-lookup.js';
+import { pickLocale, type CompleteLocale } from './locale-lookup.js';
 
 /**
  * The strings of `COMMON_LOCALES` in shadcn-angular that the combobox family uses, so a `locale` means the same
  * in both libraries. Add keys here as more components need them.
+
+ * Keys added after the first release are optional, so a dictionary written before them still type-checks;
+ * the resolver fills them from English.
  */
 export interface CommonLocale {
     code: string;
@@ -20,14 +23,17 @@ export interface CommonLocale {
     tourSkip: string;
     tourLoading: string;
     comparisonSlider: string;
-    cancel: string;
-    continue: string;
-    search: string;
-    searchPlaceholder: string;
-    confirm: string;
+    cancel?: string;
+    continue?: string;
+    search?: string;
+    searchPlaceholder?: string;
+    confirm?: string;
 }
 
-export const COMMON_LOCALES: Record<string, CommonLocale | undefined> & { en: CommonLocale } = {
+/** A CommonLocale with every key: what the resolver returns and the built-in table holds. */
+export type ResolvedCommonLocale = CompleteLocale<CommonLocale>;
+
+export const COMMON_LOCALES: Record<string, ResolvedCommonLocale | undefined> & { en: ResolvedCommonLocale } = {
     en: { code: 'en', selectPlaceholder: 'Select...', noResults: 'No results found.', oneTimeCode: 'One-time code', previousSlide: 'Previous slide', nextSlide: 'Next slide', close: 'Close', copied: 'Copied!', tourPrevious: 'Previous', tourNext: 'Next', tourFinish: 'Done', tourSkip: 'Skip', tourLoading: 'Loading...', comparisonSlider: 'Comparison slider', cancel: 'Cancel', continue: 'Continue', search: 'Search', searchPlaceholder: 'Search...', confirm: 'Confirm' },
     he: { code: 'he', rtl: true, selectPlaceholder: '...בחר', noResults: 'לא נמצאו תוצאות.', oneTimeCode: 'קוד חד-פעמי', previousSlide: 'השקופית הקודמת', nextSlide: 'השקופית הבאה', close: 'סגור', copied: '!הועתק', tourPrevious: 'הקודם', tourNext: 'הבא', tourFinish: 'סיום', tourSkip: 'דלג', tourLoading: '...טוען', comparisonSlider: 'מחוון השוואה', cancel: 'ביטול', continue: 'המשך', search: 'חיפוש', searchPlaceholder: '...חיפוש', confirm: 'אישור' },
     ar: { code: 'ar', rtl: true, selectPlaceholder: '...اختر', noResults: 'لم يتم العثور على نتائج.', oneTimeCode: 'رمز لمرة واحدة', previousSlide: 'الشريحة السابقة', nextSlide: 'الشريحة التالية', close: 'إغلاق', copied: '!تم النسخ', tourPrevious: 'السابق', tourNext: 'التالي', tourFinish: 'إنهاء', tourSkip: 'تخطي', tourLoading: '...جاري التحميل', comparisonSlider: 'شريط المقارنة', cancel: 'إلغاء', continue: 'متابعة', search: 'بحث', searchPlaceholder: '...بحث', confirm: 'تأكيد' },
@@ -41,6 +47,6 @@ export const COMMON_LOCALES: Record<string, CommonLocale | undefined> & { en: Co
 };
 
 /** An object is filled from English; an id is looked up; anything else follows the page's `lang`, then English. */
-export function resolveCommonLocale(input?: string | CommonLocale | null): CommonLocale {
-    return pickLocale(COMMON_LOCALES, input);
+export function resolveCommonLocale(input?: string | CommonLocale | null): ResolvedCommonLocale {
+    return pickLocale(COMMON_LOCALES, input as string | ResolvedCommonLocale | null | undefined);
 }

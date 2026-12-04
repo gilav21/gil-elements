@@ -6,7 +6,7 @@ import {
     type ShortcutCatalogItem,
     type ShortcutOverrideSchema,
 } from '../shared/shortcut-bindings.js';
-import { resolveShortcutBindingsDialogLocale, type ShortcutBindingsDialogLocale } from './shortcut-bindings-dialog.locales.js';
+import { resolveShortcutBindingsDialogLocale, type ResolvedShortcutBindingsDialogLocale, type ShortcutBindingsDialogLocale } from './shortcut-bindings-dialog.locales.js';
 import { interpolate } from '../shared/interpolate.js';
 import css from './shortcut-bindings-dialog.css?inline';
 
@@ -30,7 +30,6 @@ interface DialogGroup {
 /** On unless the attribute says `false`, because a bare boolean attribute cannot default to true. */
 const defaultTrue = { fromAttribute: (attribute: string | null): boolean => attribute !== 'false' };
 const stop = (event: Event): void => event.stopPropagation();
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 const instanceNumber = (componentId: string): number => {
     const match = /-(\d+)$/.exec(componentId);
     return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
@@ -107,7 +106,7 @@ export class GeShortcutBindingsDialog extends UiElement {
 
     // ---- state the template reads ----------------------------------------------------------------------
 
-    private get text(): ShortcutBindingsDialogLocale {
+    private get text(): ResolvedShortcutBindingsDialogLocale {
         return resolveShortcutBindingsDialogLocale(this.locale);
     }
 
@@ -306,12 +305,12 @@ export class GeShortcutBindingsDialog extends UiElement {
         </ge-dialog>`;
     }
 
-    private renderGroup(group: DialogGroup, conflicts: Set<string>, t: ShortcutBindingsDialogLocale): TemplateResult {
+    private renderGroup(group: DialogGroup, conflicts: Set<string>, t: ResolvedShortcutBindingsDialogLocale): TemplateResult {
         return html`<ge-accordion-item class="group" data-group=${group.componentName} value=${this.groupValue(group.componentName)}>
             <ge-accordion-trigger class="group-trigger">
                 <div class="group-heading">
                     <h3>${group.componentName}</h3>
-                    <p>${`${plural(group.activeBindings, 'active action')} / ${group.bindings.length} total`}</p>
+                    <p>${interpolate(t.activeActions, { active: group.activeBindings, total: group.bindings.length })}</p>
                 </div>
             </ge-accordion-trigger>
             <ge-accordion-content class="group-content">
@@ -320,7 +319,7 @@ export class GeShortcutBindingsDialog extends UiElement {
         </ge-accordion-item>`;
     }
 
-    private renderBinding(binding: DialogBinding, conflicts: Set<string>, t: ShortcutBindingsDialogLocale): TemplateResult {
+    private renderBinding(binding: DialogBinding, conflicts: Set<string>, t: ResolvedShortcutBindingsDialogLocale): TemplateResult {
         const key = this.captureComponentKey(binding.actionId, binding.componentName);
         const armed = this.capturing === key;
         return html`<ge-accordion-item class="action" value=${this.actionValue(binding.actionId, binding.componentName)}>
@@ -333,7 +332,7 @@ export class GeShortcutBindingsDialog extends UiElement {
                             ${conflicts.has(binding.actionId) ? html`<ge-badge variant="destructive">${t.conflict}</ge-badge>` : nothing}
                         </div>
                         <p class="meta"><span class="strong">${t.actionLabel}</span>${` ${binding.actionId}`}</p>
-                        <p class="meta">${plural(binding.instances.length, 'active instance')}</p>
+                        <p class="meta">${interpolate(t.activeInstances, { count: binding.instances.length })}</p>
                     </div>
                     <div class="controls" tabindex="-1" @click=${stop} @keydown=${stop}>
                         <button

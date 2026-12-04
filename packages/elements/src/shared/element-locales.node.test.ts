@@ -108,6 +108,9 @@ describe('the calendar and common resolvers', () => {
         expect(resolveCalendarLocale(custom)).toBe(filled);
         expect(resolveCalendarLocale('he-IL').yearLabel).toBe(CALENDAR_LOCALES.he!.yearLabel);
         expect(resolveCalendarLocale('en')).toBe(CALENDAR_LOCALES.en);
+        const unnamed = resolveCalendarLocale({ monthNames: CALENDAR_LOCALES.en.monthNames, dayNames: CALENDAR_LOCALES.en.dayNames } as never);
+        expect(unnamed.code).toBe('');
+        expect(unnamed.yearLabel).toBe('Year');
 
         const common = resolveCommonLocale({ code: 'xx', close: 'Shut' } as never);
         expect(common.close).toBe('Shut');

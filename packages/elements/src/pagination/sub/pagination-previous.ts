@@ -2,6 +2,7 @@ import { html, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import css from './pagination-previous.css?inline';
 import { resolvePaginationLocale, type PaginationLocale } from '../pagination.locales.js';
+import { parentLocale } from '../../shared/parent-locale.js';
 
 /**
  * The "previous page" button.
@@ -10,7 +11,7 @@ import { resolvePaginationLocale, type PaginationLocale } from '../pagination.lo
  * @attr {boolean} disabled - Blocks and dims it.
  * @csspart base - The `<button>`.
  * @attr {string} locale - Locale id, or a `PaginationLocale` object as a property, for the default text.
- *   Defaults to the page's `lang`, then `en`.
+ *   Unset, the parent `ge-pagination`'s `locale`, then the page's `lang`, then `en`.
  */
 export class GePaginationPrevious extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
@@ -35,7 +36,7 @@ export class GePaginationPrevious extends UiElement {
     protected override render() {
         return html`<button part="base" type="button" data-slot="pagination-previous" ?disabled=${this.disabled}>
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
-            <span>${this.label ?? resolvePaginationLocale(this.locale).previous}</span>
+            <span>${this.label ?? resolvePaginationLocale(this.locale ?? parentLocale<string | PaginationLocale>(this, 'ge-pagination')).previous}</span>
         </button>`;
     }
 }

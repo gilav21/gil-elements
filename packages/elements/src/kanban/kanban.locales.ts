@@ -1,5 +1,9 @@
-import { pickLocale } from '../shared/locale-lookup.js';
+import { pickLocale, type CompleteLocale } from '../shared/locale-lookup.js';
 
+/**
+ * Keys added after the first release are optional, so a dictionary written before them still type-checks;
+ * the resolver fills them from English.
+ */
 export interface KanbanLocale {
     code: string;
     rtl?: boolean;
@@ -62,12 +66,15 @@ export interface KanbanLocale {
      */
     unassigned?: string;
     /** `aria-label` of the close button on the card-deleted undo toast. */
-    close: string;
+    close?: string;
     /** `aria-label` of a collapsed column's expand button. */
-    expandColumn: string;
+    expandColumn?: string;
     /** `aria-label` of an expanded column's collapse button. */
-    collapseColumn: string;
+    collapseColumn?: string;
 }
+
+/** A KanbanLocale with every key: what the resolver returns and the built-in table holds. */
+export type ResolvedKanbanLocale = CompleteLocale<KanbanLocale>;
 
 /**
  * The English dictionary, typed with every key present: what the component
@@ -134,7 +141,7 @@ export const KANBAN_LOCALE_EN = {
     collapseColumn: 'Collapse column',
 } satisfies Required<KanbanLocale>;
 
-export const KANBAN_LOCALES: Record<string, KanbanLocale | undefined> & { en: KanbanLocale } = {
+export const KANBAN_LOCALES: Record<string, ResolvedKanbanLocale | undefined> & { en: ResolvedKanbanLocale } = {
     en: KANBAN_LOCALE_EN,
     he: {
         code: 'he',
@@ -679,6 +686,6 @@ export const KANBAN_LOCALES: Record<string, KanbanLocale | undefined> & { en: Ka
 };
 
 /** An object is filled from English; an id is looked up; anything else follows the page's `lang`, then English. */
-export function resolveKanbanLocale(input?: string | KanbanLocale | null): KanbanLocale {
-    return pickLocale(KANBAN_LOCALES, input);
+export function resolveKanbanLocale(input?: string | KanbanLocale | null): ResolvedKanbanLocale {
+    return pickLocale(KANBAN_LOCALES, input as string | ResolvedKanbanLocale | null | undefined);
 }

@@ -1,7 +1,8 @@
-import { html, unsafeCSS } from 'lit';
+import { html, unsafeCSS, type PropertyValues } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import css from './pagination.css?inline';
 import { resolvePaginationLocale, type PaginationLocale } from './pagination.locales.js';
+import { refreshParts } from '../shared/parent-locale.js';
 
 /** The page numbers to show, with `-1` standing for an ellipsis. */
 export function pageNumbers(current: number, total: number, siblings: number): number[] {
@@ -72,6 +73,12 @@ export class GePagination extends UiElement {
     goTo(page: number): void {
         if (page < 1 || page > this.totalPages || page === this.currentPage) return;
         this.dispatchEvent(new CustomEvent<number>('page-change', { detail: page, bubbles: true, composed: true }));
+    }
+
+    // Hand-placed previous, next and ellipsis parts with no locale of their own read this one.
+    protected override updated(changed: PropertyValues<this>): void {
+        super.updated(changed);
+        if (changed.has('locale')) refreshParts(this, 'ge-pagination-previous, ge-pagination-next, ge-pagination-ellipsis');
     }
 
     protected override render() {

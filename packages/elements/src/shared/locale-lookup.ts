@@ -1,5 +1,11 @@
 import { lookupLocale } from './locale-id.js';
 
+/**
+ * A locale dictionary type with every key present except `rtl`: what a resolver returns once English has filled the keys a
+ * custom dictionary leaves out. `rtl` stays optional because English never fills it.
+ */
+export type CompleteLocale<T extends { rtl?: boolean }> = Required<Omit<T, 'rtl'>> & Pick<T, 'rtl'>;
+
 const isPlain = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**

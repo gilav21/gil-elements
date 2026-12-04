@@ -2,7 +2,7 @@ import { html, nothing, svg, unsafeCSS, type PropertyValues } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { UiElement } from '@gilav21/elements-base';
 import { clippingRect } from '../shared/anchor.js';
-import { resolveCommonLocale, type CommonLocale } from '../shared/common-locales.js';
+import { resolveCommonLocale, type CommonLocale, type ResolvedCommonLocale } from '../shared/common-locales.js';
 import { resolveChipListLocale } from '../chip-list/chip-list.locales.js';
 import { interpolate } from '../shared/interpolate.js';
 import type { GeCommand } from '../command/command.js';
@@ -124,7 +124,7 @@ export class GeAutocomplete extends UiElement {
         return this.disabled || this.fieldsetDisabled;
     }
 
-    private get text(): CommonLocale {
+    private get text(): ResolvedCommonLocale {
         return resolveCommonLocale(this.locale);
     }
 

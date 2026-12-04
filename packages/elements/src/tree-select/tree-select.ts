@@ -2,7 +2,7 @@ import { html, nothing, unsafeCSS } from 'lit';
 import { INTERACTIVE } from '../shared/activator.js';
 import { UiElement } from '@gilav21/elements-base';
 import { GePopover } from '../popover/popover.js';
-import { resolveCommonLocale, type CommonLocale } from '../shared/common-locales.js';
+import { resolveCommonLocale, type CommonLocale, type ResolvedCommonLocale } from '../shared/common-locales.js';
 import type { GeTree, TreeNode } from '../tree/tree.js';
 import css from './tree-select.css?inline';
 
@@ -99,7 +99,7 @@ export class GeTreeSelect extends GePopover {
         return this.value ? findNode(this.nodes, this.value) : null;
     }
 
-    private get text(): CommonLocale {
+    private get text(): ResolvedCommonLocale {
         return resolveCommonLocale(this.locale);
     }
 

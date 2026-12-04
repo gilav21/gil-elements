@@ -1,4 +1,4 @@
-import { pickLocale } from '../shared/locale-lookup.js';
+import { pickLocale, type CompleteLocale } from '../shared/locale-lookup.js';
 
 /**
  * Locale dictionary for `<ge-shortcut-bindings-dialog>`.
@@ -6,6 +6,9 @@ import { pickLocale } from '../shared/locale-lookup.js';
  * The two `rebind*` keys carry `{binding}` (and `{name}` for the
  * per-instance variant) placeholders that the component interpolates
  * with the binding's description (and the instance's display name).
+
+ * Keys added after the first release are optional, so a dictionary written before them still type-checks;
+ * the resolver fills them from English.
  */
 export interface ShortcutBindingsDialogLocale {
     code: string;
@@ -17,34 +20,37 @@ export interface ShortcutBindingsDialogLocale {
     /** `aria-label` on the per-instance rebind button. Interpolates `{name}` and `{binding}`. */
     rebindInstance: string;
     /** Dialog title. */
-    title: string;
+    title?: string;
     /** Dialog description under the title. */
-    description: string;
+    description?: string;
     /** Label of the save button shown with `allowSaveMapping`. */
-    saveChanges: string;
+    saveChanges?: string;
     /** Prefix before an action id. */
-    actionLabel: string;
+    actionLabel?: string;
     /** Per-group summary. Interpolates `{active}` and `{total}`. */
-    activeActions: string;
+    activeActions?: string;
     /** Per-action instance count. Interpolates `{count}`. */
-    activeInstances: string;
+    activeInstances?: string;
     /** Shown on a rebind button while it is capturing. */
-    pressKeys: string;
+    pressKeys?: string;
     /** Prefix before the shared shortcut on the "all instances" button. */
-    allPrefix: string;
+    allPrefix?: string;
     /** Resets every instance of an action. */
-    resetAll: string;
+    resetAll?: string;
     /** Prefix before an instance default shortcut. */
-    defaultPrefix: string;
+    defaultPrefix?: string;
     /** Resets one instance. */
-    reset: string;
+    reset?: string;
     /** Empty state for an action with no live instances. */
-    noInstances: string;
+    noInstances?: string;
     /** Empty state when the search matches nothing. */
-    noMatches: string;
+    noMatches?: string;
 }
 
-export const SHORTCUT_BINDINGS_DIALOG_LOCALES: Record<string, ShortcutBindingsDialogLocale | undefined> & { en: ShortcutBindingsDialogLocale } = {
+/** A ShortcutBindingsDialogLocale with every key: what the resolver returns and the built-in table holds. */
+export type ResolvedShortcutBindingsDialogLocale = CompleteLocale<ShortcutBindingsDialogLocale>;
+
+export const SHORTCUT_BINDINGS_DIALOG_LOCALES: Record<string, ResolvedShortcutBindingsDialogLocale | undefined> & { en: ResolvedShortcutBindingsDialogLocale } = {
     en: {
         code: 'en',
         searchPlaceholder: 'Search actions, categories, components, or keys...',
@@ -248,6 +254,6 @@ export const SHORTCUT_BINDINGS_DIALOG_LOCALES: Record<string, ShortcutBindingsDi
 };
 
 /** An object is filled from English; an id is looked up; anything else follows the page's `lang`, then English. */
-export function resolveShortcutBindingsDialogLocale(input?: string | ShortcutBindingsDialogLocale | null): ShortcutBindingsDialogLocale {
-    return pickLocale(SHORTCUT_BINDINGS_DIALOG_LOCALES, input);
+export function resolveShortcutBindingsDialogLocale(input?: string | ShortcutBindingsDialogLocale | null): ResolvedShortcutBindingsDialogLocale {
+    return pickLocale(SHORTCUT_BINDINGS_DIALOG_LOCALES, input as string | ResolvedShortcutBindingsDialogLocale | null | undefined);
 }

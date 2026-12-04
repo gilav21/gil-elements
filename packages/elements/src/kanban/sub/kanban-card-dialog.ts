@@ -1,7 +1,7 @@
 import { html, nothing, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import type { KanbanCard, KanbanCardAddEvent, KanbanLabel } from '../kanban-types.js';
-import { resolveKanbanLocale, type KanbanLocale } from '../kanban.locales.js';
+import { resolveKanbanLocale, type KanbanLocale, type ResolvedKanbanLocale } from '../kanban.locales.js';
 import css from './kanban-dialogs.css?inline';
 
 const LABEL_PRESETS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899', '#6b7280'];
@@ -76,7 +76,7 @@ export class GeKanbanCardDialog extends UiElement {
     }
 
     /** The dictionary `locale` means: an id or object, else the page's `lang`, then English. The board passes its own. */
-    private get t(): KanbanLocale {
+    private get t(): ResolvedKanbanLocale {
         return resolveKanbanLocale(this.locale);
     }
 

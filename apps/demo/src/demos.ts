@@ -1505,7 +1505,7 @@ document.querySelector('ge-chip-list[disabled]').value = ['Locked', 'Chips'];
             { name: 'current-page / total-pages', type: 'number', default: '0', description: 'Quick form: the page shown (from 1) and how many there are. total-pages of 0 means composed mode.' },
             { name: 'sibling-count', type: 'number', default: '1', description: 'Page numbers kept on each side of the current one.' },
             { name: 'page-change', type: 'event', default: '-', description: 'When the user picks another page; detail is its number. Nothing moves until you set current-page.' },
-            { name: 'previous-label / next-label / more-label / aria-label', type: 'string', default: "locale ('Previous' / 'Next' / 'More pages' / 'pagination')", description: 'Unset, each comes from the `locale` dictionary (page `lang`, then English). A hand-placed part reads its own `locale`.' },
+            { name: 'previous-label / next-label / more-label / aria-label', type: 'string', default: "locale ('Previous' / 'Next' / 'More pages' / 'pagination')", description: 'Unset, each comes from the `locale` dictionary (page `lang`, then English). A hand-placed part without its own `locale` reads the one of its parent.' },
             { name: 'link: active / size / disabled', type: 'boolean / string / boolean', default: "false / 'icon' / false", description: 'On ge-pagination-link. size: default, sm, lg or icon.' },
             { name: 'previous, next: label / disabled', type: 'string / boolean', default: '-', description: 'On ge-pagination-previous and ge-pagination-next.' },
         ],

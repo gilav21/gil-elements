@@ -1,9 +1,12 @@
-import { pickLocale } from '../shared/locale-lookup.js';
+import { pickLocale, type CompleteLocale } from '../shared/locale-lookup.js';
 
 /**
  * Locale dictionary for `<ge-color-picker>`. Covers the various
  * aria-labels (saturation/hue/alpha/RGB/HSL channels), the "Recent"
  * and "Extracted palette" section labels, and the copy-format buttons.
+
+ * Keys added after the first release are optional, so a dictionary written before them still type-checks;
+ * the resolver fills them from English.
  */
 export interface ColorPickerLocale {
     code: string;
@@ -27,28 +30,31 @@ export interface ColorPickerLocale {
     saturation: string;
     lightness: string;
     /** `aria-label` of a recent-colors swatch. Interpolates `{color}`. */
-    applyRecentColor: string;
+    applyRecentColor?: string;
     /** `aria-label` of an extracted-palette swatch. Interpolates `{color}`. */
-    applyExtractedColor: string;
+    applyExtractedColor?: string;
     /** `aria-label` of a preset swatch. Interpolates `{color}`. */
-    selectColor: string;
+    selectColor?: string;
     /** `aria-label` of a colour-harmony swatch, which copies the colour. Interpolates `{color}`. */
-    copyColor: string;
+    copyColor?: string;
     /** Tooltip of the screen eyedropper button. */
-    pickColorFromScreen: string;
+    pickColorFromScreen?: string;
     /** `aria-valuetext` of the saturation/value area. Interpolates `{saturation}` and `{value}` (percentages). */
-    areaValueText: string;
+    areaValueText?: string;
     /** Tooltip of the contrast checker's colour-A button. */
-    editColorAHint: string;
+    editColorAHint?: string;
     /** Tooltip of the contrast checker's colour-B button. */
-    editColorBHint: string;
+    editColorBHint?: string;
     /** Tooltip of a colour-harmony swatch before it is copied. Interpolates `{color}`. */
-    clickToCopyColor: string;
+    clickToCopyColor?: string;
     /** Tooltip of a colour-harmony swatch just copied. Interpolates `{color}`. */
-    copiedColor: string;
+    copiedColor?: string;
 }
 
-export const COLOR_PICKER_LOCALES: Record<string, ColorPickerLocale | undefined> & { en: ColorPickerLocale } = {
+/** A ColorPickerLocale with every key: what the resolver returns and the built-in table holds. */
+export type ResolvedColorPickerLocale = CompleteLocale<ColorPickerLocale>;
+
+export const COLOR_PICKER_LOCALES: Record<string, ResolvedColorPickerLocale | undefined> & { en: ResolvedColorPickerLocale } = {
     en: {
         code: 'en',
         pickColorFromImage: 'Pick color from image',
@@ -262,6 +268,6 @@ export const COLOR_PICKER_LOCALES: Record<string, ColorPickerLocale | undefined>
 };
 
 /** An object is filled from English; an id is looked up; anything else follows the page's `lang`, then English. */
-export function resolveColorPickerLocale(input?: string | ColorPickerLocale | null): ColorPickerLocale {
-    return pickLocale(COLOR_PICKER_LOCALES, input);
+export function resolveColorPickerLocale(input?: string | ColorPickerLocale | null): ResolvedColorPickerLocale {
+    return pickLocale(COLOR_PICKER_LOCALES, input as string | ResolvedColorPickerLocale | null | undefined);
 }

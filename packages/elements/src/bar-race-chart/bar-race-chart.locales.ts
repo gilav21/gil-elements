@@ -1,6 +1,9 @@
-import { pickLocale } from '../shared/locale-lookup.js';
+import { pickLocale, type CompleteLocale } from '../shared/locale-lookup.js';
 
-/** Locale dictionary for `<ge-bar-race-chart>`'s playback controls and accessible name. */
+/** Locale dictionary for `<ge-bar-race-chart>`'s playback controls and accessible name.
+ * Keys added after the first release are optional, so a dictionary written before them still type-checks;
+ * the resolver fills them from English.
+ */
 export interface BarRaceChartLocale {
     code: string;
     rtl?: boolean;
@@ -13,12 +16,15 @@ export interface BarRaceChartLocale {
      * consumer's `title`, when set, goes before it. A function so each
      * language can pluralize.
      */
-    summary: (count: number) => string;
+    summary?: (count: number) => string;
     /** The current frame's name, shown and announced, when `frameLabels` gives none for it. */
-    frame: (position: number) => string;
+    frame?: (position: number) => string;
 }
 
-export const BAR_RACE_CHART_LOCALES: Record<string, BarRaceChartLocale | undefined> & { en: BarRaceChartLocale } = {
+/** A BarRaceChartLocale with every key: what the resolver returns and the built-in table holds. */
+export type ResolvedBarRaceChartLocale = CompleteLocale<BarRaceChartLocale>;
+
+export const BAR_RACE_CHART_LOCALES: Record<string, ResolvedBarRaceChartLocale | undefined> & { en: ResolvedBarRaceChartLocale } = {
     en: {
         code: 'en', play: 'Play', pause: 'Pause', reset: 'Reset', timeline: 'Timeline frame',
         summary: (n) => `Bar race chart with ${n} data point${n === 1 ? '' : 's'}.`,
@@ -72,6 +78,6 @@ export const BAR_RACE_CHART_LOCALES: Record<string, BarRaceChartLocale | undefin
 };
 
 /** An object is filled from English; an id is looked up; anything else follows the page's `lang`, then English. */
-export function resolveBarRaceLocale(input?: string | BarRaceChartLocale | null): BarRaceChartLocale {
-    return pickLocale(BAR_RACE_CHART_LOCALES, input);
+export function resolveBarRaceLocale(input?: string | BarRaceChartLocale | null): ResolvedBarRaceChartLocale {
+    return pickLocale(BAR_RACE_CHART_LOCALES, input as string | ResolvedBarRaceChartLocale | null | undefined);
 }

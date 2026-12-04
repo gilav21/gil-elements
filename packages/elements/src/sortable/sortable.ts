@@ -15,7 +15,7 @@ import {
 } from '../shared/sortable-registry.js';
 import { onPointerDrag } from '../shared/touch.js';
 import css from './sortable.css?inline';
-import { resolveSortableLocale, type SortableLocale } from './sortable.locales.js';
+import { resolveSortableLocale, type ResolvedSortableLocale, type SortableLocale } from './sortable.locales.js';
 
 export const SORTABLE_REGISTER = 'ge-sortable-register';
 
@@ -353,7 +353,7 @@ export class GeSortable extends UiElement implements SortableHost {
         return this.text.itemRoleDescription;
     }
 
-    private get text(): SortableLocale {
+    private get text(): ResolvedSortableLocale {
         return resolveSortableLocale(this.locale);
     }
 
