@@ -664,6 +664,7 @@ describe('review 3 fixes', () => {
             await frames(3);
             expect(scroller(el).hasAttribute('data-scroll')).toBe(true);
             expect(getComputedStyle(scroller(el)).overflowY).toBe('auto');
+            expect(getComputedStyle(scroller(el)).overflowX).toBe('hidden');
         } finally {
             await page.viewport(1280, 800);
         }
@@ -689,6 +690,12 @@ describe('review 3 fixes', () => {
         source.dispatchEvent(new CustomEvent('range-chart-open', { detail: { categories: ['a'] }, bubbles: true, composed: true }));
         await settle(el);
         expect(el.open).toBe(false);
+        source.dispatchEvent(new CustomEvent('range-chart-open', { detail: { categories: ['a'], series: [{ name: 'x' }] }, bubbles: true, composed: true }));
+        await settle(el);
+        expect(el.open).toBe(false);
+        source.dispatchEvent(new CustomEvent('range-chart-open', { detail: { categories: ['a'], series: [null] }, bubbles: true, composed: true }));
+        await settle(el);
+        expect(el.open).toBe(false);
         expect(el.payload).toBeNull();
         source.dispatchEvent(new CustomEvent('range-chart-open', { detail: SINGLE, bubbles: true, composed: true }));
         await settle(el);
@@ -704,5 +711,24 @@ describe('review 3 fixes', () => {
         el.payload = { categories: ['a'], series: [] };
         await settle(el);
         expect(figure(el).getAttribute('aria-label')).toBe('Chart, Bar chart');
+    });
+});
+
+describe('review 4 fixes', () => {
+    const rows = (el: GeDataTableRangeChart) =>
+        [...root(el).querySelector<HTMLTableElement>('[data-slot="range-chart-data"]')!.tBodies[0]!.rows].map((r) => [...r.cells].map((c) => c.textContent));
+
+    it('keeps the dialog titled and named when the locale\'s title is empty', async () => {
+        const el = await chart(MULTI);
+        el.locale = { title: '' };
+        await settle(el);
+        expect(panel(el)!.getAttribute('aria-label')).toBe('Chart');
+        expect(root(el).querySelector('ge-dialog-content')!.shadowRoot!.querySelector('ge-dialog-title')).not.toBeNull();
+        expect(figure(el).getAttribute('aria-label')).toBe('Chart, Bar chart: Q1');
+    });
+
+    it('formats the data table\'s numbers as the charts do, without float noise', async () => {
+        const el = await chart({ categories: ['a', 'b', 'c'], series: [{ name: 'S', values: [0.1 + 0.2, 1234567.5, -3] }] });
+        expect(rows(el)).toEqual([['a', '0.3'], ['b', '1,234,567.5'], ['c', '-3']]);
     });
 });

@@ -32,13 +32,16 @@ ge-dialog-content::part(panel) {
 }
 /* Scrolls only when its content does not fit (data-scroll, set by the element): a scroll container would clip the charts' tooltips. */
 .scroll {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
     min-height: 0;
 }
 .scroll[data-scroll] {
+    overflow-x: hidden;
     overflow-y: auto;
+}
+.content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
 }
 .controls {
     display: flex;
@@ -69,9 +72,6 @@ ge-dialog-content::part(panel) {
     position: relative;
     width: 100%;
     min-height: 260px;
-}
-.scroll > * {
-    flex-shrink: 0;
 }
 /*
  * Centred, but not capped: the pie caps its own circle at its size, and from 640px its legend sits beside the circle, so a box as wide
