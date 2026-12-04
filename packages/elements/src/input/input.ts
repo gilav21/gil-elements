@@ -12,6 +12,26 @@ export type InputVariant = 'outline' | 'underline' | 'ghost';
 const X = svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12" /><path d="M18 6 6 18" /></svg>`;
 const RING = svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg>`;
 
+const isGroup = (node: Node | null): node is Element => node instanceof Element && node.localName === 'ge-input-group';
+
+/**
+ * The nearest `ge-input-group` around the input: up its parents in its own tree and, at each step, into a group around
+ * a slot the element is assigned to (a wrapper that slots it into a group in its own shadow root), but never out of a
+ * shadow root to its host. An input another component renders in its shadow root (a color picker's hex field) belongs
+ * to that component, not to a group that wraps the component; the composed register request alone would let such a
+ * group adopt it.
+ */
+function enclosingGroup(input: HTMLElement): Element | undefined {
+    for (let node: Node | null = input; node && !(node instanceof ShadowRoot); node = node.parentNode) {
+        if (isGroup(node.parentNode)) return node.parentNode;
+        for (let slot = (node as Element).assignedSlot; slot; slot = slot.assignedSlot) {
+            const group = slot.parentElement?.closest('ge-input-group');
+            if (group) return group;
+        }
+    }
+    return undefined;
+}
+
 let nextId = 0;
 
 /**
@@ -134,9 +154,9 @@ export class GeInput extends UiElement {
         return this.disabled || this.fieldsetDisabled || Boolean(this.group?.disabled);
     }
 
-    /** Disabled only because its group is: the group already dims the whole row, so the input does not dim itself again. */
+    /** In a disabled group, which already dims the whole row: the input does not dim itself again. */
     private get disabledByGroup(): boolean {
-        return !this.disabled && !this.fieldsetDisabled && Boolean(this.group?.disabled);
+        return Boolean(this.group?.disabled);
     }
 
     /** The variant drawn: inside a group an `outline` input is `ghost`, so the group draws the single border. */
@@ -178,9 +198,7 @@ export class GeInput extends UiElement {
     /** Looks for an enclosing `ge-input-group`; the group calls it again when it is defined after this input connected. */
     joinInputGroup(): void {
         if (this.group || !this.isConnected) return;
-        // Only a group in this input's own tree: the request is composed, so an input another component renders in its
-        // shadow root (a color picker's hex field) would otherwise join a group that wraps that component.
-        const own = this.closest('ge-input-group');
+        const own = enclosingGroup(this);
         if (!own) return;
         const group = findParent<InputGroupHost, GeInput>(this, INPUT_GROUP_REGISTER);
         if (group !== (own as unknown)) {
@@ -193,8 +211,11 @@ export class GeInput extends UiElement {
 
     override disconnectedCallback(): void {
         super.disconnectedCallback();
-        this.group?.unregister(this);
+        if (!this.group) return;
+        this.group.unregister(this);
         this.group = undefined;
+        // Out of the group it draws its own frame again, follows only its own disabled state and submits its value.
+        this.requestUpdate();
     }
 
     protected override firstUpdated(): void {

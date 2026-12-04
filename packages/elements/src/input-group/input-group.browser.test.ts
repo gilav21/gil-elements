@@ -170,6 +170,38 @@ describe('ge-input inside ge-input-group (shadcn-angular #284)', () => {
         expect([getComputedStyle(field(input)).opacity, getComputedStyle(container(input)).opacity]).toEqual(['1', '1']);
     });
 
+    it('does not dim an input that is disabled itself again inside a disabled group', async () => {
+        const page = await mount('<ge-input-group disabled style="width:20rem"><ge-input disabled clearable value="x" aria-label="Both"></ge-input></ge-input-group>');
+        const input = page.querySelector('ge-input')!;
+        await (input as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+        expect([getComputedStyle(field(input)).opacity, getComputedStyle(container(input)).opacity]).toEqual(['1', '1']);
+    });
+
+    it('draws its own frame, re-enables and submits again once moved out of a disabled group', async () => {
+        const page = await mount('<form><ge-input-group disabled style="width:20rem"><ge-input name="q" value="x" aria-label="Moved"></ge-input></ge-input-group></form>');
+        const form = page.querySelector('form')!;
+        const input = page.querySelector('ge-input')!;
+        const settled = () => (input as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+        await settled();
+        expect(field(input).disabled).toBe(true);
+        form.append(input);
+        await settled();
+        expect(field(input).disabled).toBe(false);
+        expect(getComputedStyle(field(input)).borderTopWidth).toBe('1px');
+        expect(Object.fromEntries(new FormData(form).entries())).toEqual({ q: 'x' });
+    });
+
+    it('joins a group that a wrapper renders in its shadow root and slots the input into', async () => {
+        const page = await mount('<div id="wrapper"><ge-input clearable value="slotted" aria-label="Slotted"></ge-input></div>');
+        const wrapper = page.querySelector('#wrapper')!;
+        wrapper.attachShadow({ mode: 'open' }).innerHTML = '<ge-input-group style="width:20rem"><slot></slot></ge-input-group>';
+        const input = page.querySelector('ge-input')!;
+        // Re-connect so it looks for a group now that the slot exists.
+        wrapper.append(input);
+        await (input as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+        expect(getComputedStyle(container(input)).borderTopWidth).toBe('0px');
+    });
+
     it('does not adopt a ge-input that another component renders in its own shadow root', async () => {
         const page = await mount('<ge-input-group style="width:20rem" disabled><div id="host"></div></ge-input-group>');
         const host = page.querySelector('#host')!;

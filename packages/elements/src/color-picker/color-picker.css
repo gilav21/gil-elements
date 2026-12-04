@@ -300,7 +300,9 @@ fieldset > * + * {
     padding: 0.25rem;
     border-radius: 0.25rem;
     outline: none;
-    transition: color, background-color, border-color, box-shadow calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
+    transition-property: color, background-color, border-color, box-shadow;
+    transition-duration: calc(150ms * var(--motion, 1));
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 .slot.active {
     box-shadow: 0 0 0 2px var(--ring);

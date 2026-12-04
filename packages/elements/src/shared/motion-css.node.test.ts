@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -17,7 +18,25 @@ const LOADING_ANIMATION = /^\s*(?:spin|overlay-spin|ge-virtual-spin|ge-spin|ge-r
 const SKIPPED_DIRS = ['data-table/'];
 
 const DECLARATION = /(?<![\w-])((?:-webkit-)?(?:transition|animation)(?:-duration|-delay)?)\s*:([^;{}]*)/g;
-const TIME = /(?<![\w.(-])(\d*\.?\d+)(ms|s)(?![\w-])/g;
+const TIME = /(?<![\w.-])(\d*\.?\d+)(ms|s)(?![\w-])/g;
+
+/** A transition or animation list split into its comma-separated entries, commas inside functions left alone. */
+function entries(value: string): string[] {
+    const parts: string[] = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < value.length; i++) {
+        const char = value[i];
+        if (char === '(') depth++;
+        else if (char === ')') depth--;
+        else if (char === ',' && depth === 0) {
+            parts.push(value.slice(start, i));
+            start = i + 1;
+        }
+    }
+    parts.push(value.slice(start));
+    return parts;
+}
 
 function cssFiles(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
@@ -31,10 +50,14 @@ function cssFiles(dir: string): string[] {
 function unscaled(path: string): string[] {
     const found: string[] = [];
     for (const [, property, value] of readFileSync(path, 'utf8').matchAll(DECLARATION)) {
-        if (value!.includes('var(--motion') || value!.includes('/* loading indicator */')) continue;
-        if (property!.startsWith('animation') && LOADING_ANIMATION.test(value!)) continue;
-        for (const [time, amount] of value!.matchAll(TIME)) {
-            if (Number(amount) !== 0) found.push(`${property}:${value!.trim()} (${time})`);
+        if (value!.includes('/* loading indicator */')) continue;
+        // Entry by entry: one scaled transition does not excuse another in the same list.
+        for (const entry of entries(value!)) {
+            if (entry.includes('var(--motion')) continue;
+            if (property!.startsWith('animation') && LOADING_ANIMATION.test(entry)) continue;
+            for (const [time, amount] of entry.matchAll(TIME)) {
+                if (Number(amount) !== 0) found.push(`${property}:${value!.trim()} (${time})`);
+            }
         }
     }
     return found;
@@ -63,6 +86,17 @@ describe('every CSS duration follows --motion', () => {
             if (SKIPPED_DIRS.some((dir) => rel.startsWith(dir))) continue;
             const stops = readFileSync(path, 'utf8').match(/prefers-reduced-motion: reduce\)\s*\{[^@]*?\.(?:spinner|spin|ring)\b[^{]*\{\s*animation: none/g);
             expect(stops, rel).toBeNull();
+        }
+    });
+
+    it('checks each entry of a list and times inside calc(), so an unscaled one cannot hide beside a scaled one', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'motion-css-'));
+        try {
+            const file = join(dir, 'a.css');
+            writeFileSync(file, '.a { transition: opacity 200ms ease, transform calc(150ms * var(--motion, 1)) ease; }\n.b { transition: color calc(150ms * 2); }\n.c { transition: width calc(1s * min(var(--motion, 1), 1)) linear, height calc(2s * var(--motion, 1)); }');
+            expect(unscaled(file).map((entry) => entry.split(' (').pop())).toEqual(['200ms)', '150ms)']);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
         }
     });
 
