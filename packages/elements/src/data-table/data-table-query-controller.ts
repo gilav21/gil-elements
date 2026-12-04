@@ -333,24 +333,24 @@ export class QueryController<T> {
             if (setsColumns) this.host.provider('filters')?.dropPending?.();
             if (setsGlobal || setsColumns) this.host.requestRender(); // the boxes show the model text again (unchanged model: nothing else redraws)
             // Only the parts given, and only when they differ (per key for the column filters): an equal spec writes nothing, resets no page, fires nothing.
+            // An absent key and a "no filter" value (`{ status: null }`, a cleared panel) are equal: `sameFilterValue` reads both as no filter.
             const globalChanged = globalFilter !== undefined && globalFilter !== model.get('globalFilter');
             const current = model.get('columnFilters');
+            const own = (record: Readonly<Record<string, unknown>>, key: string): unknown => (Object.hasOwn(record, key) ? record[key] : undefined);
             const columnsChanged =
                 columnFilters !== undefined &&
-                [...new Set([...Object.keys(current), ...Object.keys(columnFilters)])].some(
-                    (key) => Object.hasOwn(current, key) !== Object.hasOwn(columnFilters, key) || !sameFilterValue(current[key], columnFilters[key]),
-                );
+                [...new Set([...Object.keys(current), ...Object.keys(columnFilters)])].some((key) => !sameFilterValue(own(current, key), own(columnFilters, key)));
             if (!globalChanged && !columnsChanged) return;
             model.batch(() => {
                 if (globalChanged) model.set('globalFilter', globalFilter);
                 if (columnsChanged) model.set('columnFilters', { ...columnFilters });
                 this.resetPage();
             });
-            // A new global text speaks as typing it does (its count reflects every filter; server mode uses `total`); column filters alone as a column change.
-            if (globalChanged) {
-                this.host.emit('filter-change', globalFilter);
-                this.announceGlobal(globalFilter);
-            } else this.announceFilters();
+            // A changed global text speaks as typing it does (its count reflects every filter; server mode uses `total`; emptied: "filter cleared"),
+            // unless it was emptied AND the column filters changed too: that, and column filters alone, speak the overall result as a restored view does.
+            if (globalChanged) this.host.emit('filter-change', globalFilter);
+            if (globalChanged && (globalFilter.trim() !== '' || !columnsChanged)) this.announceGlobal(globalFilter);
+            else this.announceFilters();
         },
         sortDirection: (key) => this.sorts().find((s) => s.column === String(key))?.direction ?? null,
         changeSort: (key, direction, multi = false) => {

@@ -190,6 +190,35 @@ All values are estimates before any build; the one measured fact is the xlsx sou
 - `register-addon.mjs` `option()` accepts a following flag (`--base --component`) as a value.
 - The element reaches the `addons` service through more than one accessor (the addon host part and the busy port); keep one private accessor.
 
+### Package D follow-ups (triaged out of PR #80)
+- `ge-input` feature: `readonly` and `enterkeyhint` (forwarded to the inner input), so the NL box can be readonly while a question runs and show "go" on a virtual keyboard (spec D.2); today it stays editable (a changed question replaces the running one) and sets no hint.
+- `aiTimeout` config input (spec D.3): the per-request timeout is fixed at 60 s (`AI_TIMEOUT_MS` in `data-table-ai.ts`).
+- The `ai` shell keeps its own copy of `lazyPart`'s failure latch (`failed`): expose `failed()` on `lazyPart` and read it instead.
+- The built-in filter panel tags are spelled twice (`BUILT_IN_FILTER_PANELS` in `data-table-filters.ts` and `fitsFilter` in `data-table-ai.ts`, which must not import the filter module): one shared constant in a module both can import without splitting a chunk.
+- Documented (PR #80): the AI fill's `cell-edit` / `edit-error` `rowIndex` is the row's drawn index at run start (-1 off the page); a write that re-sorts the page mid-run can make a later row's index stale.
+- A cancelled or replaced NL request says nothing, so "Filtering…" can stay the last announcement: announce the cancel (or clear the live region).
+- An AI fill is not undoable (D, owner decision) and leaves the undo/redo stacks as they are: undoing an earlier edit of a cell the fill wrote since puts the old value back over the AI value. Clear the touched cells' entries, or record the fill as one command.
+- Swapping `aiProvider` for another (non-null) provider does not cancel a running question or fill (they finish on the old one). Cancelling on identity change would also cancel on every render for a consumer passing an inline function, so it needs an explicit signal.
+- The NL answer never touches `advancedFilter` (as in Angular): "show everything" with an advanced condition set changes nothing and says so. Decide whether the NL spec clears or carries it.
+- The AI fill's cell reader looks the column up per row and key (`config.columns.find` in `read()`): resolve the input columns once per run.
+- Server-mode NL filter result: `applyFilters` with only column changes announces nothing for server filtering (the count is unknown), and the core locale has no count-free "filters applied" message. Add one (e.g. `filtersAppliedAnnouncement`) and announce it when the NL filter changed something in server mode.
+- Coalesce the AI fill's writes on large fills (one `writeCells` per batch today: with `concurrency: 1` that is one `data` write, and one pipeline run, per row).
+
+### Package A follow-ups (PR #79)
+- `ge-context-menu-item variant="destructive"` fails axe `color-contrast` in dark mode (the menu element or its tokens, not the addon); the addon's axe test uses plain items until it is fixed.
+- After a long press that opened a menu, Chromium's touch emulation (and iOS) sends compatibility mouse events at the lift; their `mousedown` focuses the held cell natively, so focus leaves the menu there. `shared/touch.ts` `swallowReleaseClick` takes only the `click`; it could cancel the compatibility events of a claimed press too (Android sends none).
+- RTL keyboard / ⋮ placement re-places the menu one frame after it opens (it needs the panel width): a one-frame flicker.
+- The row action context with the tree fields is built in two places (the core's `actionsView` and the addon's gesture path); one builder.
+- The addon's `pointOfEvent` repeats `shared/touch.ts` `pointOf`; reuse it.
+- The kebab slot's `expanded` builds a full `RowActionContext` per row at every render only to compare ids; pass or compare the row id alone.
+- The DOM protocol helpers (`ownClosest`, cell / row address) are duplicated from `data-table-host.ts`; move the pure ones to a shared module both import.
+- Gesture events (`row-menu-open`, `row-context-menu`) fire at the gesture, before a show that a teardown or a newer gesture can still cancel.
+- `boundMenu()` is resolved twice per gesture (gesture and show); resolve once.
+- The core tap-focus check's `active !== null` is implied by `inMenu(active)` (redundant).
+- Chromium's touch emulation sends a held link (`<a>`) a click with no `touchend` before it, so `swallowReleaseClick` (armed by the release) is not armed and the click closes the menu the hold opened.
+- Fixture `cellAt` (data-table-fixtures.ts) is not scoped to its table: with a nested table it can return the inner table's cell.
+- Deviation from Angular (review 4): a gesture on a text field, a link (`a[href]`) or a `data-table-keeps-focus` widget inside the table (a renderer's, a floating filter's, the header filter panel) is the browser's (paste, spelling, open link); a gesture on another control in a cell (a button) opens the menu without moving the grid focus, as the core treats a press on one. Angular's directive takes all of them. The header selector also requires `data-column-id`, so a floating-filter cell is no column header.
+
 ## H. Work packages (strict file ownership after step 0)
 
 Merge order: Step 0 -> A, B, C, D in parallel (disjoint files) -> integration PR (cross-addon browser tests, `full`-style smoke with all addons on one table, axe, size budget lines, parity cases finalised).
