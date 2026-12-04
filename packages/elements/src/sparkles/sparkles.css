@@ -13,7 +13,7 @@ svg {
 .star {
     transform-origin: center;
     transform-box: fill-box;
-    animation: ge-sparkles-ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+    animation: ge-sparkles-ping calc(1.5s * var(--motion, 1)) cubic-bezier(0, 0, 0.2, 1) infinite;
     animation-delay: inherit;
 }
 @keyframes ge-sparkles-ping {

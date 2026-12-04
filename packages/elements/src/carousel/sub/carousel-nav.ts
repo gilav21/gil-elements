@@ -26,7 +26,7 @@ export const NAV_STYLES = css`
         backdrop-filter: blur(4px);
         cursor: pointer;
         outline: none;
-        transition: color 150ms, background-color 150ms;
+        transition: color calc(150ms * var(--motion, 1)), background-color calc(150ms * var(--motion, 1));
     }
     button:hover {
         background: var(--accent);

@@ -119,7 +119,7 @@
     padding-inline: calc(0.75rem * var(--_d)) 1.75rem;
     cursor: pointer;
     outline: none;
-    transition: border-color 150ms, box-shadow 150ms, background-color 150ms;
+    transition: border-color calc(150ms * var(--motion, 1)), box-shadow calc(150ms * var(--motion, 1)), background-color calc(150ms * var(--motion, 1));
 }
 
 /* The side facing the gutter keeps room for the half of the handle that sits inside. */

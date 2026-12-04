@@ -1,6 +1,6 @@
 import { html, unsafeCSS, type PropertyValues } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
-import { prefersReducedMotion } from '../shared/motion.js';
+import { motionScale } from '../shared/motion.js';
 import css from './marquee.css?inline';
 
 export type MarqueeDirection = 'left' | 'right' | 'up' | 'down';
@@ -14,7 +14,7 @@ export type MarqueeDirection = 'left' | 'right' | 'up' | 'down';
  * nothing moves and nothing is copied. The copy is a plain clone: it is hidden from assistive tech and carries no listeners.
  *
  * @attr {string} direction - `left` (default), `right`, `up` or `down`.
- * @attr {number} speed - Seconds for one loop, i.e. to pass a single copy of the content; more content moves faster at the same value. Defaults to 20.
+ * @attr {number} speed - Seconds for one loop, i.e. to pass a single copy of the content; more content moves faster at the same value. Defaults to 20. Multiplied by `--motion`.
  * @attr {boolean} pause-on-hover - Pause while the pointer is over it, or while a touch is held. Resumes where it stopped.
  * @attr {number} gap - Pixels between items and between the content and its copy. Defaults to 16.
  * @csspart viewport - The clipping box.
@@ -94,7 +94,8 @@ export class GeMarquee extends UiElement {
     }
 
     private setup(): void {
-        if (prefersReducedMotion()) return;
+        const scale = motionScale();
+        if (scale === 0) return;
         const track = this.renderRoot.querySelector<HTMLElement>('.track');
         const segment = this.renderRoot.querySelector<HTMLElement>('.segment');
         const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot');
@@ -111,7 +112,7 @@ export class GeMarquee extends UiElement {
         const distance = (vertical ? segment.offsetHeight : segment.offsetWidth) + this.gap;
         const axis = vertical ? 'translateY' : 'translateX';
         this.animation = track.animate([{ transform: `${axis}(0)` }, { transform: `${axis}(-${distance}px)` }], {
-            duration: this.speed * 1000,
+            duration: this.speed * 1000 * scale,
             iterations: Infinity,
             easing: 'linear',
             direction: reverse ? 'reverse' : 'normal',

@@ -33,7 +33,7 @@ const rankFrame = (frame: ChartDataPoint[]): ChartDataPoint[] =>
  *
  * @fires frame-change - The shown frame changed; `detail` is the frame index. `goToFrame` fires it even for the frame already shown.
  * @fires animation-complete - Playback ran off the last frame and stopped. Never fires while `loop` is on, nor from `pause`.
- * @attr {number} animation-duration - Milliseconds a frame is held in playback, and the length of the bar transition. Defaults to 500.
+ * @attr {number} animation-duration - Milliseconds a frame is held in playback, and the length of the bar transition. Defaults to 500. The transition is multiplied by `--motion` up to `1` but never slowed past it, so each one ends before the next frame; the hold does not scale.
  * @attr {boolean} auto-play - Start playing once there is a frame to show, just once.
  * @attr {boolean} loop - Return to the first frame after the last instead of stopping.
  * @attr {number} max-bars - The top N bars of each frame. Also splits the plot height, so a higher number thins every bar. Defaults to 10.
@@ -236,7 +236,9 @@ export class GeBarRaceChart extends GeChartBase {
         const a = this.area;
         const rtl = this.rtl;
         const h = this.barHeight;
-        const ms = `transition-duration:${this.animationDuration}ms`;
+        // Scaled by --motion but capped at the step period: the step timer is data pacing and does not scale (at 0 it would
+        // spin), so a tween longer than one step would still be moving when the next frame retargets it.
+        const ms = `transition-duration:calc(${this.animationDuration}ms * min(var(--motion, 1), 1))`;
         return svg`${repeat(
             this.bars(),
             (b) => b.name,

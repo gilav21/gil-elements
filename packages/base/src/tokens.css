@@ -41,7 +41,7 @@
     --highlight: oklch(0.945 0.129 101.54);
     --highlight-foreground: currentColor;
     --density: 1;         /* spacing/size multiplier — 0.75 | 0.875 | 1.0 | 1.125 | 1.25 */
-    --motion: 1;          /* animation speed multiplier — 0: none | 1: default | 1.5: expressive */
+    --motion: 1;          /* animation speed multiplier, every element duration is multiplied by it — 0: none | 1: default | 1.5: expressive */
 
     /* ─── Per-component density overrides ────────────────────────────────────
        Set any of these to override density for ONE component only.
@@ -141,6 +141,15 @@
     --sidebar-ring: oklch(0.439 0 0);
 }
 
+/* After the theme blocks, so it beats them: when the OS asks for reduced motion, every duration drops to 0 whatever level
+   the page set. A later rule or an inline --motion re-enables CSS motion only; script-driven animations read the OS
+   setting too (shared/motion.ts) and stay off. */
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --motion: 0;
+    }
+}
+
 /* Global on purpose: keyframes inside a shadow root are invisible to slotted light-DOM content, so a custom
    loader in <ge-spinner> uses this class instead of defining its own animation (like Tailwind's animate-spin). */
 @keyframes ge-spin {
@@ -148,12 +157,9 @@
         transform: rotate(360deg);
     }
 }
+/* Not scaled by --motion and not stopped by reduced motion: a loading indicator that stops no longer says work is
+   pending (WCAG 2.3.3 treats progress indicators as essential motion). */
 .ge-spin {
     display: inline-block;
     animation: ge-spin 1s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-    .ge-spin {
-        animation: none;
-    }
 }

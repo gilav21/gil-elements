@@ -1,4 +1,5 @@
 // shadcn-angular input-group.component.ts (inputGroupVariants) and sub/*: the class strings, copied.
+import { refContainer, refPlain } from './input.mjs';
 const BASE = 'group/input-group relative flex w-full items-center transition-[color,box-shadow] outline-none min-w-0 has-[input:focus-visible]:ring-[3px]';
 // cn() is tailwind-merge: the ring-0 of underline and ghost replaces the base ring-[3px].
 const VARIANT = {
@@ -19,6 +20,10 @@ const ref = ({ variant = 'outline', disabled = false, start, end, placeholder = 
 const el = ({ variant, disabled = false, start, end, placeholder = 'Search', value = '', focus = false }) =>
     `<ge-input-group${variant ? ` variant="${variant}"` : ''}${disabled ? ' disabled' : ''}>${start ? `<ge-input-group-addon>${start.el}</ge-input-group-addon>` : ''}<ge-input-group-input placeholder="${placeholder}"${value ? ` value="${value}"` : ''}></ge-input-group-input>${end ? `<ge-input-group-addon align="inline-end">${end.el}</ge-input-group-addon>` : ''}</ge-input-group>`;
 
+/** A group around any field markup: the fieldset as `ref` draws it. */
+const wrapField = (variant, inner) =>
+    `<ui-input-group class="contents"><fieldset class="${variant === 'outline' ? BASE : BASE.replace(' has-[input:focus-visible]:ring-[3px]', '')} ${VARIANT[variant]} min-w-0" data-slot="input-group">${inner}</fieldset></ui-input-group>`;
+
 const ICON = { ref: SEARCH, el: SEARCH };
 const URL_ = { ref: text('https://'), el: '<ge-input-group-text>https://</ge-input-group-text>' };
 const USD = { ref: text('USD'), el: '<ge-input-group-text>USD</ge-input-group-text>' };
@@ -38,5 +43,12 @@ export default {
         { id: 'underline-focus', wrap: W, focus: F, ref: ref({ variant: 'underline', start: ICON }), el: el({ variant: 'underline', start: ICON }) },
         { id: 'density-1.5', wrap: `${W}--density:1.5;`, ref: ref({ start: ICON }), el: el({ start: ICON }) },
         { id: 'rtl', wrap: W, ref: `<div dir="rtl">${ref({ start: URL_, end: USD, placeholder: 'example.com' })}</div>`, el: `<div dir="rtl">${el({ start: URL_, end: USD, placeholder: 'example.com' })}</div>` },
+        // A ui-input inside a group turns ghost: the group draws the one border. Since shadcn-angular #284 that holds for one
+        // that needs the container too (clearable here), whose affix padding follows the group's frame.
+        ...['outline', 'underline', 'ghost'].flatMap((variant) => [
+            { id: `input-${variant}`, wrap: W, ref: wrapField(variant, refPlain('ghost', { value: 'Plain' })), el: `<ge-input-group variant="${variant}"><ge-input value="Plain"></ge-input></ge-input-group>` },
+            { id: `input-clearable-${variant}`, wrap: W, ref: wrapField(variant, refContainer({ value: 'Clear me' }, { clearable: true, prefix: variant === 'ghost' ? '$' : '' }, { variant: 'ghost', framed: variant === 'outline' })), el: `<ge-input-group variant="${variant}"><ge-input clearable value="Clear me"${variant === 'ghost' ? ' prefix="$"' : ''}></ge-input></ge-input-group>` },
+        ]),
+        { id: 'input-clearable-focus', wrap: W, focus: F, ref: wrapField('outline', refContainer({ value: 'Clear me' }, { clearable: true }, { variant: 'ghost', framed: true })), el: '<ge-input-group><ge-input clearable value="Clear me"></ge-input></ge-input-group>' },
     ],
 };

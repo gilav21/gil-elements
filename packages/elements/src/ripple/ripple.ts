@@ -1,6 +1,6 @@
 import { html, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
-import { prefersReducedMotion } from '../shared/motion.js';
+import { motionScale } from '../shared/motion.js';
 import css from './ripple.css?inline';
 
 /**
@@ -13,7 +13,7 @@ import css from './ripple.css?inline';
  * `prefers-reduced-motion: reduce` no ripple is drawn.
  *
  * @attr {string} color - Ripple colour. Defaults to a translucent tint of the current text colour, so it suits any background.
- * @attr {number} duration - Milliseconds one ripple takes to finish. Defaults to 600.
+ * @attr {number} duration - Milliseconds one ripple takes to finish. Defaults to 600. Multiplied by `--motion`.
  * @attr {boolean} disabled - Stops it rippling, and stops clipping and positioning the host.
  * @slot - The content that ripples.
  */
@@ -52,7 +52,9 @@ export class GeRipple extends UiElement {
     }
 
     private readonly ripple = (event: MouseEvent): void => {
-        if (this.disabled || prefersReducedMotion()) return;
+        if (this.disabled) return;
+        const scale = motionScale();
+        if (scale === 0) return;
         const rect = this.getBoundingClientRect();
         // A click from the keyboard reports 0,0: spread from the middle instead of from the page corner.
         const fromKeyboard = event.detail === 0 && event.clientX === 0 && event.clientY === 0;
@@ -65,7 +67,7 @@ export class GeRipple extends UiElement {
         wave.style.cssText = `width:${diameter}px;height:${diameter}px;left:${x - diameter / 2}px;top:${y - diameter / 2}px;background-color:${this.color}`;
         this.renderRoot.append(wave);
         wave.animate([{ transform: 'scale(0)', opacity: '1' }, { transform: 'scale(1)', opacity: '0' }], {
-            duration: this.duration,
+            duration: this.duration * scale,
             easing: 'cubic-bezier(0.2, 0.6, 0.35, 1)',
             fill: 'forwards',
         }).onfinish = () => wave.remove();

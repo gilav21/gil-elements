@@ -7,9 +7,6 @@ import css from './sortable-item.css?inline';
 
 const HANDLE = 'ge-sortable-handle, [data-sortable-handle]';
 
-function prefersReducedMotion(): boolean {
-    return globalThis.window?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-}
 
 /**
  * One row of a `ge-sortable`. The element is the box: it is the flex row, the focus target and the thing that moves,
@@ -89,7 +86,7 @@ export class GeSortableItem extends UiElement {
         this.style.transform = '';
         if (isSource) {
             const delta = parent.effectiveDragDelta;
-            const lift = prefersReducedMotion() ? '' : ' scale(1.02) rotate(1.5deg)';
+            const lift = parent.dragReducedMotion ? '' : ' scale(1.02) rotate(1.5deg)';
             this.style.transform = `translate(${delta.x}px, ${delta.y}px)${lift}`;
         }
         this.applyPositionClass(active ? parent.positionClassFor(this) : '');

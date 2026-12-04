@@ -77,6 +77,5 @@ output {
 @keyframes pulse {
     50% { opacity: 0.5; }
 }
-@media (prefers-reduced-motion: reduce) {
-    .ring svg, .dot, .bar, .pulse { animation: none; }
-}
+/* No --motion scaling and no reduced-motion stop: a spinner is a loading indicator, and one that stops no longer says
+   work is pending (WCAG 2.3.3 treats progress indicators as essential motion). Same in shadcn-angular. */

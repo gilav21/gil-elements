@@ -1,6 +1,7 @@
 import { html, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import { findParent } from '../../shared/compound.js';
+import { motionTime } from '../../shared/motion.js';
 import { SPEED_DIAL_REGISTER, type SpeedDialDirection, type SpeedDialHost, type SpeedDialPart, type SpeedDialType } from '../speed-dial.js';
 import { SPEED_DIAL_MENU_REGISTER, type SpeedDialItemPart, type SpeedDialMenuHost } from './speed-dial-menu.js';
 import css from './speed-dial-item.css?inline';
@@ -92,15 +93,15 @@ export class GeSpeedDialItem extends UiElement implements SpeedDialPart, SpeedDi
         const stagger = dial?.contextPosition ? 30 : (dial?.transitionDelay ?? 80);
         const delay = (open ? this.itemIndex : this.totalItems - 1 - this.itemIndex) * stagger;
         const easing = open ? 'cubic-bezier(0.34, 1.56, 0.64, 1)' : 'cubic-bezier(0.4, 0, 0.2, 1)';
-        const duration = open ? '300ms' : '200ms';
+        const duration = motionTime(open ? 300 : 200);
         const repositioning = dial?.isRepositioning ?? false;
         if (type === 'linear') {
-            return repositioning ? 'transition:none;transition-delay:0ms' : `transition:all ${duration} ${easing};transition-delay:${delay}ms`;
+            return repositioning ? 'transition:none;transition-delay:0ms' : `transition:all ${duration} ${easing};transition-delay:${motionTime(delay)}`;
         }
         const at = open ? arcPosition(type, dial?.direction ?? 'up', dial?.radius ?? 80, this.itemIndex, this.totalItems) : { x: 0, y: 0 };
         const place = `transform:translate(${at.x}px, ${at.y}px);left:50%;top:50%;margin-left:-1.125rem;margin-top:-1.125rem`;
         if (repositioning) return `${place};transition:none;transition-delay:0ms`;
-        return `${place};transition:transform ${duration} ${easing}, opacity ${duration} ${easing}, scale ${duration} ${easing};transition-delay:${delay}ms`;
+        return `${place};transition:transform ${duration} ${easing}, opacity ${duration} ${easing}, scale ${duration} ${easing};transition-delay:${motionTime(delay)}`;
     }
 
     protected override render() {
