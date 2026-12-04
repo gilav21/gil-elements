@@ -10,7 +10,7 @@
 import type { TemplateResult } from 'lit';
 import type { AiProvider } from '../../shared/ai.js';
 import { interpolate } from '../../shared/interpolate.js';
-import { anySignal, askAi, type FillResult, hardenSpec, nlColumns, parseNlFilterSpec, projectRow, runFill, sentColumnFilters } from '../data-table-ai.js';
+import { anySignal, askAi, type FillResult, hardenSpec, nlApplied, nlColumns, parseNlFilterSpec, projectRow, runFill, sentColumnFilters } from '../data-table-ai.js';
 import type { DataTableCoreHost } from '../data-table-host.js';
 import { renderNlFilter } from '../data-table-nl-filter.js';
 import { warnOncePer } from '../data-table-warn.js';
@@ -103,19 +103,14 @@ export class AiPart<T> {
             run.abort.signal.throwIfAborted(); // replaced, cancelled or detached while the answer came in
             const keys = columns.map((c) => c.key);
             const parsed = parseNlFilterSpec(answer, keys);
-            const spec = hardenSpec(parsed, config.columns);
+            const { model } = this.host;
+            // What is applied, and reported: the replace rule (D5) with the dropped columns' current values kept (nlApplied).
+            const spec = nlApplied(parsed, hardenSpec(parsed, config.columns), sentColumnFilters(answer), model.get('columnFilters'));
             this.host.emit('nl-filter', { query, spec });
             run.abort.signal.throwIfAborted(); // an nl-filter listener cancelled it or asked another question: this answer is not applied
-            const { model } = this.host;
             const global = model.get('globalFilter');
             const filters = model.get('columnFilters');
-            if (spec.globalFilter !== undefined || spec.columnFilters) {
-                const globalFilter = spec.globalFilter ?? '';
-                // Column filters the provider sent but the parser (unknown columns) or hardening (unfit values) dropped ALL of count as omitted: the
-                // user's column filters stay. Otherwise both records are replaced (no columnFilters at all, or an explicit `{}`, clears them).
-                const droppedAll = sentColumnFilters(answer) && !spec.columnFilters;
-                this.host.provider('query')?.applyFilters(droppedAll ? { globalFilter } : { globalFilter, columnFilters: spec.columnFilters ?? {} });
-            }
+            if (spec.globalFilter !== undefined) this.host.provider('query')?.applyFilters(spec);
             // An empty spec, or one equal to the current filters (applyFilters wrote nothing and announces nothing): "Filtering…" is not the last word.
             if (model.get('globalFilter') === global && model.get('columnFilters') === filters) this.host.announce(t.nlFilterNoChange);
         } catch {

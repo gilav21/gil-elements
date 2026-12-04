@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AiProvider, AiRequest } from '../shared/ai.js';
 import { AiPart } from './lazy/ai.js';
-import { askAi, fitsFilter, hardenSpec, nlColumns, parseNlFilterSpec, projectRow, runFill, sentColumnFilters } from './data-table-ai.js';
+import { askAi, fitsFilter, hardenSpec, nlApplied, nlColumns, parseNlFilterSpec, projectRow, runFill, sentColumnFilters } from './data-table-ai.js';
 import { makeAiProvider } from './data-table-addon-fixtures.js';
 import { createCellWriter } from './data-table-cell-write.js';
 import type { DataTableCoreHost } from './data-table-host.js';
@@ -158,7 +158,8 @@ describe('nlColumns, fitsFilter, hardenSpec, projectRow', () => {
             fitsFilter(range, { start: 'never' }),
             fitsFilter(range, { start: 5 }),
             fitsFilter(range, 5),
-        ]).toEqual([true, true, false, false, false, false]);
+            fitsFilter(range, {}), // no end at all is not a range (review 5)
+        ]).toEqual([true, true, false, false, false, false, false]);
         expect(fitsFilter(custom, { anything: true })).toBe(true);
     });
 
@@ -179,6 +180,21 @@ describe('nlColumns, fitsFilter, hardenSpec, projectRow', () => {
         expect(hardenSpec({ columnFilters: { status: null, name: null } }, COLUMNS)).toEqual({ columnFilters: {} }); // `name` is not filterable: dropped
         expect(hardenSpec({ columnFilters: { name: null } }, COLUMNS)).toEqual({});
         expect(hardenSpec({ columnFilters: { status: 'active', zzz: null } }, COLUMNS)).toEqual({ columnFilters: { status: 'active' } });
+    });
+
+    it('nlApplied: replace both records, keep the user value of a dropped column, keep all when nothing survived, nothing for nothing (review 5)', () => {
+        const current = { status: ['active'], team: 'x' };
+        const applied = (parsed: object, hardened: object, sent = 'columnFilters' in parsed) => nlApplied(parsed, hardened, sent, current);
+        expect(applied({}, {})).toEqual({});
+        expect(applied({ globalFilter: 'a' }, { globalFilter: 'a' })).toEqual({ globalFilter: 'a', columnFilters: {} });
+        expect(applied({ columnFilters: { status: 'active', name: 'bob' } }, { columnFilters: { name: 'bob' } })).toEqual({ globalFilter: '', columnFilters: { status: ['active'], name: 'bob' } });
+        expect(applied({ columnFilters: { status: null, name: 'bob' } }, { columnFilters: { name: 'bob' } })).toEqual({ globalFilter: '', columnFilters: { name: 'bob' } }); // cleared, not dropped
+        expect(applied({ globalFilter: 'b', columnFilters: { status: 'bad' } }, { globalFilter: 'b' })).toEqual({ globalFilter: 'b' }); // all dropped: kept
+        expect(applied({ globalFilter: 'b' }, { globalFilter: 'b' }, true)).toEqual({ globalFilter: 'b' }); // the parser dropped all (unknown columns)
+        expect(applied({ columnFilters: { status: 'bad' } }, {})).toEqual({});
+        const proto = nlApplied({ columnFilters: { ['__proto__']: 1, a: 'b' } }, { columnFilters: { a: 'b' } }, true, JSON.parse('{"__proto__":{"polluted":1}}'));
+        expect(Object.hasOwn(proto.columnFilters ?? {}, '__proto__')).toBe(true);
+        expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
     });
 
     it('sentColumnFilters: the answer holds a columnFilters value, malformed ones included (review 3)', () => {
@@ -222,6 +238,11 @@ describe('askAi', () => {
         abort.abort(new Error('stop'));
         await expect(pending).rejects.toThrow('stop');
         await expect(askAi(never, { task: 'nl-filter', input: 'q' }, new AbortController().signal, 5)).rejects.toMatchObject({ name: 'TimeoutError' });
+    });
+
+    it('answers a thenable that is not a native Promise (another realm, a library) (review 5)', async () => {
+        const thenable = { then: (resolve: (v: string) => void) => resolve('{"globalFilter":"x"}') };
+        await expect(askAi((() => thenable) as unknown as AiProvider, { task: 'nl-filter', input: 'q' }, new AbortController().signal)).resolves.toBe('{"globalFilter":"x"}');
     });
 
     it('an iterator whose return() throws synchronously is dropped without an error escaping the abort (review 4)', async () => {
@@ -432,6 +453,15 @@ describe('the AI part: NL filter', () => {
         }
     });
 
+    it('a column whose value was dropped as unfit keeps the user value; the others follow the answer, and nl-filter reports what is applied (review 5)', async () => {
+        const columns = COLUMNS.map((c) => (c.accessorKey === 'note' ? { ...c, enableFiltering: true } : c));
+        const { ai, model, named } = setup({ columns, provider: makeAiProvider('{"columnFilters":{"status":{"bad":1},"note":"hi"}}').provider });
+        model.set('columnFilters', { status: 'active' });
+        await ai.applyNaturalLanguageFilter('active, note hi');
+        expect(model.get('columnFilters')).toEqual({ status: 'active', note: 'hi' });
+        expect(named('nl-filter')).toEqual([{ query: 'active, note hi', spec: { globalFilter: '', columnFilters: { status: 'active', note: 'hi' } } }]);
+    });
+
     it('a null column filter is that column with no filter, and like every answer it replaces both records (D5, review 3)', async () => {
         const { ai, model, announced } = setup({ provider: makeAiProvider('{"columnFilters":{"status":null}}').provider });
         model.set('globalFilter', 'bo');
@@ -477,7 +507,7 @@ describe('the AI part: NL filter', () => {
         const { ai, named } = setup({ provider: scripted.provider });
         await ai.applyNaturalLanguageFilter('  active users  ');
         expect(scripted.requests[0]?.input).toBe('active users');
-        expect(named('nl-filter')).toEqual([{ query: 'active users', spec: { globalFilter: 'x' } }]);
+        expect(named('nl-filter')).toEqual([{ query: 'active users', spec: { globalFilter: 'x', columnFilters: {} } }]); // what is applied
     });
 
     it('a failure is announced, never thrown, and the running state is reset (Angular B8)', async () => {

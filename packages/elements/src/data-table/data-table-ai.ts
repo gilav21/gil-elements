@@ -81,7 +81,9 @@ export function fitsFilter<T>(column: ColumnDef<T>, value: unknown): boolean {
     if (panel === 'ge-data-table-multiselect-filter') return Array.isArray(value) && value.every((v) => v === null || typeof v !== 'object');
     if (panel === 'ge-data-table-date-filter') return isDateish(value);
     if (panel === 'ge-data-table-date-range-filter') {
-        return isPlainObject(value) && Object.keys(value).every((k) => k === 'start' || k === 'end') && isRangeEnd(value['start']) && isRangeEnd(value['end']);
+        const keys = isPlainObject(value) ? Object.keys(value) : [];
+        // At least one end given: `{}` is not a range (the filter would show as on and let every row through).
+        return isPlainObject(value) && keys.length > 0 && keys.every((k) => k === 'start' || k === 'end') && isRangeEnd(value['start']) && isRangeEnd(value['end']);
     }
     if (column.filterFn || column.filterComponent) return true;
     return typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value);
@@ -101,6 +103,26 @@ export function hardenSpec<T>(spec: NlFilterSpec, columns: readonly ColumnDef<T>
     });
     const { columnFilters: _, ...rest } = spec;
     return kept.length > 0 ? { ...rest, columnFilters: Object.fromEntries(kept.filter(([, value]) => !isFilterValueEmpty(value))) } : rest;
+}
+
+/**
+ * What an NL answer applies (D5), from the parsed answer, its hardened form, whether the answer held a `columnFilters` value (`sentColumnFilters`)
+ * and the current column filters: both records REPLACE the current ones (no `globalFilter` is `''`, no `columnFilters` is `{}`), except that
+ * - a column whose value was dropped as unfit keeps the user's value for it (dropping never clears a column the provider meant to set),
+ * - a sent record nothing of which survived leaves every column filter as it is: the result has no `columnFilters`.
+ * An answer with nothing usable applies nothing (`{}`). This is the spec the `nl-filter` event reports and `applyFilters` receives.
+ */
+export function nlApplied(parsed: NlFilterSpec, hardened: NlFilterSpec, sent: boolean, current: Readonly<Record<string, unknown>>): NlFilterSpec {
+    if (hardened.globalFilter === undefined && !hardened.columnFilters) return {};
+    const globalFilter = hardened.globalFilter ?? '';
+    if (sent && !hardened.columnFilters) return { globalFilter };
+    const kept = hardened.columnFilters ?? {};
+    const asked = parsed.columnFilters ?? {};
+    const held = Object.keys(asked)
+        .filter((key) => !Object.hasOwn(kept, key) && !isFilterValueEmpty(asked[key]) && Object.hasOwn(current, key))
+        .map((key) => [key, current[key]] as const);
+    // fromEntries: own properties only, a `__proto__` column cannot rewrite the prototype.
+    return { globalFilter, columnFilters: Object.fromEntries([...held, ...Object.entries(kept)]) };
 }
 
 /**
@@ -157,10 +179,12 @@ export async function askAi(provider: AiProvider, request: Omit<AiRequest, 'sign
     const answer = (async () => {
         // `runAiTask` (shared/ai.ts) inlined: a string or a promise is the answer, an async iterable's last emission is.
         const result = provider({ ...request, signal: combined });
-        if (typeof result === 'string' || result instanceof Promise) return result;
-        iterator = result[Symbol.asyncIterator]();
+        // Any thenable is an answer (a promise from another realm or library is not `instanceof Promise`).
+        if (typeof result === 'string' || typeof (result as Partial<PromiseLike<string>>).then === 'function') return result as string | PromiseLike<string>;
+        const stream = (result as AsyncIterable<string>)[Symbol.asyncIterator]();
+        iterator = stream;
         let last = '';
-        for (let step = await iterator.next(); !step.done && !combined.aborted; step = await iterator.next()) last = step.value;
+        for (let step = await stream.next(); !step.done && !combined.aborted; step = await stream.next()) last = step.value;
         return last;
     })();
     try {

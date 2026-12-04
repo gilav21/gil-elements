@@ -21,6 +21,7 @@ import type { NlFilterSpec } from './data-table-ai.js';
 
 export interface NlFilterEventDetail {
     query: string;
+    /** Wave 7: what the table applies (replace rule, D5): `{}` applies nothing; no `columnFilters` keeps the current ones; else both records are replaced. */
     spec: NlFilterSpec;
 }
 

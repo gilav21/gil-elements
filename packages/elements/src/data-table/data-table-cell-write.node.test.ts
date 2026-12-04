@@ -104,6 +104,12 @@ describe('writeCell', () => {
         expect(events).toEqual([['cell-edit', expect.objectContaining({ oldValue: 5, newValue: 6, rowIndex: 0 })]]);
     });
 
+    it('fires no cell-edit for a column without a value setter: nothing is written (wave 7 ai review 5)', () => {
+        const { writer, events } = setup(); // the fixture's `id` column has no setter
+        expect(writer.writeCells([{ target: { rowIndex: 0, columnKey: 'id' }, value: 'x' }], { emitEdit: true }).map((r) => r.status)).toEqual(['skipped']);
+        expect(events).toEqual([]);
+    });
+
     it.each([
         ['an unknown column', { rowIndex: 0, columnKey: 'nope' }],
         ['a row that is gone', { rowIndex: 9, columnKey: 'name' }],
