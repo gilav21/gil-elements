@@ -87,6 +87,11 @@ describe('the chart data (Angular data-table-range-chart spec 87-141)', () => {
         expect(dataTableOf(payload, 'bar', 0, null as never).rows).toHaveLength(2);
     });
 
+    it('writes categories and series names that are not text as text', () => {
+        const loose = { categories: [1, null, 'c'], series: [{ name: 0, values: [1, 2, 3] }, { values: [4, 5, 6] }] } as unknown;
+        expect(chartableData(loose).data).toEqual({ categories: ['1', '', 'c'], series: [{ name: '0', values: [1, 2, 3] }, { name: '', values: [4, 5, 6] }] });
+    });
+
     it('builds no data table for a payload without series, whatever the type', () => {
         const payload = { categories: ['a', 'b'], series: [] };
         for (const type of ['bar', 'pie', 'stacked'] as const) expect(dataTableOf(payload, type)).toEqual({ columns: [], rows: [], total: 0 });

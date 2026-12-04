@@ -1019,3 +1019,20 @@ describe('review 12 fixes', () => {
         expect(el.seriesIndex).toBe(0);
     });
 });
+
+describe('review 13 fixes', () => {
+    it('keeps the picker\'s options and labels when only unrelated strings change', async () => {
+        const el = await chart(MULTI);
+        const select = () => root(el).querySelector('ge-select') as HTMLElement & { options: unknown; displayWith: unknown };
+        const before = { options: select().options, displayWith: select().displayWith };
+        el.locale = { title: 'Other' };
+        await settle(el);
+        expect(select().options).toBe(before.options);
+        expect(select().displayWith).toBe(before.displayWith);
+    });
+
+    it('names a series called 0 by its name', async () => {
+        const el = await chart({ categories: ['a'], series: [{ name: 0, values: [1] }, { name: 'Q2', values: [2] }] } as unknown as RangeChartData, 'open chart-type="stacked"');
+        expect(figure(el).getAttribute('aria-label')).toBe('Chart, Stacked chart: 0, Q2');
+    });
+});

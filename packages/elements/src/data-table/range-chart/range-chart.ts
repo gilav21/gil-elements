@@ -130,6 +130,11 @@ export class GeDataTableRangeChart extends UiElement {
         type: RangeChartType;
         index: number;
         names: string;
+        /** Every charted series' shown name (an unnamed one's fallback included): the picker, the legend and the table use them. */
+        seriesNames: string[];
+        options: number[];
+        display: (option: unknown) => string;
+        table: ReturnType<typeof dataTableOf>;
         pie: ReturnType<typeof pieData> | null;
         bar: ReturnType<typeof barData>;
         stacked: ChartSeries[];
@@ -360,7 +365,7 @@ export class GeDataTableRangeChart extends UiElement {
                         >`,
                     )}
                 </div>
-                ${multiple && type !== 'stacked' ? this.seriesPicker(t, data, index) : nothing}
+                ${multiple && type !== 'stacked' ? this.seriesPicker(t, drawn, index) : nothing}
             </div>
             <div class="scroll" data-slot="range-chart-scroll">
                 <div class="content">
@@ -372,7 +377,7 @@ export class GeDataTableRangeChart extends UiElement {
                         @slice-hover=${stop}
                         @segment-click=${stop}
                         role="figure" aria-label=${this.chartLabel(t, data, type, index)} data-slot="range-chart-canvas">
-                        ${this.chart(t, type, drawn)} ${this.dataTable(t, data, type, index, [rowsNote, type === 'stacked' ? seriesNote : ''].filter(Boolean).join(' '))}
+                        ${this.chart(t, type, drawn)} ${this.dataTable(t, drawn, type, index, [rowsNote, type === 'stacked' ? seriesNote : ''].filter(Boolean).join(' '))}
                     </div>
                     ${rowsNote ? html`<p class="note" data-slot="range-chart-capped">${rowsNote}</p>` : nothing}
                     ${seriesNote ? html`<p class="note" data-slot="range-chart-capped-series">${seriesNote}</p>` : nothing}
@@ -382,15 +387,14 @@ export class GeDataTableRangeChart extends UiElement {
         </div>`;
     }
 
-    private seriesPicker(t: RangeChartLocale, data: RangeChartData | null, index: number): TemplateResult {
-        const series = data?.series ?? [];
+    private seriesPicker(t: RangeChartLocale, drawn: NonNullable<GeDataTableRangeChart['drawnCache']>, index: number): TemplateResult {
         return html`<div class="series" data-slot="range-chart-series">
             <span id="series-label" class="series-label">${t.series}</span>
             <ge-select
                 aria-labelledby="series-label"
                 position="popper"
-                .options=${series.map((_, i) => i)}
-                .displayWith=${(option: unknown) => seriesName(t, series, option as number)}
+                .options=${drawn.options}
+                .displayWith=${drawn.display}
                 .value=${live(index)}
                 @value-change=${this.onSeriesChange}
                 @input=${stop}
@@ -401,8 +405,9 @@ export class GeDataTableRangeChart extends UiElement {
 
     /** The inner chart's arrays for this data, type and series, the cached ones when nothing they depend on changed. */
     private drawnOf(t: RangeChartLocale, data: RangeChartData | null, type: RangeChartType, index: number): NonNullable<GeDataTableRangeChart['drawnCache']> {
-        // the stacked legend shows the series' names, an unnamed one's fallback included: they are part of what is drawn
-        const names = type === 'stacked' ? (data?.series ?? []).map((_, i) => seriesName(t, data?.series ?? [], i)).join('\u0000') : '';
+        // the series' shown names (an unnamed one's fallback from the strings) are part of what is drawn
+        const seriesNames = (data?.series ?? []).map((_, i) => seriesName(t, data?.series ?? [], i));
+        const names = seriesNames.join('\u0000');
         const cached = this.drawnCache;
         if (cached && cached.data === data && cached.type === type && cached.index === index && cached.names === names) return cached;
         this.drawnCache = {
@@ -410,9 +415,13 @@ export class GeDataTableRangeChart extends UiElement {
             type,
             index,
             names,
+            seriesNames,
+            options: seriesNames.map((_, i) => i),
+            display: (option: unknown) => seriesNames[option as number] ?? '',
+            table: dataTableOf(data, type, index),
             pie: type === 'pie' ? pieData(data, index) : null,
             bar: type === 'bar' ? barData(data, index) : [],
-            stacked: type === 'stacked' ? stackedSeries(data).map((s, i) => ({ ...s, name: seriesName(t, data?.series ?? [], i) })) : [],
+            stacked: type === 'stacked' ? stackedSeries(data).map((s, i) => ({ ...s, name: seriesNames[i] ?? s.name })) : [],
             categories: type === 'stacked' ? chartCategories(data) : [],
         };
         return this.drawnCache;
@@ -439,8 +448,9 @@ export class GeDataTableRangeChart extends UiElement {
      * The hidden table of what the chart draws (at most its first rows); `capped`, the visible notes when the range is larger than what
      * is charted (rows, columns), ends its caption, so the table's counts are not taken for the range's.
      */
-    private dataTable(t: RangeChartLocale, data: RangeChartData | null, type: RangeChartType, index: number, capped: string): TemplateResult | typeof nothing {
-        const table = dataTableOf(data, type, index);
+    private dataTable(t: RangeChartLocale, drawn: NonNullable<GeDataTableRangeChart['drawnCache']>, type: RangeChartType, index: number, capped: string): TemplateResult | typeof nothing {
+        const table = drawn.table;
+        const headers = type === 'stacked' ? drawn.seriesNames : [drawn.seriesNames[index] ?? ''];
         if (table.rows.length === 0) return nothing;
         const own = table.rows.length < table.total ? interpolate(t.dataTableCapped, { shown: count(table.rows.length), total: count(table.total) }) : t.dataTable;
         const caption = capped ? interpolate(t.dataTableWithNote, { table: own, note: capped }) : own;
@@ -450,7 +460,7 @@ export class GeDataTableRangeChart extends UiElement {
             <thead>
                 <tr>
                     <th scope="col">${t.category}</th>
-                    ${table.columns.map((_, i) => html`<th scope="col">${seriesName(t, data?.series ?? [], effectiveChartType(data, type) === 'stacked' ? i : index)}</th>`)}
+                    ${headers.map((name) => html`<th scope="col">${name}</th>`)}
                 </tr>
             </thead>
             <tbody>

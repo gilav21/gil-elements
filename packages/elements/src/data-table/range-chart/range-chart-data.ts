@@ -37,16 +37,27 @@ export function isRangeChartData(value: unknown): value is RangeChartData {
     );
 }
 
+/** A label as text: a number or the like written out, a missing one empty. */
+const label = (value: unknown): string => (typeof value === 'string' ? value : value == null ? '' : String(value));
+
+/** The payload with its categories and series names as text (untyped JS may give numbers); the payload itself when they are. */
+function textual(payload: RangeChartData): RangeChartData {
+    const text = payload.categories.every((c) => typeof c === 'string') && payload.series.every((s) => typeof s.name === 'string');
+    if (text) return payload;
+    return { categories: payload.categories.map(label), series: payload.series.map((s) => ({ name: label(s.name), values: s.values })) };
+}
+
 /**
  * What the dialog charts of a payload, when it has the payload's shape (anything else is null, which draws nothing): its first
  * `seriesCap` series over its first `cap` categories, the payload itself when that is all of it; and the payload's own counts.
  */
 export function chartableData(
-    payload: unknown,
+    input: unknown,
     cap = CHART_CATEGORY_CAP,
     seriesCap = CHART_SERIES_CAP,
 ): { data: RangeChartData | null; total: number; seriesTotal: number } {
-    if (!isRangeChartData(payload)) return { data: null, total: 0, seriesTotal: 0 };
+    if (!isRangeChartData(input)) return { data: null, total: 0, seriesTotal: 0 };
+    const payload = textual(input);
     const total = payload.categories.length;
     const seriesTotal = payload.series.length;
     const rows = capOf(cap, CHART_CATEGORY_CAP);
@@ -116,7 +127,8 @@ export function dataTableOf(
 ): { columns: string[]; rows: { category: string; values: number[] }[]; total: number } {
     if (!payload) return { columns: [], rows: [], total: 0 };
     const drawn = effectiveChartType(payload, type);
-    const shown = drawn === 'stacked' ? payload.series : payload.series.slice(seriesIndexOf(payload, index)).slice(0, 1);
+    const picked = payload.series[seriesIndexOf(payload, index)];
+    const shown = drawn === 'stacked' ? payload.series : picked ? [picked] : [];
     // no series, nothing drawn: no table of bare categories either
     if (shown.length === 0) return { columns: [], rows: [], total: 0 };
     let rows = payload.categories.map((category, i) => ({ category, values: shown.map((series) => finite(series.values[i])) }));
