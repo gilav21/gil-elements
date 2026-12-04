@@ -132,7 +132,23 @@ export function downloadBlob(blob: Blob, filename: string): void {
 /** Tables already told that a server-mode export without a provider holds only the loaded rows. */
 const serverModeWarned = new WeakSet<object>();
 
-const yieldTask =(): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+/**
+ * A turn of the event loop (paint, an abort) through a message task: a hidden tab throttles chained timers to a second or more each, a
+ * message is not. `setTimeout` only where `MessageChannel` is missing.
+ */
+const yieldTask = (): Promise<void> =>
+    new Promise((resolve) => {
+        if (typeof MessageChannel === 'undefined') {
+            setTimeout(resolve, 0);
+            return;
+        }
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => {
+            port1.close();
+            resolve();
+        };
+        port2.postMessage(null);
+    });
 
 /** A date-only ISO string as a local date; a full ISO date-time through `Date`. Anything else is not a date. */
 function isoDate(value: string): Date | null {

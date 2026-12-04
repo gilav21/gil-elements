@@ -252,6 +252,21 @@ describe('export addon: rows, columns and data', () => {
         expect(t.calls.map((c) => c.rows)).toEqual([0, EXPORT_CHUNK_ROWS, EXPORT_CHUNK_ROWS, 1]);
     });
 
+    it('yields between chunks through a message task, not a timer a hidden tab would throttle (review 7)', async () => {
+        const t = setup();
+        t.state.sorted = Array.from({ length: EXPORT_CHUNK_ROWS * 2 + 1 }, (_, i) => ({ id: `r${i}`, name: 'n', score: i }));
+        const timer = vi.spyOn(globalThis, 'setTimeout');
+        const post = vi.spyOn(MessagePort.prototype, 'postMessage');
+        try {
+            await t.api.toCsv();
+            expect(timer).not.toHaveBeenCalled();
+            expect(post).toHaveBeenCalledTimes(2);
+        } finally {
+            timer.mockRestore();
+            post.mockRestore();
+        }
+    });
+
     it('keeps the columns of the start for the whole export when a column is hidden during a chunked export (review)', async () => {
         const t = setup();
         t.state.sorted = Array.from({ length: EXPORT_CHUNK_ROWS * 2 }, (_, i) => ({ id: `r${i}`, name: 'n', score: i }));
