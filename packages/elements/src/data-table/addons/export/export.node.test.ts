@@ -223,6 +223,9 @@ describe('export addon: Angular parity', () => {
         const t = setup();
         await t.api.exportToCsv('x', [{ id: '7', name: 'Given', score: 1 }]);
         expect(await text(blobs[0])).toBe('﻿ID,Name,Score\r\n7,Given,1');
+        // toCsv and toXlsx take a plain array the same way (review 12)
+        expect(await t.api.toCsv([{ id: '8', name: 'Also', score: 2 }])).toBe('ID,Name,Score\r\n8,Also,2');
+        expect(sheetXml(await t.api.toXlsx([{ id: '8', name: 'Also', score: 2 }])).split('<row ')).toHaveLength(3);
     });
 });
 

@@ -244,6 +244,15 @@ describe('generateXlsx (node, independent reader)', () => {
         expect(ss).toContain('<t xml:space="preserve">c_x000D_d</t>');
     });
 
+    it('reads back a literal _xHHHH right before a carriage return unchanged (review 12)', () => {
+        const excelText = (t: string): string => t.replace(/_x([0-9A-Fa-f]{4})_/g, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)));
+        const source = ['_x0041\r\nnext', 'a_x00e9\r', '_x0041_\r'];
+        const ss = stringsOf(generateXlsx([source]));
+        expect(ss).toContain('_x005F_x0041_x000D_\nnext');
+        const texts = [...ss.matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map((m) => excelText(m[1] as string));
+        expect(texts).toEqual(source);
+    });
+
     it('writes a date before 1900-03-01 (Excel calendar bug) and an invalid date as text', () => {
         const ss = stringsOf(generateXlsx([[new Date(Date.UTC(1900, 0, 1)), new Date(Number.NaN)]]));
         expect(ss).toContain('<t>1900-01-01T00:00:00.000Z</t>');

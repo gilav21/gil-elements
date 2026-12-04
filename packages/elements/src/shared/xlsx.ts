@@ -164,10 +164,11 @@ function textElement(s: string): string {
 
 /**
  * Excel reads `_xHHHH_` in text and in attribute strings (ST_Xstring) as the character U+HHHH; a literal one keeps its underscore escaped
- * (`_x005F_`), as Excel writes it. A lookahead, so two sequences sharing an underscore (`_x0041_x0042_`) are both escaped.
+ * (`_x005F_`), as Excel writes it. A lookahead, so two sequences sharing an underscore (`_x0041_x0042_`) are both escaped,
+ * and `_xHHHH` before a carriage return too (the CR is written as `_x000D_`, which would close it).
  */
 function escapeXstring(s: string): string {
-  return s.replace(/_(?=x[0-9A-Fa-f]{4}_)/g, '_x005F_');
+  return s.replace(/_(?=x[0-9A-Fa-f]{4}(?:_|\r))/g, '_x005F_');
 }
 
 /** Characters encoded at a time by `ByteChunks`. */

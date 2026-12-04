@@ -70,7 +70,8 @@ export interface ExportOptions<T = unknown> {
  * (`local-filtering` or `local-pagination` off) without a `provider` (option or per call) or `rows`, an export holds only the rows loaded in
  * the table, as in Angular; the table warns once. Give a provider to fetch every matching row (it receives `exportQuery()`). When the
  * table is removed mid-export, `exportToCsv` / `exportToExcel` resolve without a file and `toCsv` / `toXlsx` reject with an AbortError; an
- * addon restart (changed options) or a DOM move while the table stays lets running exports finish.
+ * addon restart (changed options) or a DOM move while the table stays lets running exports finish and download their file, without
+ * their `export-complete` / `export-error`, announcement or busy overlay (those belonged to the addon that was torn down).
  */
 export interface ExportApi<T = unknown> {
     /** Downloads `<filename>.csv` (UTF-8 with BOM, CRLF, formula-guarded cells). The second argument may be the rows, as in Angular. */
@@ -78,9 +79,9 @@ export interface ExportApi<T = unknown> {
     /** Downloads `<filename>.xlsx`. */
     exportToExcel(filename?: string, request?: ExportRequest<T> | readonly T[]): Promise<void>;
     /** The CSV text (no BOM), without downloading. One string: a very large export can pass the engine's string limit, where `exportToCsv` does not. */
-    toCsv(request?: ExportRequest<T>): Promise<string>;
+    toCsv(request?: ExportRequest<T> | readonly T[]): Promise<string>;
     /** The XLSX bytes, without downloading. */
-    toXlsx(request?: ExportRequest<T>): Promise<Uint8Array>;
+    toXlsx(request?: ExportRequest<T> | readonly T[]): Promise<Uint8Array>;
 }
 
 export interface ExportCompleteDetail {
@@ -246,6 +247,11 @@ function csvParts(grid: readonly (readonly string[])[]): string[] {
     return parts;
 }
 
+/** A call's request: rows given as a plain array (Angular `customData`, any of the four methods) become `{ rows }`. */
+function asRequest<T>(given: ExportRequest<T> | readonly T[] | undefined): ExportRequest<T> {
+    return Array.isArray(given) ? { rows: given as readonly T[] } : ((given as ExportRequest<T> | undefined) ?? {});
+}
+
 /** The export flow of one table: rows, grid, file. */
 class TableExporter<T> {
     private busyCount = 0;
@@ -264,8 +270,8 @@ class TableExporter<T> {
     readonly api: ExportApi<T> = {
         exportToCsv: (filename, request) => this.download('csv', filename, request),
         exportToExcel: (filename, request) => this.download('xlsx', filename, request),
-        toCsv: (request) => this.busy(async () => toCsv((await this.grid(request ?? {}, 'csv')) as string[][])),
-        toXlsx: (request) => this.busy(async () => this.xlsx(request ?? {})),
+        toCsv: (request) => this.busy(async () => toCsv((await this.grid(asRequest(request), 'csv')) as string[][])),
+        toXlsx: (request) => this.busy(async () => this.xlsx(asRequest(request))),
     };
 
     /**
@@ -320,7 +326,7 @@ class TableExporter<T> {
     }
 
     private async download(format: ExportFormat, filename: string | undefined, given: ExportRequest<T> | readonly T[] | undefined): Promise<void> {
-        const request: ExportRequest<T> = Array.isArray(given) ? { rows: given as readonly T[] } : ((given as ExportRequest<T> | undefined) ?? {});
+        const request = asRequest(given);
         const name = exportFilename(filename || this.options.filename, format);
         try {
             await this.busy(async () => {
