@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import type { ContextMenuHost } from '../../../context-menu/context-menu.js';
 import type { GeDataTable } from '../../data-table.js';
-import { axProps, axTree, cellAt, headCell, mountTable, q, qa, SAMPLE_ROWS, send, settle, type SampleRow } from '../../data-table-fixtures.js';
+import { axProps, axTree, cellAt, headCell, mountTable, q, qa, SAMPLE_COLUMNS, SAMPLE_ROWS, send, settle, type SampleRow } from '../../data-table-fixtures.js';
 import { emulateTouch, frames, mouseDrag, parkMouse, press, scrollGrid, touchDrag, touchLongPress, touchTap, withRtl, withTheme } from '../../data-table-input-fixtures.js';
 import type { ColumnDef, RowActionContext } from '../../data-table.types.js';
 import { ownCellAt } from './context-menu-gesture.js';
@@ -428,6 +428,7 @@ describe('touch', () => {
         await frames(2);
         expect(builtMenu('row')!.open).toBe(true);
         expect(opened).toHaveLength(1);
+        expect((table as unknown as { cellRange: unknown }).cellRange).toMatchObject(RANGE); // the lift is no tap: the range the menu is about stays (review 6)
         builtMenu('row')!.close();
         await settle(table);
         await touchLongPress(cellAt(table, 3, 'name')!, 700);
@@ -468,6 +469,7 @@ describe('touch', () => {
         await frames(2);
         expect(menu.open).toBe(true);
         expect(heard).toHaveLength(1);
+        expect((table as unknown as { cellRange: unknown }).cellRange).toMatchObject(RANGE);
         menu.close();
         await settle(table);
         await touchLongPress(cellAt(table, 3, 'age')!, 700);
@@ -1031,5 +1033,91 @@ describe('review 5 (PR #79)', () => {
         await frames(3);
         expect(menu.open).toBe(true);
         expect(menu.y).toBeGreaterThan(cell.getBoundingClientRect().top); // under the cell, not at the corner
+    });
+});
+
+describe('review 6 (PR #79)', () => {
+    /** A real left click at the element's centre (CDP: reaches an element in a closed shadow root, which a locator cannot). */
+    async function leftClick(el: Element): Promise<void> {
+        const rect = el.getBoundingClientRect();
+        const top = toTop(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...top });
+        await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...top, button: 'left', buttons: 1, clickCount: 1 });
+        await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...top, button: 'left', buttons: 0, clickCount: 1 });
+        await frames(2);
+    }
+
+    it('in a closed shadow root, a click on the open ⋮ closes its menu (the toggle), and the next opens it', async () => {
+        const holder = document.createElement('div');
+        document.body.append(holder);
+        leftovers.push(holder);
+        const shadow = holder.attachShadow({ mode: 'closed' });
+        const table = document.createElement('ge-data-table') as GeDataTable<SampleRow>;
+        Object.assign(table, { columns: SAMPLE_COLUMNS, data: SAMPLE_ROWS });
+        shadow.append(table);
+        await settle(table);
+        table.use(contextMenuAddon as never, { rowActions: ROW_ITEMS });
+        await settle(table);
+        await leftClick(rowButton(table, 1));
+        expect(builtMenu('row')!.open).toBe(true);
+        await leftClick(rowButton(table, 1));
+        expect(builtMenu('row')!.open).toBe(false);
+        await leftClick(rowButton(table, 1));
+        expect(builtMenu('row')!.open).toBe(true);
+    });
+
+    it('a throwing rowActions is no items on a gesture: the browser keeps its menu, the error is reported once, nothing escapes', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const uncaught: unknown[] = [];
+        const onError = (event: ErrorEvent): void => {
+            uncaught.push(event.error);
+            event.preventDefault();
+        };
+        window.addEventListener('error', onError);
+        const native = nativeMenus();
+        try {
+            const table = await mount({
+                rowActions: (context) => {
+                    if (context.index === 1) throw new Error('no actions');
+                    return ROW_ITEMS(context);
+                },
+            });
+            await rightClick(cellAt(table, 1, 'name')!);
+            await rightClick(cellAt(table, 1, 'age')!);
+            expect(builtMenu('row')?.open ?? false).toBe(false);
+            expect(native.reached).toHaveLength(2);
+            expect(uncaught).toEqual([]);
+            expect(error.mock.calls.filter((c) => String(c[0]).includes('rowActions threw'))).toHaveLength(1);
+            await rightClick(cellAt(table, 2, 'name')!);
+            expect(builtMenu('row')!.open).toBe(true);
+        } finally {
+            native.stop();
+            window.removeEventListener('error', onError);
+            error.mockRestore();
+        }
+    });
+
+    describe('touch', () => {
+        beforeEach(async () => {
+            await emulateTouch(true);
+        });
+        afterEach(async () => {
+            await emulateTouch(false);
+        });
+
+        it('a long press on the open ⋮ leaves no toggle mark: a later click with no press of its own opens the menu', async () => {
+            const table = await mount({ rowActions: ROW_ITEMS });
+            await touchTap(rowButton(table, 1));
+            await frames(2);
+            const menu = builtMenu('row')!;
+            expect(menu.open).toBe(true);
+            await touchLongPress(rowButton(table, 1), 700);
+            await frames(2);
+            menu.close();
+            await frames(2);
+            rowButton(table, 1).click(); // an assistive technology's activation: no pointerdown, no key
+            await frames(2);
+            expect(menu.open).toBe(true);
+        });
     });
 });

@@ -178,7 +178,16 @@ export const contextMenuAddon = defineAddon<ContextMenuOptions, unknown>('contex
     /** The built row menu's items for `context`, or undefined when it has none to show (no items, a disabled row, no menu element). */
     const rowMenuFor = (context: RowActionContext<unknown>): { menu: BuiltMenu; items: ContextMenuItem[] } | undefined => {
         if (host.provider('selection')?.isDisabled(context.row)) return undefined; // a disabled row has no actions (the core draws it no ⋮ either)
-        const items = options.rowActions?.(context) ?? [];
+        let items: ContextMenuItem[] = [];
+        try {
+            items = options.rowActions?.(context) ?? [];
+        } catch (error) {
+            // A throwing callback is no items (the gesture is the browser's, the ⋮ does nothing), said once per table, as the core reports an action's onClick.
+            if (!rowActionsThrew.has(root)) {
+                rowActionsThrew.add(root);
+                console.error("[ge-data-table] the context-menu addon's rowActions threw:", error);
+            }
+        }
         const menu = items.length > 0 ? menuOf('row') : undefined;
         return menu ? { menu, items } : undefined;
     };
@@ -222,13 +231,19 @@ export const contextMenuAddon = defineAddon<ContextMenuOptions, unknown>('contex
             true,
         );
         // A press released off its ⋮ (or cancelled) clicks no ⋮, and a key makes no press: neither may leave the mark for a later click (a keyboard
-        // activation). The document hears a release outside the table too; the path's first node is the real target (the table may be in a shadow root).
+        // activation). The table decides a release it hears (its own listener sees its own nodes, also in a closed shadow root); the document, which
+        // hears it after, clears the mark for a release the table never heard (outside it).
+        let heard: Event | null = null;
         const release = (event: Event): void => {
-            const origin = event.composedPath()[0];
-            if (!(toggled && origin instanceof Node && toggled.contains(origin))) toggled = null;
+            heard = event;
+            if (!(toggled && event.target instanceof Node && toggled.contains(event.target))) toggled = null;
         };
         const doc = root.ownerDocument;
-        life.listen(doc, 'pointerup', release, true);
+        life.listen(root, 'pointerup', release, true);
+        life.listen(doc, 'pointerup', (event) => {
+            if (event !== heard) toggled = null;
+            heard = null;
+        });
         life.listen(doc, 'pointercancel', () => (toggled = null), true);
         life.listen(root, 'keydown', () => (toggled = null), true);
     }
@@ -383,7 +398,13 @@ export const contextMenuAddon = defineAddon<ContextMenuOptions, unknown>('contex
         return true;
     };
 
-    life.add(onContextGesture(root, onGesture));
+    life.add(
+        onContextGesture(root, (gesture) => {
+            const claimed = onGesture(gesture);
+            if (claimed) toggled = null; // a hold on an open ⋮ re-shows its menu and its click is swallowed: no later click is that press's toggle
+            return claimed;
+        }),
+    );
 });
 
 /** The ⋮ button a click came from. */
@@ -400,6 +421,9 @@ const pointOfEvent = (event: Event): { x: number; y: number } => ({ x: (event as
 
 /** Tables whose invalid `menu` selector was already reported. */
 const badSelectorWarned = new WeakSet<Element>();
+
+/** Tables whose `rowActions` threw (reported once). */
+const rowActionsThrew = new WeakSet<Element>();
 
 /** Tables already told that `ge-context-menu` is not defined. */
 const menuMissingWarned = new WeakSet<Element>();

@@ -710,6 +710,8 @@ export class CellInteractionController<T> {
         }
         // An unclaimed press is offered at its pointerup only when it BEGAN on a body cell: a press that began on a resize handle, a header or a popover
         // and is released over a cell is not a click on that cell.
+        // The lift of a touch press that put a menu up (a long press) is no tap: not for the sessions (a tap would end the range the menu is about), not for the focus.
+        if (this.menuTookFocus(press)) return;
         if (press.view.startCell && this.offer(event, cell, (session) => session.onPointerUp, info)) return;
         // A TAP does what a mouse press on the PRESSED element does (`pointerFocus`: it focuses a cell, clears the focus on the body outside any cell, and
         // does nothing on a header, a control or a popover), unless that element is in the open editor's cell. It is a tap while the finger is released
@@ -737,13 +739,20 @@ export class CellInteractionController<T> {
         } else if (!this.isEditorCell(start)) this.focusCell(start.rowIndex, start.columnKey, false);
     }
 
+    /**
+     * A MENU outside the table took the focus while this touch press was down (a long press opened a context menu, or reopened the one that had it):
+     * its lift is no tap. Counted by focus moves, not by the focused element: a reopened menu refocuses the same item. Focus that went anywhere else
+     * (an overlay handing it back to its trigger), or a menu that held it all along (a persistent menu bar), does not stop the tap.
+     */
+    private menuTookFocus(press: Press): boolean {
+        if (!press.touch || this.focusMoves === press.focusMovesAtDown) return false;
+        const active = this.deepActive();
+        return inMenu(active) && !composedContains(this.host.root, active);
+    }
+
     private tapFocus(event: PointerEvent, press: Press): void {
         const { pressed } = press.view;
-        // A MENU took focus while the finger was down (a long press opened a context menu, or reopened the one that had it): not a tap, the focus stays
-        // in the menu. Counted by focus moves, not by the focused element: a reopened menu refocuses the same item. Focus that went anywhere else (an
-        // overlay handing it back to its trigger), or a menu that held it all along, does not stop the tap.
-        const active = this.deepActive();
-        if (this.focusMoves !== press.focusMovesAtDown && inMenu(active) && !composedContains(this.host.root, active)) return;
+        if (this.menuTookFocus(press)) return; // the focus stays in the menu the press put up
         if (!pressed?.isConnected) {
             // A renderer replaced the DOM between the down and the up: the press's start cell (an address) is still the cell that was tapped, if the finger
             // is where it went down.
