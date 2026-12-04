@@ -11,8 +11,9 @@ import type { ColumnDef, DataTableExportQuery } from '../../data-table.types.js'
 import { EXPORT_LOCALES, type ExportLocale } from './export-locale.js';
 
 /**
- * Server-side rows: given the current query (filters and sort, no paging), returns every matching row (Angular `ExportDataProvider`). `signal` is
- * the request's, so a fetch can stop with it; an abort rejects the export at once whether or not the provider honours it.
+ * Server-side rows: given the current query (filters and sort, no paging), returns every matching row (Angular `ExportDataProvider`). For
+ * `scope: 'all'` the query carries no filter (empty `globalFilter` and `columnFilters`, `advancedFilter` null), only the sort. `signal` is the
+ * request's, so a fetch can stop with it; an abort (or the table's teardown) rejects the export at once whether or not the provider honours it.
  */
 export type ExportDataProvider<T> = (query: DataTableExportQuery, signal?: AbortSignal) => Promise<readonly T[]> | readonly T[];
 
@@ -23,7 +24,8 @@ export interface ExportRequest<T = unknown> {
     /**
      * Which rows, when neither `rows` nor a provider gives them: `'filtered'` (default, Angular) the filtered and sorted rows of every page;
      * `'all'` the unfiltered `data`; `'selected'` the filtered and sorted rows that are selected (a selected row a filter hides is not exported);
-     * `'page'` the data rows of the page as drawn. Tree and grouped tables export flat rows (no indentation, no group rows); in a tree table
+     * `'page'` the data rows of the page as drawn. Tree and grouped tables export flat rows (no indentation, no group rows; a grouped table in
+     * sort order, as Angular, not group by group); in a tree table
      * `'filtered'` and `'selected'` walk the whole filtered tree, children included, whatever is collapsed or paged, and `'all'` the whole
      * unfiltered tree in data order.
      */
@@ -134,9 +136,16 @@ function isoDate(value: string): Date | null {
     const parts = /^(\d{4})-(\d{2})-(\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/.exec(value);
     if (!parts) return null;
     const [year, month, day] = [Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])];
-    const calendar = new Date(Date.UTC(year, month, day));
+    // setUTCFullYear / setFullYear, not the Date constructor: that one reads years 0-99 as 1900-1999.
+    const calendar = new Date(0);
+    calendar.setUTCFullYear(year, month, day);
     if (calendar.getUTCMonth() !== month || calendar.getUTCDate() !== day) return null; // a rolled-over day (2023-02-30), with or without a time
-    const date = parts[4] ? new Date(value) : new Date(year, month, day);
+    let date = new Date(value);
+    if (!parts[4]) {
+        date = new Date(0);
+        date.setFullYear(year, month, day);
+        date.setHours(0, 0, 0, 0);
+    }
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
@@ -153,22 +162,30 @@ function abortReason(signal: AbortSignal | undefined): unknown {
     return signal?.reason ?? new DOMException('The export was aborted.', 'AbortError');
 }
 
-/** `value`, or a rejection with the abort reason as soon as `signal` aborts (the listener is removed either way). */
-function untilAborted<R>(value: R | Promise<R>, signal: AbortSignal | undefined): Promise<R> {
-    if (!signal) return Promise.resolve(value);
-    if (signal.aborted) return Promise.reject(abortReason(signal));
-    let onAbort = (): void => undefined;
+/** `value`, or a rejection with the abort reason of the first of `signals` to abort, as soon as it does (the listeners are removed either way). */
+function untilAborted<R>(value: R | Promise<R>, signals: readonly (AbortSignal | undefined)[]): Promise<R> {
+    const live = signals.filter((s): s is AbortSignal => s !== undefined);
+    const done = live.find((s) => s.aborted);
+    if (done) return Promise.reject(abortReason(done));
+    if (live.length === 0) return Promise.resolve(value);
+    const listeners: [AbortSignal, () => void][] = [];
     const aborted = new Promise<never>((_, reject) => {
-        onAbort = () => reject(abortReason(signal));
-        signal.addEventListener('abort', onAbort, { once: true });
+        for (const signal of live) {
+            const onAbort = (): void => reject(abortReason(signal));
+            listeners.push([signal, onAbort]);
+            signal.addEventListener('abort', onAbort, { once: true });
+        }
     });
-    return Promise.race([Promise.resolve(value), aborted]).finally(() => signal.removeEventListener('abort', onAbort));
+    return Promise.race([Promise.resolve(value), aborted]).finally(() => {
+        for (const [signal, onAbort] of listeners) signal.removeEventListener('abort', onAbort);
+    });
 }
 
 /** The export flow of one table: rows, grid, file. */
 class TableExporter<T> {
     private busyCount = 0;
-    private disposed = false;
+    /** Aborted at teardown: a pending provider rejects the export then instead of holding it forever. */
+    private readonly disposal = new AbortController();
 
     constructor(
         private readonly host: DataTableAddonHost<T>,
@@ -183,7 +200,11 @@ class TableExporter<T> {
     };
 
     dispose(): void {
-        this.disposed = true;
+        this.disposal.abort(new DOMException('The table was torn down during the export.', 'AbortError'));
+    }
+
+    private get disposed(): boolean {
+        return this.disposal.signal.aborted;
     }
 
     private locale(): ExportLocale {
@@ -201,7 +222,8 @@ class TableExporter<T> {
     }
 
     private check(signal: AbortSignal | undefined): void {
-        if (signal?.aborted || this.disposed) throw abortReason(signal);
+        if (signal?.aborted) throw abortReason(signal);
+        if (this.disposed) throw abortReason(this.disposal.signal);
     }
 
     private async download(format: ExportFormat, filename: string | undefined, given: ExportRequest<T> | readonly T[] | undefined): Promise<void> {
@@ -258,7 +280,11 @@ class TableExporter<T> {
         }
         const provider = request.provider ?? this.options.provider;
         const { signal } = request;
-        if (provider) return untilAborted(signal ? provider(query.exportQuery(), signal) : provider(query.exportQuery()), signal);
+        if (provider) {
+            // 'all' is the unfiltered data: the provider gets the sort and no filter.
+            const exportQuery = request.scope === 'all' ? { ...query.exportQuery(), globalFilter: '', columnFilters: {}, advancedFilter: null } : query.exportQuery();
+            return untilAborted(signal ? provider(exportQuery, signal) : provider(exportQuery), [signal, this.disposal.signal]);
+        }
         this.warnServerMode();
         switch (request.scope) {
             case 'all': {

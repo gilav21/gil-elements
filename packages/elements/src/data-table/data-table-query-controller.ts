@@ -315,7 +315,7 @@ export class QueryController<T> {
         exportData: (options = {}, rows, given) => {
             const columns = given ?? this.exportColumns(options);
             const body = (rows ?? (options.onlyFiltered === false ? this.host.model.get('data') : this.output().sorted)).map((row) =>
-                columns.map((c) => (c.cell ? this.exportCell({ ...c, cell: c.cell }, row) : stringifyValue(getCellValue(row, c.accessorKey, c)))),
+                columns.map((c) => (c.cell ? this.exportCell(c, row) : stringifyValue(getCellValue(row, c.accessorKey, c)))),
             );
             return options.includeHeaders === false ? body : [columns.map((c) => c.header), ...body];
         },
@@ -440,9 +440,9 @@ export class QueryController<T> {
     }
 
     /** A column's `cell()` that throws gives an empty cell (the export carries on), with one warning per table and column. */
-    private exportCell(column: ColumnDef<T> & { cell: (row: T) => string }, row: T): string {
+    private exportCell(column: ColumnDef<T>, row: T): string {
         try {
-            return column.cell(row);
+            return column.cell?.(row) ?? ''; // called on the column itself (no per-cell copy), as before
         } catch (error) {
             warnOncePer(this, `export-cell:${String(column.accessorKey)}`, `[ge-data-table] the cell() of column "${String(column.accessorKey)}" threw; exported as an empty cell:`, error);
             return '';

@@ -175,6 +175,14 @@ describe('generateXlsx (node, independent reader)', () => {
         expect(texts).toEqual(['ID_x0041_7', 'a_x00e9_b_X0041_', 'plain_x41_']);
     });
 
+    it('escapes both of two _xHHHH_ sequences that share an underscore (export review 4)', () => {
+        const excelText = (t: string): string => t.replace(/_x([0-9A-Fa-f]{4})_/g, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)));
+        const ss = stringsOf(generateXlsx([['_x0041_x0042_', '__x0041__']]));
+        expect(ss).toContain('<si><t>_x005F_x0041_x005F_x0042_</t></si>');
+        const texts = [...ss.matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map((m) => excelText(m[1] as string));
+        expect(texts).toEqual(['_x0041_x0042_', '__x0041__']);
+    });
+
     it('cuts text to 32 767 characters without splitting a surrogate pair', () => {
         const long = 'x'.repeat(XLSX_MAX_CELL_LENGTH + 1);
         expect(stringsOf(generateXlsx([[long]]))).toContain(`<t>${'x'.repeat(XLSX_MAX_CELL_LENGTH)}</t>`);
@@ -209,6 +217,21 @@ describe('generateXlsx (node, independent reader)', () => {
         expect(ss).toContain('<t>Invalid Date</t>');
     });
 
+    it('writes a date of the years 0-99 or after 9999 as text, never as a 1900s or an out-of-range serial (export review 4)', () => {
+        const early = new Date(2000, 5, 15);
+        early.setFullYear(50);
+        const late = new Date(2000, 5, 15);
+        late.setFullYear(10_000);
+        const xlsx = generateXlsx([['h'], [early, late, new Date(9999, 11, 31)]]);
+        const sheet = sheetOf(xlsx);
+        expect(sheet).toContain('<c r="A2" t="s">');
+        expect(sheet).toContain('<c r="B2" t="s">');
+        expect(sheet).toContain('<c r="C2" s="2"><v>2958465</v></c>'); // Excel's last date
+        const ss = stringsOf(xlsx);
+        expect(ss).toContain(`<t>${early.toISOString()}</t>`);
+        expect(ss).toContain(`<t>${late.toISOString()}</t>`);
+    });
+
     it('names the sheet, made valid for Excel', () => {
         const workbook = (name?: string): string => parts(generateXlsx([['x']], { sheetName: name })).get('xl/workbook.xml') ?? '';
         expect(workbook()).toContain('<sheet name="Sheet1"');
@@ -220,6 +243,9 @@ describe('generateXlsx (node, independent reader)', () => {
         expect(sanitizeSheetName('  ')).toBe('Sheet1');
         expect(sanitizeSheetName('\u0001')).toBe('Sheet1');
         expect(sanitizeSheetName(undefined)).toBe('Sheet1');
+        expect(sanitizeSheetName('History')).toBe('Sheet1'); // reserved by Excel (export review 4)
+        expect(sanitizeSheetName('hIsToRy')).toBe('Sheet1');
+        expect(sanitizeSheetName('History 2')).toBe('History 2');
     });
 
     it('keeps every part well formed for hostile strings (tag balancer)', () => {

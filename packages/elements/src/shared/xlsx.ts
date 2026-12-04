@@ -72,7 +72,8 @@ function clampCellText(s: string): string {
 export function sanitizeSheetName(name: string | undefined): string {
   let s = stripXmlIllegal(name ?? '').replace(/[[\]:*?/\\]/g, '_').replace(/^'+|'+$/g, '');
   if (s.length > 31) s = s.slice(0, /[\uD800-\uDBFF]/.test(s.charAt(30)) ? 30 : 31).replace(/'+$/, '');
-  return s.trim() === '' ? 'Sheet1' : s;
+  // Excel reserves `History` (any case) for its change tracking and repairs a workbook that uses it.
+  return s.trim() === '' || s.toLowerCase() === 'history' ? 'Sheet1' : s;
 }
 
 function columnLetter(col: number): string {
@@ -152,8 +153,9 @@ function stylesXml(): string {
 /** `xml:space="preserve"` when the text starts or ends with whitespace or holds a line break: Excel trims it otherwise. */
 function textElement(s: string): string {
   const space = /^\s|\s$|[\r\n]/.test(s) ? ' xml:space="preserve"' : '';
-  // Excel reads `_xHHHH_` in text as the character U+HHHH; a literal one keeps its underscore escaped (`_x005F_`), as Excel writes it.
-  return `<t${space}>${escapeXml(s.replace(/_(x[0-9A-Fa-f]{4}_)/g, '_x005F_$1'))}</t>`;
+  // Excel reads `_xHHHH_` in text as the character U+HHHH; a literal one keeps its underscore escaped (`_x005F_`), as Excel writes it. A
+  // lookahead, so two sequences sharing an underscore (`_x0041_x0042_`) are both escaped.
+  return `<t${space}>${escapeXml(s.replace(/_(?=x[0-9A-Fa-f]{4}_)/g, '_x005F_'))}</t>`;
 }
 
 function sharedStringsXml(strings: readonly string[], references: number): string {
@@ -165,10 +167,16 @@ function sharedStringsXml(strings: readonly string[], references: number): strin
 /** Excel's 1900 calendar: 1900-03-01 is serial 61; earlier dates are off by Excel's phantom 1900-02-29. */
 const FIRST_SAFE_DATE = Date.UTC(1900, 2, 1);
 
+/** Excel's last date, 9999-12-31: a later serial shows as `####`. */
+const LAST_DATE_YEAR = 9999;
+
 /** The local wall-clock time of `date` as an Excel serial (days since 1899-12-30), or null when Excel cannot show it right. */
 function dateSerial(date: Date): number | null {
-  const wall = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds());
-  if (!Number.isFinite(wall) || wall < FIRST_SAFE_DATE) return null;
+  const year = date.getFullYear();
+  // Before 1900 (Date.UTC would also read years 0-99 as 1900-1999) or after 9999: not an Excel date.
+  if (!Number.isFinite(year) || year < 1900 || year > LAST_DATE_YEAR) return null;
+  const wall = Date.UTC(year, date.getMonth(), date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds());
+  if (wall < FIRST_SAFE_DATE) return null;
   return wall / 86_400_000 + 25_569;
 }
 

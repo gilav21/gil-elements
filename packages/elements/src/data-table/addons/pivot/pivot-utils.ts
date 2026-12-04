@@ -52,7 +52,7 @@ function aggregateNumbers(values: readonly number[], fn: PivotAggregate): number
     if (fn === 'avg') return Math.round((sum / values.length) * 100) / 100;
     if (fn === 'min') return values.reduce((a, b) => Math.min(a, b));
     if (fn === 'max') return values.reduce((a, b) => Math.max(a, b));
-    return 0; // an unknown aggregate (a config from untyped code): 0, as Angular
+    return 0; // an unknown aggregate (a config from untyped code): 0 where there are values, blank where none, as Angular
 }
 
 function aggregateCell<T>(rows: readonly T[], config: PivotConfig, getValue: (row: T, key: string) => unknown): number | null {

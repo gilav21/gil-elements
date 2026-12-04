@@ -204,4 +204,19 @@ describe('QueryService wave 7 additions', () => {
             warn.mockRestore();
         }
     });
+
+    it('calls cell() on the column itself, not on a copy (export review 4)', () => {
+        const seen: unknown[] = [];
+        const column: ColumnDef<Row> = {
+            accessorKey: 'name',
+            header: 'Name',
+            cell(row: Row) {
+                seen.push(this);
+                return row.name;
+            },
+        };
+        setup({ columns: [column] }).query.exportData({ onlyVisible: false }, DATA.slice(0, 1));
+        expect(seen).toEqual([column]);
+        expect(seen[0]).toBe(column);
+    });
 });

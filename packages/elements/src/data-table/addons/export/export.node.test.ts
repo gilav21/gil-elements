@@ -306,6 +306,10 @@ describe('export addon: rows, columns and data', () => {
         expect((typedCell('2024-02-29') as Date).getDate()).toBe(29);
         expect(typedCell('2024-02-29T10:00:00Z')).toBeInstanceOf(Date);
         expect(typedCell('12')).toBeUndefined();
+        expect((typedCell('0050-06-15') as Date).getFullYear()).toBe(50); // not 1950 (export review 4)
+        expect((typedCell('0050-06-15') as Date).getDate()).toBe(15);
+        expect(typedCell('0050-02-29')).toBeUndefined(); // year 50 is no leap year (1950 neither, but 0048 is)
+        expect((typedCell('0048-02-29') as Date).getMonth()).toBe(1);
         expect(typedCell(null)).toBeUndefined();
     });
 
@@ -466,6 +470,25 @@ describe('export addon: download, signals and lifecycle', () => {
         const ids = async (scope: 'all' | 'filtered'): Promise<string[]> => (await t.api.toCsv({ scope })).split('\r\n').slice(1).map((line) => line.split(',')[0] as string);
         expect(await ids('all')).toEqual(t.state.rawTree.map((r) => r.id));
         expect(await ids('filtered')).toEqual(['p1', 'a']);
+    });
+
+    it("hands the provider the sort and no filter for scope 'all', the filters for 'filtered' (export review 4)", async () => {
+        const provider = vi.fn(async (_query: DataTableExportQuery) => [] as Row[]);
+        const t = setup({ provider });
+        await t.api.toCsv({ scope: 'all' });
+        await t.api.toCsv({ scope: 'filtered' });
+        expect(provider.mock.calls.map((call) => call[0])).toEqual([{ ...QUERY, globalFilter: '', columnFilters: {}, advancedFilter: null }, QUERY]);
+    });
+
+    it('rejects an export waiting on a provider that never settles when the table is torn down (export review 4)', async () => {
+        const t = setup({ provider: () => new Promise<Row[]>(() => undefined) });
+        const pending = t.api.exportToCsv();
+        await Promise.resolve();
+        t.teardown();
+        await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+        expect(t.busy).toEqual(['Exporting…', null]);
+        expect(stub.downloads).toEqual([]);
+        expect(t.events).toEqual([]);
     });
 
     it('an export running at teardown downloads nothing and rejects', async () => {
