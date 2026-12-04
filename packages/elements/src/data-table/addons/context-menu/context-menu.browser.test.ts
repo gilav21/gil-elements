@@ -937,8 +937,8 @@ describe('review 4 (PR #79): the browser keeps its menu on text fields, links an
         {
             accessorKey: 'name',
             header: 'Name',
-            width: '260px',
-            cellRenderer: ({ row }) => html`<input aria-label="name" .value=${row.name} /><a href="#x">link</a><button type="button">go</button><span data-table-keeps-focus><span class="kept">kept</span></span>`,
+            width: '400px',
+            cellRenderer: ({ row }) => html`<input aria-label="name" style="width: 60px" .value=${row.name} /><a href="#x">link</a><button type="button">go</button><span data-table-keeps-focus><span class="kept" style="display: inline-block; min-width: 40px">kept</span></span>`,
         },
         { accessorKey: 'age', header: 'Age', width: '120px' },
     ];
@@ -949,6 +949,8 @@ describe('review 4 (PR #79): the browser keeps its menu on text fields, links an
         const native = nativeMenus();
         try {
             const target = cellAt(table, 1, 'name')!.querySelector(selector)!;
+            const box = target.getBoundingClientRect(), cellBox = cellAt(table, 1, 'name')!.getBoundingClientRect();
+            expect(box.right).toBeLessThanOrEqual(cellBox.right); // laid out inside its cell (a clipped target would be clicked through to another)
             await rightClick(target);
             expect(builtMenu('row')?.open ?? false).toBe(false);
             expect(heard).toHaveLength(0);
