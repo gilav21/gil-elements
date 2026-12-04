@@ -1,6 +1,7 @@
 import { html, nothing, unsafeCSS } from 'lit';
 import { createRef, ref } from 'lit/directives/ref.js';
 import { UiElement } from '@gilav21/elements-base';
+import { onPointerDrag } from '../shared/touch.js';
 import css from './scroll-area.css?inline';
 
 export type ScrollAreaOrientation = 'vertical' | 'horizontal' | 'both';
@@ -29,8 +30,8 @@ const offsetPercent = (position: number, scroll: number, client: number, thumb: 
  * the viewport scrolls in both axes; `orientation` only decides which styled thumbs may appear, and each shows only
  * while its content overflows. The host is the root: give it a height (or `max-height`), or there is nothing to scroll.
  *
- * The thumbs are sized on resize and on scroll. Content that changes height without resizing the box needs a nudge,
- * such as `scrollToBottom()`, to refresh them.
+ * The thumbs are sized on resize, on scroll and when a thumb drag starts. Content that changes height without resizing
+ * the box needs a nudge, such as `scrollToBottom()`, to refresh them.
  *
  * @slot - The content to scroll.
  * @attr {'vertical' | 'horizontal' | 'both'} orientation - Which custom scrollbars may appear. Defaults to `vertical`.
@@ -50,7 +51,10 @@ export class GeScrollArea extends UiElement {
 
     private readonly viewport = createRef<HTMLElement>();
     private readonly resizeObserver = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => this.measure());
-    private drag?: AbortController;
+    /** Ends the thumb drag in progress; undefined when none is. */
+    private dragCleanup?: () => void;
+    /** The identifier of the finger dragging a thumb; undefined when no touch drag is registered. */
+    private dragTouchId?: number;
 
     constructor() {
         super();
@@ -66,7 +70,7 @@ export class GeScrollArea extends UiElement {
     override disconnectedCallback(): void {
         super.disconnectedCallback();
         this.resizeObserver?.disconnect();
-        this.drag?.abort();
+        this.endDrag();
     }
 
     protected override firstUpdated(): void {
@@ -111,7 +115,7 @@ export class GeScrollArea extends UiElement {
                 <slot></slot>
             </div>
             ${this.showVertical
-                ? html`<div class="scrollbar vertical" part="scrollbar" data-slot="scroll-area-scrollbar" data-orientation="vertical">
+                ? html`<div class="scrollbar vertical ${both ? 'both' : ''}" part="scrollbar" data-slot="scroll-area-scrollbar" data-orientation="vertical">
                       <div
                           class="thumb"
                           part="thumb"
@@ -123,7 +127,7 @@ export class GeScrollArea extends UiElement {
                   </div>`
                 : nothing}
             ${this.showHorizontal
-                ? html`<div class="scrollbar horizontal" part="scrollbar" data-slot="scroll-area-scrollbar" data-orientation="horizontal">
+                ? html`<div class="scrollbar horizontal ${both ? 'both' : ''}" part="scrollbar" data-slot="scroll-area-scrollbar" data-orientation="horizontal">
                       <div
                           class="thumb"
                           part="thumb"
@@ -137,26 +141,94 @@ export class GeScrollArea extends UiElement {
             ${both ? html`<div class="corner"></div>` : nothing}`;
     }
 
-    /** Drags a thumb with the mouse or a finger. Movement is scaled by the content-to-box ratio so the thumb follows the pointer. */
+    /**
+     * Drags a thumb with the mouse or a finger, scaled so the thumb stays under the pointer. Only the primary mouse button
+     * starts a drag, and a finger landing while another finger is already dragging a thumb is ignored; any other grab
+     * replaces a drag still registered. A mouse drag ends on a move with no button held (its mouseup was lost outside the
+     * window), and a move of the other input kind neither moves nor ends it. The track may be scaled but not rotated.
+     */
     private startDrag(event: MouseEvent | TouchEvent, axis: Axis): void {
-        // Stops text selection and page panning for the length of the drag.
+        // Stops text selection, page panning and pinch-zoom for the length of the drag.
         event.preventDefault();
+        const fromTouch = 'touches' in event;
+        // A second finger must not end the first finger's drag. A registered drag whose finger is no longer down is stale
+        // (its touchend never reached the window) and must not block the grab.
+        if (fromTouch && this.isDragFingerDown(event.touches)) return;
+        if (!fromTouch && event.button !== 0) return;
         const viewport = this.viewport.value;
         if (!viewport) return;
-        const start = 'touches' in event ? event.touches[0] : event;
+        const start = fromTouch ? event.touches[0] : event;
         if (!start) return;
+        const { clientX: startX, clientY: startY } = start;
         const { scrollTop, scrollLeft } = viewport;
-        this.drag?.abort();
-        const drag = new AbortController();
-        this.drag = drag;
-        const { signal } = drag;
-        const move = (x: number, y: number) => {
-            if (axis === 'vertical') viewport.scrollTop = scrollTop + (y - start.clientY) * (viewport.scrollHeight / viewport.clientHeight);
-            else viewport.scrollLeft = scrollLeft + (x - start.clientX) * (viewport.scrollWidth / viewport.clientWidth);
-        };
-        const end = () => drag.abort();
-        globalThis.addEventListener('mousemove', (e) => move(e.clientX, e.clientY), { signal });
-        globalThis.addEventListener('touchmove', (e) => e.touches[0] && move(e.touches[0].clientX, e.touches[0].clientY), { signal, passive: false });
-        for (const type of ['mouseup', 'touchend', 'touchcancel']) globalThis.addEventListener(type, end, { signal });
+        // The thumb sizes come from metrics sampled on scroll and resize; content that grew since then would pair a stale
+        // thumb size with the live scroll range. Rendering before measuring applies a corner inset the new metrics turn on.
+        this.measure();
+        if (this.isUpdatePending) this.performUpdate();
+        const scrollPerPixel = this.scrollPerThumbPixel(viewport, event.currentTarget, axis);
+
+        this.endDrag();
+        this.dragTouchId = fromTouch ? (event.changedTouches[0] ?? event.touches[0])?.identifier : undefined;
+        this.dragCleanup = onPointerDrag(
+            (clientX, clientY, moveEvent) => {
+                const moveIsTouch = 'touches' in moveEvent;
+                if (moveIsTouch !== fromTouch) return;
+                if (!moveIsTouch && moveEvent.buttons === 0) {
+                    this.endDrag();
+                    return;
+                }
+                if (axis === 'vertical') viewport.scrollTop = scrollTop + (clientY - startY) * scrollPerPixel;
+                else viewport.scrollLeft = scrollLeft + (clientX - startX) * scrollPerPixel;
+            },
+            () => {
+                this.dragCleanup = undefined;
+                this.dragTouchId = undefined;
+            },
+        );
+    }
+
+    private endDrag(): void {
+        this.dragCleanup?.();
+        this.dragCleanup = undefined;
+        this.dragTouchId = undefined;
+    }
+
+    private isDragFingerDown(touches: TouchList): boolean {
+        return this.dragTouchId !== undefined && Array.from(touches).some((touch) => touch.identifier === this.dragTouchId);
+    }
+
+    /**
+     * Scroll distance per pixel of thumb movement: the inverse of the thumb offset, measured on the rendered track so a
+     * track shortened by the corner, or a thumb held at its minimum size, still keeps the thumb under the pointer. Without
+     * layout it falls back to the content-to-box ratio.
+     */
+    private scrollPerThumbPixel(viewport: HTMLElement, thumb: EventTarget | null, axis: Axis): number {
+        const vertical = axis === 'vertical';
+        const scroll = vertical ? viewport.scrollHeight : viewport.scrollWidth;
+        const client = vertical ? viewport.clientHeight : viewport.clientWidth;
+        const share = thumbPercent(client, scroll);
+        const track = thumb instanceof HTMLElement ? this.trackContentLength(thumb, axis) : 0;
+        const travel = track * (1 - share / 100);
+        return travel > 0 ? (scroll - client) / travel : scroll / client;
+    }
+
+    /**
+     * Length, in viewport pixels, of the box the thumb's percentages resolve against: its track minus padding. Pointer
+     * deltas are viewport pixels, so the layout length is scaled by the track's rendered size, which differs inside a
+     * CSS `transform: scale()`. 0 without layout.
+     */
+    private trackContentLength(thumb: HTMLElement, axis: Axis): number {
+        const track = thumb.parentElement;
+        if (!track) return 0;
+        const vertical = axis === 'vertical';
+        const layout = vertical ? track.offsetHeight : track.offsetWidth;
+        if (layout <= 0) return 0;
+        const rect = track.getBoundingClientRect();
+        const scale = (vertical ? rect.height : rect.width) / layout;
+        const style = getComputedStyle(track);
+        const content = vertical
+            ? track.clientHeight - Number.parseFloat(style.paddingTop) - Number.parseFloat(style.paddingBottom)
+            : track.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+        return content * scale;
     }
 }
