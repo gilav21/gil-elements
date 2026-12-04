@@ -1,7 +1,7 @@
 import { html, nothing, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import type { KanbanCard, KanbanCardAddEvent, KanbanLabel } from '../kanban-types.js';
-import { KANBAN_LOCALES, type KanbanLocale } from '../kanban.locales.js';
+import { resolveKanbanLocale, type KanbanLocale, type ResolvedKanbanLocale } from '../kanban.locales.js';
 import css from './kanban-dialogs.css?inline';
 
 const LABEL_PRESETS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899', '#6b7280'];
@@ -30,7 +30,7 @@ export interface KanbanCardDialogSubmit {
 export class GeKanbanCardDialog extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static override readonly properties = {
-        locale: { attribute: false },
+        locale: {},
         haveLabels: { attribute: 'have-labels', converter: defaultTrue },
         haveAssignees: { attribute: 'have-assignees', converter: defaultTrue },
         assigneeOptions: { attribute: false },
@@ -44,7 +44,7 @@ export class GeKanbanCardDialog extends UiElement {
         newLabelColor: { state: true },
     };
 
-    declare locale: KanbanLocale;
+    declare locale: string | KanbanLocale | undefined;
     declare haveLabels: boolean;
     declare haveAssignees: boolean;
     declare assigneeOptions: Assignee[];
@@ -61,7 +61,7 @@ export class GeKanbanCardDialog extends UiElement {
 
     constructor() {
         super();
-        this.locale = KANBAN_LOCALES['en'] as KanbanLocale;
+        this.locale = undefined;
         this.haveLabels = true;
         this.haveAssignees = true;
         this.assigneeOptions = [];
@@ -73,6 +73,11 @@ export class GeKanbanCardDialog extends UiElement {
         this.formLabels = [];
         this.formAssignees = [];
         this.newLabelColor = LABEL_PRESETS[0] as string;
+    }
+
+    /** The dictionary `locale` means: an id or object, else the page's `lang`, then English. The board passes its own. */
+    private get t(): ResolvedKanbanLocale {
+        return resolveKanbanLocale(this.locale);
     }
 
     /** Resets the form, prefilled from `card` in edit mode, and opens it. `columnId` is the column a new card lands in. */
@@ -90,7 +95,7 @@ export class GeKanbanCardDialog extends UiElement {
     }
 
     private priorityOptions(): { label: string; value: Priority }[] {
-        const l = this.locale;
+        const l = this.t;
         return [
             { label: l.priorityLow, value: 'low' },
             { label: l.priorityMedium, value: 'medium' },
@@ -148,18 +153,18 @@ export class GeKanbanCardDialog extends UiElement {
     private readonly onField = (setter: (value: string) => void) => (event: Event) => setter((event.target as HTMLInputElement).value);
 
     protected override render() {
-        const l = this.locale;
+        const l = this.t;
         const adding = this.mode === 'add';
         const names = this.assigneeOptions.map((a) => a.name);
         const assigneeNames = this.formAssignees.map((a) => a.name);
         const assigneeInput =
             names.length > 0
-                ? html`<ge-autocomplete .options=${names} multiple placeholder=${l.assigneePlaceholder} .value=${assigneeNames} @value-change=${this.onAssigneeSelection}></ge-autocomplete>`
-                : html`<ge-chip-list placeholder=${l.assigneePlaceholder} .value=${assigneeNames} @chip-added=${this.onAssigneeAdded} @chip-removed=${this.onAssigneeRemoved}></ge-chip-list>`;
+                ? html`<ge-autocomplete .options=${names} multiple locale=${l.code || nothing} placeholder=${l.assigneePlaceholder} .value=${assigneeNames} @value-change=${this.onAssigneeSelection}></ge-autocomplete>`
+                : html`<ge-chip-list locale=${l.code || nothing} placeholder=${l.assigneePlaceholder} .value=${assigneeNames} @chip-added=${this.onAssigneeAdded} @chip-removed=${this.onAssigneeRemoved}></ge-chip-list>`;
         const colors: Record<string, string> = {};
         for (const label of this.formLabels) colors[label.text] = label.color;
         return html`<ge-dialog ?open=${this.dialogOpen} @open-change=${(e: CustomEvent<boolean>) => (this.dialogOpen = e.detail)}>
-            <ge-dialog-content>
+            <ge-dialog-content locale=${l.code || nothing}>
                 <ge-dialog-header><ge-dialog-title>${adding ? l.addCard : l.editCard}</ge-dialog-title></ge-dialog-header>
                 <div class="form" data-slot="kanban-card-dialog-form">
                     <div class="field">
@@ -184,6 +189,7 @@ export class GeKanbanCardDialog extends UiElement {
                               <ge-label>${l.labelsLabel}</ge-label>
                               <ge-chip-list
                                   .chipColors=${colors}
+                                  locale=${l.code || nothing}
                                   .value=${this.formLabels.map((label) => label.text)}
                                   max-rows="3"
                                   placeholder=${l.labelTextPlaceholder}

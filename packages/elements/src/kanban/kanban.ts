@@ -19,7 +19,7 @@ import {
     type KanbanSwimlaneBy,
     type KanbanColumnDialogMode,
 } from './kanban-types.js';
-import { resolveKanbanLocale, type KanbanLocale } from './kanban.locales.js';
+import { KANBAN_LOCALE_EN, resolveKanbanLocale, type KanbanLocale, type ResolvedKanbanLocale } from './kanban.locales.js';
 import type { GeKanbanCardDialog, KanbanCardDialogSubmit } from './sub/kanban-card-dialog.js';
 import type { GeKanbanColumnDialog, KanbanColumnDialogSubmit } from './sub/kanban-column-dialog.js';
 import type { GeKanbanDeleteColumnDialog } from './sub/kanban-delete-column-dialog.js';
@@ -168,7 +168,7 @@ export class GeKanban extends UiElement implements KanbanHost {
         this.parts.delete(part);
     }
 
-    private get text(): KanbanLocale {
+    private get text(): ResolvedKanbanLocale {
         return resolveKanbanLocale(this.locale);
     }
 
@@ -229,7 +229,7 @@ export class GeKanban extends UiElement implements KanbanHost {
 
     private swimlaneLabelFor(id: string): string {
         if (this.swimlaneLabel !== null) return this.swimlaneLabel(id);
-        return id === '' ? (this.text.unassigned ?? 'Unassigned') : id;
+        return id === '' ? (this.text.unassigned ?? KANBAN_LOCALE_EN.unassigned) : id;
     }
 
     isSwimlaneCollapsed(id: string): boolean {
@@ -675,7 +675,7 @@ export class GeKanban extends UiElement implements KanbanHost {
                 <ge-button variant="outline" size="sm" @click=${() => this.undoCardDelete()}>
                     ${l.undo}${toast.countdown > 0 ? html`<span class="countdown">(${toast.countdown}s)</span>` : nothing}
                 </ge-button>
-                <button type="button" class="toast-close" aria-label="Close" @click=${() => this.dismissDeleteToast()}>${CLOSE}</button>
+                <button type="button" class="toast-close" aria-label=${l.close} @click=${() => this.dismissDeleteToast()}>${CLOSE}</button>
                 <div class="toast-progress"><div style="width:${percent}%"></div></div>
             </div>
         </div>`;

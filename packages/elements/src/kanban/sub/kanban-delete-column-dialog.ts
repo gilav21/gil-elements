@@ -1,7 +1,7 @@
 import { html, nothing, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import type { KanbanColumn, KanbanColumnDeleteEvent } from '../kanban-types.js';
-import { KANBAN_LOCALES, type KanbanLocale } from '../kanban.locales.js';
+import { resolveKanbanLocale, type KanbanLocale, type ResolvedKanbanLocale } from '../kanban.locales.js';
 import css from './kanban-dialogs.css?inline';
 
 /**
@@ -14,7 +14,7 @@ import css from './kanban-dialogs.css?inline';
 export class GeKanbanDeleteColumnDialog extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static override readonly properties = {
-        locale: { attribute: false },
+        locale: {},
         columns: { attribute: false },
         dialogOpen: { state: true },
         columnToDelete: { state: true },
@@ -22,7 +22,7 @@ export class GeKanbanDeleteColumnDialog extends UiElement {
         selectedTarget: { state: true },
     };
 
-    declare locale: KanbanLocale;
+    declare locale: string | KanbanLocale | undefined;
     declare columns: KanbanColumn[];
     declare dialogOpen: boolean;
     declare columnToDelete: KanbanColumn | undefined;
@@ -31,12 +31,17 @@ export class GeKanbanDeleteColumnDialog extends UiElement {
 
     constructor() {
         super();
-        this.locale = KANBAN_LOCALES['en'] as KanbanLocale;
+        this.locale = undefined;
         this.columns = [];
         this.dialogOpen = false;
         this.columnToDelete = undefined;
         this.cardCount = 0;
         this.selectedTarget = undefined;
+    }
+
+    /** The dictionary `locale` means: an id or object, else the page's `lang`, then English. The board passes its own. */
+    private get t(): ResolvedKanbanLocale {
+        return resolveKanbanLocale(this.locale);
     }
 
     /** Opens for `column`, forgetting any earlier choice. `cardCount` decides whether the card picker shows. */
@@ -56,8 +61,8 @@ export class GeKanbanDeleteColumnDialog extends UiElement {
         if (!column) return [];
         const options: { label: string; value: string | undefined }[] = this.columns
             .filter((c) => c.id !== column.id)
-            .map((c) => ({ label: `${this.locale.moveToColumn} "${c.title}"`, value: c.id }));
-        options.push({ label: this.locale.deleteAllCards, value: undefined });
+            .map((c) => ({ label: `${this.t.moveToColumn} "${c.title}"`, value: c.id }));
+        options.push({ label: this.t.deleteAllCards, value: undefined });
         return options;
     }
 
@@ -69,12 +74,12 @@ export class GeKanbanDeleteColumnDialog extends UiElement {
     }
 
     protected override render() {
-        const l = this.locale;
+        const l = this.t;
         let description = l.deleteEmptyColumn;
         if (this.isLastColumn) description = l.lastColumnWarning;
         else if (this.cardCount > 0) description = l.columnHasCards;
         return html`<ge-alert-dialog ?open=${this.dialogOpen} @open-change=${(e: CustomEvent<boolean>) => (this.dialogOpen = e.detail)}>
-            <ge-alert-dialog-content>
+            <ge-alert-dialog-content locale=${l.code || nothing}>
                 <ge-alert-dialog-header>
                     <ge-alert-dialog-title>${l.deleteColumn}</ge-alert-dialog-title>
                     <ge-alert-dialog-description>${description}</ge-alert-dialog-description>

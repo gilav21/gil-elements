@@ -1,6 +1,6 @@
 import { html, nothing, unsafeCSS, type PropertyValues } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
-import { resolveCommonLocale, type CommonLocale } from '../shared/common-locales.js';
+import { resolveCommonLocale, type CommonLocale, type ResolvedCommonLocale } from '../shared/common-locales.js';
 import css from './toast.css?inline';
 import type { ToastVariant } from './toast-service.js';
 
@@ -66,7 +66,7 @@ export class GeToast extends UiElement {
         this.dataset.slot = 'toast';
     }
 
-    private get text(): CommonLocale {
+    private get text(): ResolvedCommonLocale {
         return resolveCommonLocale(this.locale);
     }
 

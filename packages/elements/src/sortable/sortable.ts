@@ -16,7 +16,7 @@ import {
 } from '../shared/sortable-registry.js';
 import { onPointerDrag } from '../shared/touch.js';
 import css from './sortable.css?inline';
-import { resolveSortableLocale, type SortableLocale } from './sortable.locales.js';
+import { resolveSortableLocale, type ResolvedSortableLocale, type SortableLocale } from './sortable.locales.js';
 
 export const SORTABLE_REGISTER = 'ge-sortable-register';
 
@@ -92,6 +92,8 @@ export interface SortableHost extends HTMLElement {
     /** Whether motion is suppressed for the current drag, read once when it starts (the read is a style lookup). */
     readonly dragReducedMotion: boolean;
     readonly resolvedListId: string;
+    /** `aria-roledescription` of an item, in the list's locale. */
+    readonly itemRoleDescription: string;
     indexOf(item: HTMLElement): number;
     positionClassFor(item: HTMLElement): string;
     startDrag(fromIndex: number, startX: number, startY: number): void;
@@ -207,7 +209,7 @@ let nextId = 0;
  * @prop {unknown[]} items - Data mode: the items, with `renderItem`.
  * @prop {(item, index) => unknown} renderItem - Data mode: returns a Lit template, a node or text for one item.
  * @prop {boolean | (item, ctx) => boolean | { ok, reason? }} accepts - Gate for items arriving from a peer, evaluated on this (receiving) list.
- * @prop {(item, index) => string} ariaItemLabel - The spoken name of an item. Defaults to `item N`.
+ * @prop {(item, index) => string} ariaItemLabel - The spoken name of an item. Defaults to the locale's `item`, `item N`.
  * @prop {(item, index, total, listId) => string} positionClass - Class names put on each item by position.
  * @prop {(item, from, to) => string | null} landEffect - A `SORTABLE_LAND_EFFECTS` name or any class, played after a successful reorder.
  * @prop {(item, index) => unknown} trackBy - Key for data mode, so rows keep their nodes (and the reorder animation) across changes.
@@ -307,7 +309,7 @@ export class GeSortable extends UiElement implements SortableHost {
         this.autoScroll = true;
         this.accepts = true;
         this.locale = '';
-        this.ariaItemLabel = (...[, index]) => `item ${index + 1}`;
+        this.ariaItemLabel = (...[, index]) => this.text.item(index + 1);
         this.positionClass = () => '';
         this.landEffect = () => null;
         this.trackBy = (item) => item;
@@ -351,7 +353,11 @@ export class GeSortable extends UiElement implements SortableHost {
         return this.path.length;
     }
 
-    private get text(): SortableLocale {
+    get itemRoleDescription(): string {
+        return this.text.itemRoleDescription;
+    }
+
+    private get text(): ResolvedSortableLocale {
         return resolveSortableLocale(this.locale);
     }
 
@@ -995,7 +1001,7 @@ export class GeSortable extends UiElement implements SortableHost {
 
     private itemLabel(index: number): string {
         const item = this.itemAt(index);
-        return item === undefined ? `item ${index + 1}` : this.ariaItemLabel(item, index);
+        return item === undefined ? this.text.item(index + 1) : this.ariaItemLabel(item, index);
     }
 
     private arrowDelta(key: string): number {

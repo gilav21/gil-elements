@@ -2,6 +2,7 @@ import { html, nothing, svg, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import { pointerToSvg } from '../shared/chart/chart-interaction.js';
 import css from './chart-brush.css?inline';
+import { resolveChartBrushLocale, type ChartBrushLocale } from './chart-brush.locales.js';
 
 export interface BrushSelection {
     start: number;
@@ -25,10 +26,13 @@ const HANDLE = 6;
  * @prop {BrushSelection | null} selection - Where the brush starts, in the same space as `width`. It only seeds the brush:
  * after the first drag or a reset the element owns the selection and later changes to this property do not move it.
  * @csspart base - The container.
+ * @attr {string} locale - Locale id, or a `ChartBrushLocale` object as a property, for the brush and reset button names and
+ *   the reset text. Defaults to the page's `lang`, then `en`.
  */
 export class GeChartBrush extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static override readonly properties = {
+        locale: {},
         width: { type: Number },
         height: { type: Number },
         selection: { attribute: false },
@@ -44,9 +48,11 @@ export class GeChartBrush extends UiElement {
     private moveAnchor = 0;
     private moveOrigin: BrushSelection = { start: 0, end: 0 };
     private createAnchor = 0;
+    declare locale: string | ChartBrushLocale | undefined;
 
     constructor() {
         super();
+        this.locale = undefined;
         this.width = 400;
         this.height = 40;
         this.selection = null;
@@ -188,11 +194,12 @@ export class GeChartBrush extends UiElement {
     }
 
     protected override render() {
+        const t = resolveChartBrushLocale(this.locale);
         const sel = this.current;
         const band = sel ? { x: Math.min(sel.start, sel.end), width: Math.abs(sel.end - sel.start) } : null;
         return html`<div part="base" class="base">
-            ${sel ? html`<button type="button" class="reset" data-slot="chart-brush-reset" aria-label="Reset zoom" @click=${() => this.reset()}>Reset</button>` : nothing}
-            <svg viewBox=${`0 0 ${this.width} ${this.height}`} height=${this.height} preserveAspectRatio="none" data-slot="chart-brush" role="group" aria-label="Zoom brush">
+            ${sel ? html`<button type="button" class="reset" data-slot="chart-brush-reset" aria-label=${t.resetZoom} @click=${() => this.reset()}>${t.reset}</button>` : nothing}
+            <svg viewBox=${`0 0 ${this.width} ${this.height}`} height=${this.height} preserveAspectRatio="none" data-slot="chart-brush" role="group" aria-label=${t.zoomBrush}>
                 <rect class="track" x="0" y="0" width=${this.width} height=${this.height} @mousedown=${this.onCreateDown} @touchstart=${this.onCreateDown} />
                 ${band
                     ? svg`<rect class="band" x=${band.x} y="0" width=${band.width} height=${this.height} @mousedown=${this.onMoveDown} @touchstart=${this.onMoveDown} />

@@ -19,6 +19,8 @@ import {
     type ResizeStart,
 } from './bento-grid.layout.js';
 import css from './bento-grid.css?inline';
+import { resolveBentoGridLocale, type BentoGridLocale } from './bento-grid.locales.js';
+import { interpolate } from '../shared/interpolate.js';
 
 export type BentoRenderItem = (item: DashboardItem) => unknown;
 export type ResizeHandleType = 'corners' | 'edges' | 'both';
@@ -65,14 +67,17 @@ const newId = (): string => globalThis.crypto?.randomUUID?.() ?? `bento-${Date.n
  * @attr {string} item-padding - Inner padding of each widget (default `1rem`).
  * @attr {boolean} editable - Drag, resize, selection, menus and drops (default true; `editable="false"` turns them all off and clears the selection).
  * @attr {'corners' | 'edges' | 'both'} resize-handle-type - Which grips an editable widget shows (default `both`).
- * @attr {string} drag-handle-label - Accessible name of the drag grip shown when any pointer is coarse (default `Drag to reorder`). A touch drag starts only from the grip, so a touch on the widget body scrolls the page.
+ * @attr {string} drag-handle-label - Accessible name of the drag grip shown when any pointer is coarse (unset, the locale's `dragToReorder`: `Drag to reorder`). A touch drag starts only from the grip, so a touch on the widget body scrolls the page.
  * @prop {DashboardItem[]} items - The widgets.
  * @prop {(item) => unknown} renderItem - Content of one widget.
  * @slot - Static `ge-bento-grid-item` cards.
+ * @attr {string} locale - Locale id, or a `BentoGridLocale` object as a property, for the item-options and drag-handle names, the context menu and the merge bar.
+ *   Defaults to the page's `lang`, then `en`.
  */
 export class GeBentoGrid extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static override readonly properties = {
+        locale: {},
         items: { attribute: false },
         renderItem: { attribute: false },
         cols: { type: Number },
@@ -103,7 +108,7 @@ export class GeBentoGrid extends UiElement {
     declare itemPadding: string | number;
     declare editable: boolean;
     declare resizeHandleType: ResizeHandleType;
-    declare dragHandleLabel: string;
+    declare dragHandleLabel: string | undefined;
     declare protected draggedId: string | null;
     declare protected selectedIds: string[];
     declare protected dropPreview: Rect | null;
@@ -117,9 +122,11 @@ export class GeBentoGrid extends UiElement {
     private gestureCleanup: (() => void) | null = null;
     // Slots only take direct children, so the widgets render straight into the host, before this marker.
     private readonly contentEnd = document.createComment('');
+    declare locale: string | BentoGridLocale | undefined;
 
     constructor() {
         super();
+        this.locale = undefined;
         this.items = [];
         this.renderItem = null;
         this.cols = 12;
@@ -131,7 +138,7 @@ export class GeBentoGrid extends UiElement {
         this.itemPadding = '1rem';
         this.editable = true;
         this.resizeHandleType = 'both';
-        this.dragHandleLabel = 'Drag to reorder';
+        this.dragHandleLabel = undefined;
         this.draggedId = null;
         this.selectedIds = [];
         this.dropPreview = null;
@@ -531,8 +538,8 @@ export class GeBentoGrid extends UiElement {
         const edges = type === 'edges' || type === 'both';
         const corners = type === 'corners' || type === 'both';
         return html`
-            <div class="drag-handle" role="button" aria-label=${this.dragHandleLabel} @touchstart=${(e: TouchEvent) => this.onTouchStart(e, item)}>${ICON(svg`<circle cx="9" cy="6" r="1" /><circle cx="15" cy="6" r="1" /><circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" /><circle cx="9" cy="18" r="1" /><circle cx="15" cy="18" r="1" />`)}</div>
-            <div class="options"><button type="button" aria-label="Item options" @click=${(e: MouseEvent) => this.onOptionsClick(e, item)}>${ICON(svg`<circle cx="12" cy="12" r="1" /><circle cx="12" cy="5" r="1" /><circle cx="12" cy="19" r="1" />`)}</button></div>
+            <div class="drag-handle" role="button" aria-label=${this.dragHandleLabel ?? this.t.dragToReorder} @touchstart=${(e: TouchEvent) => this.onTouchStart(e, item)}>${ICON(svg`<circle cx="9" cy="6" r="1" /><circle cx="15" cy="6" r="1" /><circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" /><circle cx="9" cy="18" r="1" /><circle cx="15" cy="18" r="1" />`)}</div>
+            <div class="options"><button type="button" aria-label=${this.t.itemOptions} @click=${(e: MouseEvent) => this.onOptionsClick(e, item)}>${ICON(svg`<circle cx="12" cy="12" r="1" /><circle cx="12" cy="5" r="1" /><circle cx="12" cy="19" r="1" />`)}</button></div>
             ${edges ? html`${grip('n')}${grip('s')}${grip('w')}${grip('e')}` : nothing}
             ${corners
                 ? html`${grip('se', html`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v6h-6" /><path d="M21 3v6h-6" /><path d="M3 21h6v-6" /><path d="M10 14L3 21" /><path d="M14 10l7-7" /></svg>`)}${grip('sw', html`<div class="dot"></div>`)}${grip('ne', html`<div class="dot"></div>`)}${grip('nw', html`<div class="dot"></div>`)}`
@@ -579,21 +586,27 @@ export class GeBentoGrid extends UiElement {
         }
     }
 
+    /** The dictionary the `locale` setting means. */
+    private get t(): BentoGridLocale {
+        return resolveBentoGridLocale(this.locale);
+    }
+
     private menuContent(): TemplateResult {
+        const t = this.t;
         const data = this.menuData;
         const row = (icon: unknown, label: string, action: () => void, variant = 'default') =>
             html`<ge-context-menu-item variant=${variant} @click=${action}><span class="menu-row">${icon}${label}</span></ge-context-menu-item>`;
         if (data && 'type' in data) {
             const { x, y } = data;
             return html`
-                ${row(ICON(svg`<rect width="18" height="18" x="3" y="3" rx="2" /><path d="M8 12h8" /><path d="M12 8v8" />`), 'Add 1x1 Item', () => this.addItemAt(x, y, 1, 1))}
-                ${row(ICON(svg`<rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 12h18" /><path d="M12 3v18" />`), 'Add 4x2 Item', () => this.addItemAt(x, y, 4, 2))}`;
+                ${row(ICON(svg`<rect width="18" height="18" x="3" y="3" rx="2" /><path d="M8 12h8" /><path d="M12 8v8" />`), interpolate(t.addItem, { cols: 1, rows: 1 }), () => this.addItemAt(x, y, 1, 1))}
+                ${row(ICON(svg`<rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 12h18" /><path d="M12 3v18" />`), interpolate(t.addItem, { cols: 4, rows: 2 }), () => this.addItemAt(x, y, 4, 2))}`;
         }
         const id = data?.id;
         return html`
-            ${row(ICON(svg`<rect width="18" height="18" x="3" y="3" rx="2" /><path d="M12 3v18" />`), 'Split Vertical', () => this.splitItem(id, 'vertical'))}
-            ${row(ICON(svg`<rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 12h18" />`), 'Split Horizontal', () => this.splitItem(id, 'horizontal'))}
-            ${row(ICON(svg`<path d="M3 6h18" /><path d="M19 6v14c0 1-2 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" />`), 'Delete', () => this.deleteItem(id), 'destructive')}`;
+            ${row(ICON(svg`<rect width="18" height="18" x="3" y="3" rx="2" /><path d="M12 3v18" />`), t.splitVertical, () => this.splitItem(id, 'vertical'))}
+            ${row(ICON(svg`<rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 12h18" />`), t.splitHorizontal, () => this.splitItem(id, 'horizontal'))}
+            ${row(ICON(svg`<path d="M3 6h18" /><path d="M19 6v14c0 1-2 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" />`), t.deleteItem, () => this.deleteItem(id), 'destructive')}`;
     }
 
     protected override render() {
@@ -614,7 +627,7 @@ export class GeBentoGrid extends UiElement {
                 : nothing}
             ${repeat(this.items, (item) => item.id, (item) => this.card(item))}
             ${this.editable && this.canMerge
-                ? html`<button type="button" class="merge" @click=${() => this.mergeSelected()}>${ICON(svg`<path d="m8 6 4-4 4 4" /><path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22" /><path d="m20 22-5-5" />`)}<span>Merge ${this.selectedIds.length} Items</span></button>`
+                ? html`<button type="button" class="merge" @click=${() => this.mergeSelected()}>${ICON(svg`<path d="m8 6 4-4 4 4" /><path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22" /><path d="m20 22-5-5" />`)}<span>${interpolate(this.t.mergeItems, { count: this.selectedIds.length })}</span></button>`
                 : nothing}
         </div>`;
     }

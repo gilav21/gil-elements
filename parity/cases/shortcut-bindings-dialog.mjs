@@ -41,25 +41,37 @@ const BINDINGS = {
     'data-table': [{ id: 'table.sort', name: 'Sort column', category: 'Table', shortcut: 'Alt+S', instances: ['data-table #1'] }],
     kanban: [{ id: 'kanban.undo', name: 'Undo last action', category: 'Kanban', shortcut: 'Ctrl+Z', instances: [] }],
 };
-const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+// The strings Angular reads from SHORTCUT_BINDINGS_DIALOG_LOCALES (`t().title`, `groupSummary`, `activeInstances`).
+const EN = {
+    title: 'Keyboard Shortcuts',
+    description: 'Browse available shortcuts and rebind actions for this app.',
+    activeActions: (active, total) => `Active actions: ${active} / ${total}`,
+    activeInstances: (count) => `Active instances: ${count}`,
+};
+const HE = {
+    title: 'קיצורי מקלדת',
+    description: 'עיינו בקיצורים הזמינים ומפו מחדש פעולות עבור האפליקציה.',
+    activeActions: (active, total) => `פעולות פעילות: ${active} / ${total}`,
+    activeInstances: (count) => `מופעים פעילים: ${count}`,
+};
 
-const actionItem = (group, b, open) => {
+const actionItem = (t, b, open) => {
     const inner = b.instances.length
         ? `<div class="space-y-2">${b.instances.map((name) => instance(name, b.shortcut, b.shortcut, `Rebind instance ${name} for ${b.name}`, false)).join('')}</div>`
         : '<div class="rounded-md border border-dashed p-3 text-xs text-muted-foreground">No active instances. Use the "All" control to define the shared shortcut for future instances.</div>';
-    const label = `<div class="flex w-full items-start justify-between gap-3"><div class="min-w-0 space-y-1 text-left"><div class="flex items-center gap-2"><p class="text-sm font-medium leading-5">${b.name}</p>${badge('secondary', b.category)}</div><p class="text-xs text-muted-foreground leading-4"><span class="font-medium">Action:</span> ${b.id}</p><p class="text-xs text-muted-foreground leading-4">${count(b.instances.length, 'active instance')}</p></div><div class="flex items-center gap-1.5" tabindex="-1">${capture(`All: ${b.shortcut}`, `Rebind all instances of ${b.name}`)}${reset('Reset all', true)}</div></div>`;
+    const label = `<div class="flex w-full items-start justify-between gap-3"><div class="min-w-0 space-y-1 text-left"><div class="flex items-center gap-2"><p class="text-sm font-medium leading-5">${b.name}</p>${badge('secondary', b.category)}</div><p class="text-xs text-muted-foreground leading-4"><span class="font-medium">Action:</span> ${b.id}</p><p class="text-xs text-muted-foreground leading-4">${t.activeInstances(b.instances.length)}</p></div><div class="flex items-center gap-1.5" tabindex="-1">${capture(`All: ${b.shortcut}`, `Rebind all instances of ${b.name}`)}${reset('Reset all', true)}</div></div>`;
     return item('rounded-md border bg-background px-3', TRIGGER_ACTION, 'py-2.5 hover:no-underline', label, inner, 'pt-1 pb-3', open, 'div');
 };
-const groupItem = (name, openAction, groupOpen, only) => {
+const groupItem = (t, name, openAction, groupOpen, only) => {
     const list = BINDINGS[name].filter((b) => !only || only.includes(b.id));
     const active = list.filter((b) => b.instances.length).length;
-    const label = `<div class="min-w-0 space-y-0.5"><h3 class="text-sm font-semibold tracking-tight capitalize">${name}</h3><p class="text-xs text-muted-foreground">${count(active, 'active action')} / ${list.length} total</p></div>`;
-    const inner = accordion(list.map((b) => actionItem(name, b, openAction === b.id)).join(''));
+    const label = `<div class="min-w-0 space-y-0.5"><h3 class="text-sm font-semibold tracking-tight capitalize">${name}</h3><p class="text-xs text-muted-foreground">${t.activeActions(active, list.length)}</p></div>`;
+    const inner = accordion(list.map((b) => actionItem(t, b, openAction === b.id)).join(''));
     return item('rounded-lg border bg-card/60 px-3', TRIGGER, 'py-2.5 text-left hover:no-underline', label, inner, 'pt-1 pb-3', groupOpen);
 };
-const refDialog = ({ groups, openGroup = null, openAction = null, query = '', only = null, save = false, placeholder = 'Search actions, categories, components, or keys...', empty = false, dir = '' }) => {
-    const header = `<ui-dialog-header class="flex flex-col text-center sm:text-left px-5 pt-5 pb-4 border-b" data-slot="dialog-header"><ui-dialog-title class="text-lg font-semibold leading-none tracking-tight flex justify-start" data-slot="dialog-title">Keyboard Shortcuts</ui-dialog-title><ui-dialog-description class="text-sm text-muted-foreground flex justify-start" data-slot="dialog-description">Browse available shortcuts and rebind actions for this app.</ui-dialog-description><div class="pt-3"><input type="text" class="${INPUT}${dir ? ' ring-1 ring-ring' : ''}" placeholder="${placeholder}" value="${query}"></div>${save ? `<div class="pt-3 flex justify-end">${button('secondary', 'sm', 'Save Changes')}</div>` : ''}</ui-dialog-header>`;
-    const body = `<div class="space-y-3 pr-3">${accordion(groups.map((g) => groupItem(g, g === openGroup ? openAction : null, g === openGroup, only)).join(''))}${empty ? '<div class="rounded-md border border-dashed p-6 text-sm text-muted-foreground text-center">No shortcuts matched your search.</div>' : ''}</div>`;
+const refDialog = ({ groups, openGroup = null, openAction = null, query = '', only = null, save = false, placeholder = 'Search actions, categories, components, or keys...', empty = false, dir = '', t = EN }) => {
+    const header = `<ui-dialog-header class="flex flex-col text-center sm:text-left px-5 pt-5 pb-4 border-b" data-slot="dialog-header"><ui-dialog-title class="text-lg font-semibold leading-none tracking-tight flex justify-start" data-slot="dialog-title">${t.title}</ui-dialog-title><ui-dialog-description class="text-sm text-muted-foreground flex justify-start" data-slot="dialog-description">${t.description}</ui-dialog-description><div class="pt-3"><input type="text" class="${INPUT}${dir ? ' ring-1 ring-ring' : ''}" placeholder="${placeholder}" value="${query}"></div>${save ? `<div class="pt-3 flex justify-end">${button('secondary', 'sm', 'Save Changes')}</div>` : ''}</ui-dialog-header>`;
+    const body = `<div class="space-y-3 pr-3">${accordion(groups.map((g) => groupItem(t, g, g === openGroup ? openAction : null, g === openGroup, only)).join(''))}${empty ? '<div class="rounded-md border border-dashed p-6 text-sm text-muted-foreground text-center">No shortcuts matched your search.</div>' : ''}</div>`;
     const scroll = `<ui-scroll-area class="h-[60vh] sm:h-[70vh] px-3 sm:px-5 py-3 sm:py-4 contents"><div class="${ROOT} h-[60vh] sm:h-[70vh] px-3 sm:px-5 py-3 sm:py-4" data-slot="scroll-area"><div class="${VIEWPORT}" data-slot="scroll-area-viewport" tabindex="0">${body}</div></div></ui-scroll-area>`;
     const panel = `<ui-dialog class="contents" data-slot="dialog"><ui-dialog-content class="contents"><div class="fixed inset-0 z-50 flex items-center justify-center"><button type="button" class="fixed inset-0 bg-black/80 animate-in fade-in-0" data-slot="dialog-overlay" aria-label="Close"></button><div class="${PANEL}" role="dialog" aria-modal="true" ${dir ? `dir="${dir}"` : ''} data-slot="dialog-content" tabindex="-1">${header}${scroll}<button type="button" class="${CLOSE}" aria-label="Close">${X}<span class="sr-only">Close</span></button></div></div></ui-dialog-content></ui-dialog>`;
     return `<ui-shortcut-bindings-dialog class="contents" data-slot="shortcut-bindings-dialog">${panel}</ui-shortcut-bindings-dialog>`;
@@ -78,6 +90,6 @@ export default {
         { id: 'search-kanban', wrap: W, ref: refDialog({ groups: ['kanban'], openGroup: 'kanban', openAction: 'kanban.undo', query: 'kanban' }), el: el('', '{"search":"kanban"}') },
         { id: 'no-match', wrap: W, ref: refDialog({ groups: [], query: 'zzz', empty: true }), el: el('', '{"search":"zzz"}') },
         { id: 'save-button', wrap: W, ref: refDialog({ groups: ALL, save: true }), el: el('allow-save-mapping') },
-        { id: 'hebrew', wrap: W, focus: { el: 'ge-shortcut-bindings-dialog >> .search' }, ref: refDialog({ groups: ALL, placeholder: '...חיפוש פעולות, קטגוריות, רכיבים או מקשים', dir: 'rtl' }), el: el('locale="he"') },
+        { id: 'hebrew', wrap: W, focus: { el: 'ge-shortcut-bindings-dialog >> .search' }, ref: refDialog({ groups: ALL, placeholder: '...חיפוש פעולות, קטגוריות, רכיבים או מקשים', dir: 'rtl', t: HE }), el: el('locale="he"') },
     ],
 };

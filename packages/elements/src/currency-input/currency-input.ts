@@ -1,10 +1,10 @@
 import { html, nothing, unsafeCSS, type PropertyValues } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
 import { createRef, ref } from 'lit/directives/ref.js';
 import { UiElement } from '@gilav21/elements-base';
 import { resolveIdRefs } from '../shared/aria-refs.js';
 import css from './currency-input.css?inline';
+import { resolveCurrencyInputLocale } from './currency-input.locales.js';
 import { currencyScale, formatCurrency, formatEditable, parseCurrency, roundToCurrency, toMinorUnits } from './currency-input.format.js';
 
 export type CurrencyInputVariant = 'outline' | 'underline' | 'ghost';
@@ -28,7 +28,8 @@ export type CurrencyInputVariant = 'outline' | 'underline' | 'ghost';
  * @attr {'outline' | 'underline' | 'ghost'} variant - Border treatment. Defaults to `outline`.
  * @attr {boolean} disabled - Blocks editing and dims the field.
  * @attr {string} name - Field name; with it the value is submitted with the surrounding form.
- * @attr {string} aria-label - Accessible name. Defaults to `Amount`.
+ * @attr {string} aria-label - Accessible name. Unset, it is `amount` ("Amount") in the page's language (its `lang`, then English),
+ *   not the formatting `locale`: an amount written the German way in an English page is still named in English.
  * @attr {string} aria-labelledby - Space-separated ids in the host's tree; resolved to elements for the inner input.
  * @csspart input - The text input.
  * @cssprop --density-input - Height and padding multiplier; falls back to `--density`.
@@ -90,7 +91,7 @@ export class GeCurrencyInput extends UiElement {
         this.variant = 'outline';
         this.disabled = false;
         this.name = '';
-        this.ariaLabel = 'Amount';
+        this.ariaLabel = null;
         this.ariaLabelledby = null;
         this.fieldsetDisabled = false;
         this.editing = null;
@@ -158,7 +159,7 @@ export class GeCurrencyInput extends UiElement {
                 inputmode="decimal"
                 placeholder=${this.placeholder}
                 lang=${this.resolvedLocale}
-                aria-label=${ifDefined(this.ariaLabel ?? undefined)}
+                aria-label=${this.ariaLabel ?? resolveCurrencyInputLocale().amount}
                 .value=${live(this.display)}
                 ?disabled=${this.isDisabled}
                 @input=${this.onInput}
