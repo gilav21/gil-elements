@@ -968,3 +968,32 @@ describe('review 10 fixes', () => {
         }
     });
 });
+
+describe('review 11 fixes', () => {
+    const cells = (el: GeDataTableRangeChart) =>
+        [...root(el).querySelector<HTMLTableElement>('[data-slot="range-chart-data"]')!.tBodies[0]!.rows].map((r) => r.cells[1]!.textContent);
+
+    it('shows a later edit to a dictionary that has empty strings filled', async () => {
+        const el = await chart(MULTI);
+        const he = { ...RANGE_CHART_LOCALES.en, code: 'he', negativeNote: '', title: 'A' };
+        el.locale = he;
+        await settle(el);
+        expect(panel(el)!.getAttribute('aria-label')).toBe('A');
+        he.title = 'B';
+        el.requestUpdate();
+        await settle(el);
+        expect(panel(el)!.getAttribute('aria-label')).toBe('B');
+    });
+
+    it('fills a null string from English instead of failing', async () => {
+        const el = await chart(MULTI);
+        el.locale = { chartLabel: null, seriesFallback: null } as never;
+        await settle(el);
+        expect(figure(el).getAttribute('aria-label')).toBe('Chart, Bar chart: Q1');
+    });
+
+    it('keeps a tiny value distinct from 0 in the table', async () => {
+        const el = await chart({ categories: ['a', 'b', 'c'], series: [{ name: 'p', values: [0.0000001, -0.0000003, 0] }] });
+        expect(cells(el)).toEqual(['1e-7', '-3e-7', '0']);
+    });
+});

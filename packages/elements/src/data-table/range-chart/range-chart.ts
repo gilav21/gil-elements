@@ -31,21 +31,22 @@ const stop = (event: Event): void => event.stopPropagation();
 /** A count as the charts write numbers (grouped digits). */
 const count = (n: number): string => formatChartValue(n, { decimals: 0 });
 
-const filled = new WeakMap<RangeChartLocale, { en: RangeChartLocale; result: RangeChartLocale }>();
+/** A cell value: the charts' way of writing numbers, with significant digits for a tiny one that six decimals would turn into 0. */
+const cell = (value: number): string =>
+    value !== 0 && Math.abs(value) < 0.000_001 ? String(Number(value.toPrecision(6))) : formatChartValue(value, { decimals: 6 });
 
 /**
- * The dictionary with English for every empty string, as each names something (the dialog, the figure, the table, a series); `code`
- * stays as given (an unnamed dictionary is not English). Kept per dictionary and English object, as `pickLocale` keeps its own.
+ * The dictionary with English for every string that is empty or not a string at all (`null` from a translation file with a gap), as
+ * each names something (the dialog, the figure, the table, a series); `code` stays as given (an unnamed dictionary is not English).
+ * Built afresh for each render, and only when something needs filling, so a later edit to a dictionary always shows.
  */
 function nonEmpty(t: RangeChartLocale): RangeChartLocale {
     const en = RANGE_CHART_LOCALES.en;
-    // a dictionary with nothing to fill is used as it is, so a later edit to it shows
-    if (!Object.entries(t).some(([key, value]) => key !== 'code' && value === '')) return t;
-    const known = filled.get(t);
-    if (known?.en === en) return known.result;
+    const keys = (Object.keys(en) as (keyof RangeChartLocale)[]).filter((key) => key !== 'code');
+    const missing = (value: unknown): boolean => typeof value !== 'string' || value === '';
+    if (!keys.some((key) => missing(t[key]))) return t;
     const result = { ...t };
-    for (const key of Object.keys(en) as (keyof RangeChartLocale)[]) if (key !== 'code' && result[key] === '') result[key] = en[key];
-    filled.set(t, { en, result });
+    for (const key of keys) if (missing(result[key])) result[key] = en[key];
     return result;
 }
 
@@ -418,7 +419,7 @@ export class GeDataTableRangeChart extends UiElement {
                 ${table.rows.map(
                     (row) => html`<tr>
                         <th scope="row">${row.category}</th>
-                        ${row.values.map((value) => html`<td>${formatChartValue(value, { decimals: 6 })}</td>`)}
+                        ${row.values.map((value) => html`<td>${cell(value)}</td>`)}
                     </tr>`,
                 )}
             </tbody>
