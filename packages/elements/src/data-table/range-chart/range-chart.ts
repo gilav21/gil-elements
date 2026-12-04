@@ -78,6 +78,9 @@ export class GeDataTableRangeChart extends UiElement {
     private source: Document | ShadowRoot | null = null;
     /** Watches the page's `lang`, which the strings follow when no `locale` names a dictionary. */
     private langObserver: MutationObserver | null = null;
+    /** Watches the chart area and its content, to make it scroll only when the content does not fit (see `fitScroll`). */
+    private scrollObserver: ResizeObserver | null = null;
+    private observedScroll: HTMLElement | null = null;
 
     constructor() {
         super();
@@ -99,6 +102,8 @@ export class GeDataTableRangeChart extends UiElement {
             this.langObserver = new MutationObserver(() => this.requestUpdate());
             this.langObserver.observe(html, { attributes: true, attributeFilter: ['lang'] });
         }
+        // a strings change while away, and the chart area's observer (dropped at disconnect) is set up again in `updated`
+        if (this.hasUpdated) this.requestUpdate();
     }
 
     override disconnectedCallback(): void {
@@ -106,13 +111,46 @@ export class GeDataTableRangeChart extends UiElement {
         this.unlisten();
         this.langObserver?.disconnect();
         this.langObserver = null;
+        this.scrollObserver?.disconnect();
+        this.scrollObserver = null;
+        this.observedScroll = null;
     }
 
     protected override willUpdate(changed: PropertyValues<this>): void {
         // A new payload keeps the picked series index when the range has that series, and stores the first when it has not: the stored
         // index is then the one drawn, so a pick of the shown series (the picker fires nothing for its current value) is not lost later.
-        if (changed.has('payload') && this.payload) this.seriesIndex = seriesIndexOf(this.payload, this.seriesIndex);
+        // An index set out of range against the payload is stored as the first too, for the same reason.
+        if ((changed.has('payload') || changed.has('seriesIndex')) && this.payload) this.seriesIndex = seriesIndexOf(this.payload, this.seriesIndex);
         if (changed.has('for') && this.isConnected) this.listen();
+    }
+
+    protected override updated(): void {
+        const scroll = this.shadowRoot?.querySelector<HTMLElement>('[data-slot="range-chart-scroll"]') ?? null;
+        if (scroll !== this.observedScroll) {
+            this.scrollObserver?.disconnect();
+            this.observedScroll = scroll;
+            if (scroll && typeof ResizeObserver === 'function') {
+                this.scrollObserver ??= new ResizeObserver(() => this.fitScroll());
+                this.scrollObserver.observe(scroll);
+            }
+        }
+        // children come and go (the pie's note): observing one already observed does nothing
+        if (scroll && this.scrollObserver) for (const child of scroll.children) this.scrollObserver.observe(child);
+        this.fitScroll();
+    }
+
+    /**
+     * The chart area scrolls only on a viewport too short for it: a scroll container clips what the charts draw outside their box
+     * (a tooltip below a short bar, or right of a long name), so while the content fits it stays unclipped. Its children's own heights
+     * are measured, not `scrollHeight`, which a shown tooltip would inflate.
+     */
+    private fitScroll(): void {
+        const scroll = this.observedScroll;
+        if (!scroll) return;
+        const children = [...scroll.children] as HTMLElement[];
+        const gap = Number.parseFloat(getComputedStyle(scroll).rowGap) || 0;
+        const content = children.reduce((sum, child) => sum + child.offsetHeight, 0) + gap * Math.max(0, children.length - 1);
+        scroll.toggleAttribute('data-scroll', content > scroll.clientHeight + 1);
     }
 
     /** Listens on the root node rather than on the table, so a table mounted, replaced or given its id after this element still works. */
@@ -136,7 +174,8 @@ export class GeDataTableRangeChart extends UiElement {
         const origin = event.composedPath()[0];
         if (!this.for || !(origin instanceof Element) || origin.id !== this.for) return;
         const detail = (event as CustomEvent<RangeChartData | null>).detail;
-        if (!detail) return;
+        // a malformed detail (no categories or series array) would break every render after it
+        if (!detail || !Array.isArray(detail.categories) || !Array.isArray(detail.series)) return;
         this.payload = detail;
         this.setOpen(true);
     };
@@ -243,8 +282,9 @@ export class GeDataTableRangeChart extends UiElement {
 
     private chartLabel(t: RangeChartLocale, type: RangeChartType, index: number): string {
         const series = this.payload?.series ?? [];
-        const names = type === 'stacked' ? series.map((s) => s.name) : [series[index]?.name ?? ''];
-        const named = names.filter(Boolean).join(', ');
+        // the names the picker, the legend and the data table show, an unnamed series' fallback included
+        const shown = type === 'stacked' ? series.map((_, i) => i) : series.length > 0 ? [index] : [];
+        const named = shown.map((i) => seriesName(t, series, i)).join(', ');
         return interpolate(named ? t.chartLabel : t.chartLabelNoSeries, { title: this.heading || t.title, type: t[type], series: named });
     }
 

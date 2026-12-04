@@ -13,6 +13,7 @@ ge-dialog-content::part(panel) {
      * A short viewport keeps the box inside it and scrolls the chart area (.scroll), not the box: the title and the switches stay
      * in view, and the series picker's popup, which sits outside .scroll, is not clipped by a scrolling ancestor.
      */
+    max-height: calc(100vh - 2rem); /* where dvh is unknown */
     max-height: calc(100dvh - 2rem);
     grid-template-rows: auto minmax(0, 1fr);
 }
@@ -29,11 +30,14 @@ ge-dialog-content::part(panel) {
     min-width: 0;
     min-height: 0;
 }
+/* Scrolls only when its content does not fit (data-scroll, set by the element): a scroll container would clip the charts' tooltips. */
 .scroll {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
     min-height: 0;
+}
+.scroll[data-scroll] {
     overflow-y: auto;
 }
 .controls {
@@ -65,6 +69,9 @@ ge-dialog-content::part(panel) {
     position: relative;
     width: 100%;
     min-height: 260px;
+}
+.scroll > * {
+    flex-shrink: 0;
 }
 /*
  * Centred, but not capped: the pie caps its own circle at its size, and from 640px its legend sits beside the circle, so a box as wide

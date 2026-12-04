@@ -77,6 +77,8 @@ export function dataTableOf(
     if (!payload) return { columns: [], rows: [], total: 0 };
     const drawn = effectiveChartType(payload, type);
     const shown = drawn === 'stacked' ? payload.series : payload.series.slice(seriesIndexOf(payload, index)).slice(0, 1);
+    // no series, nothing drawn: no table of bare categories either
+    if (shown.length === 0) return { columns: [], rows: [], total: 0 };
     let rows = payload.categories.map((category, i) => ({ category, values: shown.map((series) => finite(series.values[i])) }));
     // the pie leaves out the negative values (see pieData): so does its table
     if (drawn === 'pie') rows = rows.filter((row) => (row.values[0] ?? 0) >= 0);

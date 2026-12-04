@@ -53,6 +53,11 @@ describe('the chart data (Angular data-table-range-chart spec 87-141)', () => {
         expect(dataTableOf(null, 'bar')).toEqual({ columns: [], rows: [], total: 0 });
     });
 
+    it('builds no data table for a payload without series, whatever the type', () => {
+        const payload = { categories: ['a', 'b'], series: [] };
+        for (const type of ['bar', 'pie', 'stacked'] as const) expect(dataTableOf(payload, type)).toEqual({ columns: [], rows: [], total: 0 });
+    });
+
     it('maps the categories of a populated payload', () => {
         expect(chartCategories(MULTI)).toEqual(['Alice', 'Bob']);
     });

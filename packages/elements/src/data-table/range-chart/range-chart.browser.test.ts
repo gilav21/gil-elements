@@ -339,7 +339,7 @@ describe('final review fixes', () => {
 
     it('names the figure without a dangling colon when the series has no name', async () => {
         const el = await chart({ categories: ['a'], series: [{ name: '', values: [1] }] });
-        expect(figure(el).getAttribute('aria-label')).toBe('Chart, Bar chart');
+        expect(figure(el).getAttribute('aria-label')).toBe('Chart, Bar chart: Series 1');
     });
 
     it('keeps the panel within a short viewport and scrolls the chart area, with the heading and the switches in view', async () => {
@@ -642,5 +642,67 @@ describe('review 2 fixes', () => {
         expect(headers(el)).toEqual(['Category', 'Series 1', 'Q2']);
         const stacked = root(el).querySelector('ge-stacked-bar-chart') as HTMLElement & { series: { name: string }[] };
         expect(stacked.series.map((s) => s.name)).toEqual(['Series 1', 'Q2']);
+    });
+});
+
+describe('review 3 fixes', () => {
+    const scroller = (el: GeDataTableRangeChart) => root(el).querySelector<HTMLElement>('[data-slot="range-chart-scroll"]')!;
+
+    it('does not clip a chart tooltip while the chart area fits, and scrolls it only on a short viewport', async () => {
+        const el = await chart({ categories: ['tiny', 'tall'], series: [{ name: 'S', values: [0.01, 100] }] });
+        expect(scroller(el).hasAttribute('data-scroll')).toBe(false);
+        expect(getComputedStyle(scroller(el)).overflowY).toBe('visible');
+        const bar = root(el).querySelector('ge-bar-chart')!;
+        bar.shadowRoot!.querySelector<SVGGElement>('.bar')!.focus();
+        await settle(el);
+        await (bar as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+        const tip = bar.shadowRoot!.querySelector('.tooltip')!.getBoundingClientRect();
+        // the tooltip of the near-zero bar reaches below the chart area, and nothing clips it
+        expect(tip.bottom).toBeGreaterThan(scroller(el).getBoundingClientRect().bottom);
+        await page.viewport(1280, 300);
+        try {
+            await frames(3);
+            expect(scroller(el).hasAttribute('data-scroll')).toBe(true);
+            expect(getComputedStyle(scroller(el)).overflowY).toBe('auto');
+        } finally {
+            await page.viewport(1280, 800);
+        }
+        await frames(3);
+        expect(scroller(el).hasAttribute('data-scroll')).toBe(false);
+    });
+
+    it('stores the first series for a series-index out of range of the payload shown', async () => {
+        const el = await chart(MULTI);
+        el.seriesIndex = 5;
+        await settle(el);
+        expect(el.seriesIndex).toBe(0);
+        el.setAttribute('series-index', '1');
+        await settle(el);
+        expect(el.seriesIndex).toBe(1);
+    });
+
+    it('ignores a range-chart-open whose detail lacks categories or series', async () => {
+        const wrapper = await mount('<div id="bad"></div><ge-data-table-range-chart for="bad"></ge-data-table-range-chart>');
+        const el = wrapper.querySelector<GeDataTableRangeChart>('ge-data-table-range-chart')!;
+        await settle(el);
+        const source = wrapper.querySelector('#bad')!;
+        source.dispatchEvent(new CustomEvent('range-chart-open', { detail: { categories: ['a'] }, bubbles: true, composed: true }));
+        await settle(el);
+        expect(el.open).toBe(false);
+        expect(el.payload).toBeNull();
+        source.dispatchEvent(new CustomEvent('range-chart-open', { detail: SINGLE, bubbles: true, composed: true }));
+        await settle(el);
+        expect(el.open).toBe(true);
+    });
+
+    it('names an unnamed series in the figure\'s label as the picker and the legend do', async () => {
+        const el = await chart({ categories: ['a'], series: [{ name: '', values: [1] }, { name: 'Q2', values: [2] }] }, 'open chart-type="stacked"');
+        expect(figure(el).getAttribute('aria-label')).toBe('Chart, Stacked chart: Series 1, Q2');
+        el.chartType = 'bar';
+        await settle(el);
+        expect(figure(el).getAttribute('aria-label')).toBe('Chart, Bar chart: Series 1');
+        el.payload = { categories: ['a'], series: [] };
+        await settle(el);
+        expect(figure(el).getAttribute('aria-label')).toBe('Chart, Bar chart');
     });
 });
