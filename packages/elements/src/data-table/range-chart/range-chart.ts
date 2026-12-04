@@ -67,7 +67,8 @@ const seriesName = (t: RangeChartLocale, series: readonly { name: string }[], in
  * @fires series-change - The user picked another series for the bar and pie chart; `detail` is its index.
  * @attr {boolean} open - Whether the dialog is showing.
  * @attr {string} heading - Dialog title; defaults to the locale's "Chart".
- * @attr {'bar' | 'pie' | 'stacked'} chart-type - The chart drawn. `stacked` with a single series draws a bar chart.
+ * @attr {'bar' | 'pie' | 'stacked'} chart-type - The chart drawn. `stacked` with a single series draws a bar chart (Bar shown pressed) and
+ * stays `stacked`, so a later range with several series draws stacked again; a click on Bar makes it `bar`.
  * @attr {number} series-index - The series the bar and pie chart draw; out of range means the first. A new range keeps it when it has
  * that series and sets it to the first (without `series-change`) when it has not, so it always names the series drawn: a parent that
  * binds it reads it back after a new `payload`. This happens while the dialog is open: an index set while it is closed waits for the
@@ -78,6 +79,9 @@ const seriesName = (t: RangeChartLocale, series: readonly { name: string }[], in
  * and `open` there.
  * @attr {string} locale - Locale id (or, as a property, a partial dictionary); an unknown id or none means the page's `lang` (`<html lang>`),
  * then `en`, as the table resolves its own, and it follows a later `lang` change.
+ * Numbers (the hidden table's values, the counts in the notes) are written as the charts write theirs, in en-US, whatever the locale:
+ * the shared chart utilities own number formatting.
+ *
  * @prop {RangeChartData | null} payload - The categories and series to chart; the table's `RangeChartPayload` fits. Give a new object
  * for new data: what is drawn is worked out once per object, so a change made inside the same one is not seen.
  * @csspart body - The wrapper of the switcher, the chart and the note (Angular's `class` input lands here).
@@ -337,7 +341,7 @@ export class GeDataTableRangeChart extends UiElement {
             <div class="scroll" data-slot="range-chart-scroll">
                 <div class="content">
                     <div class="canvas" role="figure" aria-label=${this.chartLabel(t, data, type, index)} data-slot="range-chart-canvas">
-                        ${this.chart(t, data, type, index, pie)} ${this.dataTable(t, data, type, index, [rowsNote, seriesNote].filter(Boolean).join(' '))}
+                        ${this.chart(t, data, type, index, pie)} ${this.dataTable(t, data, type, index, [rowsNote, type === 'stacked' ? seriesNote : ''].filter(Boolean).join(' '))}
                     </div>
                     ${rowsNote ? html`<p class="note" data-slot="range-chart-capped">${rowsNote}</p>` : nothing}
                     ${seriesNote ? html`<p class="note" data-slot="range-chart-capped-series">${seriesNote}</p>` : nothing}
@@ -390,7 +394,7 @@ export class GeDataTableRangeChart extends UiElement {
         const table = dataTableOf(data, type, index);
         if (table.rows.length === 0) return nothing;
         const own = table.rows.length < table.total ? interpolate(t.dataTableCapped, { shown: count(table.rows.length), total: count(table.total) }) : t.dataTable;
-        const caption = capped ? `${own}. ${capped}` : own;
+        const caption = capped ? interpolate(t.dataTableWithNote, { table: own, note: capped }) : own;
         // the wrapper is what is clipped: a table box does not shrink below its content
         return html`<div class="sr-only"><table data-slot="range-chart-data">
             <caption>${caption}</caption>

@@ -79,6 +79,10 @@ describe('the chart data (Angular data-table-range-chart spec 87-141)', () => {
         const payload = { categories: ['a', 'b'], series: ['S1', 'S2', 'S3'].map((name) => ({ name, values: [1, 2] })) };
         expect(chartableData(payload, 1, 2)).toEqual({ data: { categories: ['a'], series: [{ name: 'S1', values: [1] }, { name: 'S2', values: [1] }] }, total: 2, seriesTotal: 3 });
         expect(chartableData(payload, 5, 2).data).toEqual({ categories: ['a', 'b'], series: payload.series.slice(0, 2) });
+        // a cap that is not a number is the default, on both axes; a fractional one is whole
+        expect(chartableData(payload, Number.NaN, Number.NaN)).toEqual({ data: payload, total: 2, seriesTotal: 3 });
+        expect(chartableData(payload, 1.7, 1.2).data).toEqual({ categories: ['a'], series: [{ name: 'S1', values: [1] }] });
+        expect(dataTableOf(payload, 'bar', 0, Number.NaN).rows).toHaveLength(2);
     });
 
     it('builds no data table for a payload without series, whatever the type', () => {

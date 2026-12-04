@@ -911,3 +911,20 @@ describe('review 8 fixes', () => {
         expect((el as unknown as { text: { code: string } }).text.code).toBe('');
     });
 });
+
+describe('review 9 fixes', () => {
+    const caption = (el: GeDataTableRangeChart) => root(el).querySelector('[data-slot="range-chart-data"] caption')!.textContent;
+    const wide: RangeChartData = { categories: ['a'], series: Array.from({ length: 25 }, (_, i) => ({ name: `S${i + 1}`, values: [i] })) };
+
+    it('ends a bar table\'s caption without the columns note: it has one series column', async () => {
+        const el = await chart(wide);
+        expect(caption(el)).toBe('Chart data');
+    });
+
+    it('builds the noted caption from the locale\'s template', async () => {
+        const el = await chart(wide, 'open chart-type="stacked"');
+        el.locale = { dataTableWithNote: '{table} — {note}' };
+        await settle(el);
+        expect(caption(el)).toBe('Chart data — Showing the first 20 of 25 columns.');
+    });
+});

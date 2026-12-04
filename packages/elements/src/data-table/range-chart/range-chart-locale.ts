@@ -26,6 +26,8 @@ export interface RangeChartLocale {
     /** Caption of the visually hidden data table. `{shown}` and `{total}` are filled in when the table is capped. */
     dataTable: string;
     dataTableCapped: string;
+    /** The caption when the range is larger than what is charted: `{table}` is one of the two above, `{note}` the note(s) shown under the chart. */
+    dataTableWithNote: string;
     /** Header of the category column of the data table. */
     category: string;
     /** Accessible name of the dialog's close button. */
@@ -53,6 +55,7 @@ export const RANGE_CHART_LOCALES: Record<string, RangeChartLocale | undefined> &
         chartLabelNoSeries: '{title}, {type} chart',
         dataTable: 'Chart data',
         dataTableCapped: 'Chart data, first {shown} of {total} rows',
+        dataTableWithNote: '{table}. {note}',
         category: 'Category',
         close: 'Close',
     },
