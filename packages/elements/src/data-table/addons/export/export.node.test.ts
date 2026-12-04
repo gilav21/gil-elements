@@ -250,6 +250,9 @@ describe('export addon: rows, columns and data', () => {
         const csv = await t.api.toCsv();
         expect(csv.split('\r\n')).toHaveLength(EXPORT_CHUNK_ROWS * 2 + 2);
         expect(t.calls.map((c) => c.rows)).toEqual([0, EXPORT_CHUNK_ROWS, EXPORT_CHUNK_ROWS, 1]);
+        // The downloaded file, written in parts (review 9), is the same text with the BOM.
+        await t.api.exportToCsv('big');
+        expect(await text(blobs.at(-1))).toBe(`﻿${csv}`);
     });
 
     it('yields between chunks through a message task, not a timer a hidden tab would throttle (review 7)', async () => {
@@ -270,14 +273,22 @@ describe('export addon: rows, columns and data', () => {
     it('keeps the columns of the start for the whole export when a column is hidden during a chunked export (review)', async () => {
         const t = setup();
         t.state.sorted = Array.from({ length: EXPORT_CHUNK_ROWS * 2 }, (_, i) => ({ id: `r${i}`, name: 'n', score: i }));
-        // 'score' is hidden while the export runs: after the first chunk (microtasks), before the second (the export's yield is a later timer)
+        // 'score' is hidden while the export runs: right after the first chunk is built, before the second.
+        const push = t.calls.push.bind(t.calls);
+        let hidden = 0;
+        t.calls.push = (...items) => {
+            if (items[0]?.rows === EXPORT_CHUNK_ROWS && t.state.columns === COLUMNS) {
+                t.state.columns = COLUMNS.slice(0, 2);
+                hidden++;
+            }
+            return push(...items);
+        };
         const hideDuring = async <R>(run: () => Promise<R>): Promise<R> => {
             t.state.columns = COLUMNS;
-            const pending = run();
-            await new Promise((resolve) => setTimeout(resolve, 0));
-            expect(t.calls.at(-1)?.rows).toBe(EXPORT_CHUNK_ROWS); // the first chunk is built
-            t.state.columns = COLUMNS.slice(0, 2);
-            return pending;
+            const before = hidden;
+            const result = await run();
+            expect(hidden).toBe(before + 1); // the column went away mid-export
+            return result;
         };
         const sheet = new TextDecoder().decode(readZip(await hideDuring(() => t.api.toXlsx({ typedCells: true }))).get('xl/worksheets/sheet1.xml'));
         const rows = sheet.split('<row ').slice(1);
@@ -362,7 +373,7 @@ describe('export addon: rows, columns and data', () => {
 
     it('refuses an XLSX bigger than Excel opens before building any cell (review 6)', async () => {
         const t = setup();
-        const tooMany = { length: XLSX_MAX_ROWS, slice: () => [] } as unknown as Row[]; // + the header row = one too many
+        const tooMany = new Array<Row>(XLSX_MAX_ROWS); // sparse; + the header row = one too many
         await expect(t.api.toXlsx({ rows: tooMany })).rejects.toBeInstanceOf(RangeError);
         await expect(t.api.exportToExcel('big', { rows: tooMany })).rejects.toBeInstanceOf(RangeError);
         expect(t.calls).toEqual([]);
@@ -539,29 +550,39 @@ describe('export addon: download, signals and lifecycle', () => {
         expect(provider.mock.calls.map((call) => call[0])).toEqual([{ ...QUERY, globalFilter: '', columnFilters: {}, advancedFilter: null }, QUERY]);
     });
 
-    it('rejects an export waiting on a provider that never settles when the table is torn down, and aborts the signal it gave (export review 4 and 6)', async () => {
+    it('ends an export waiting on a provider that never settles when the table is torn down, and aborts the signal it gave (export review 4 and 6)', async () => {
         const seen: (AbortSignal | undefined)[] = [];
         const t = setup({ provider: (_query, signal) => (seen.push(signal), new Promise<Row[]>(() => undefined)) });
         const pending = t.api.exportToCsv(); // no request signal: the provider still gets one
         await Promise.resolve();
         expect(seen[0]?.aborted).toBe(false);
         t.teardown();
-        await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+        await expect(pending).resolves.toBeUndefined();
         expect(seen[0]?.aborted).toBe(true);
         expect(t.busy).toEqual(['Exporting…', null]);
         expect(stub.downloads).toEqual([]);
         expect(t.events).toEqual([]);
     });
 
-    it('an export running at teardown downloads nothing and rejects', async () => {
+    it('a download running at teardown downloads nothing and resolves (no unhandled rejection); toCsv rejects (review 9)', async () => {
         let release!: (rows: Row[]) => void;
         const t = setup({ provider: () => new Promise<Row[]>((resolve) => (release = resolve)) });
         const pending = t.api.exportToCsv();
+        const csv = t.api.toCsv();
         t.teardown();
         release([]);
-        await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+        await expect(pending).resolves.toBeUndefined();
+        await expect(csv).rejects.toMatchObject({ name: 'AbortError' });
         expect(stub.downloads).toEqual([]);
         expect(t.events).toEqual([]);
+        expect(t.announced).toEqual([]);
+    });
+
+    it('reports a provider that returns no array (a page object) as an export error, not as nothing to export (review 9)', async () => {
+        const t = setup({ provider: async () => ({ rows: [], total: 0 }) as unknown as Row[] });
+        await expect(t.api.exportToCsv()).rejects.toBeInstanceOf(TypeError);
+        expect(t.events.map(([name]) => name)).toEqual(['export-error']);
+        expect(t.announced).toEqual(['Export failed']);
     });
 
     it('does nothing when switched off, and reads its strings from a locale option or the table locale (en fallback)', async () => {

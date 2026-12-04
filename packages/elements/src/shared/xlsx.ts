@@ -169,10 +169,54 @@ function escapeXstring(s: string): string {
   return s.replace(/_(?=x[0-9A-Fa-f]{4}_)/g, '_x005F_');
 }
 
-function sharedStringsXml(strings: readonly string[], references: number): string {
-  const items = strings.map(s => `<si>${textElement(s)}</si>`).join('');
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${references}" uniqueCount="${strings.length}">${items}</sst>`;
+/** Characters encoded at a time by `ByteChunks`. */
+const CHUNK_CHARS = 1 << 20;
+
+/**
+ * A large part (sheet, shared strings) as UTF-8 bytes built a piece at a time: one string of a big sheet would pass the engine's maximum
+ * string length (about 2^29 characters in V8) well within Excel's row limit.
+ */
+class ByteChunks {
+  private readonly parts: Uint8Array[] = [];
+  private pending: string[] = [];
+  private pendingChars = 0;
+  private size = 0;
+
+  add(s: string): void {
+    this.pending.push(s);
+    this.pendingChars += s.length;
+    if (this.pendingChars >= CHUNK_CHARS) this.flush();
+  }
+
+  bytes(): Uint8Array {
+    this.flush();
+    if (this.parts.length === 1) return this.parts[0] as Uint8Array;
+    const out = new Uint8Array(this.size);
+    let pos = 0;
+    for (const part of this.parts) {
+      out.set(part, pos);
+      pos += part.length;
+    }
+    return out;
+  }
+
+  private flush(): void {
+    if (this.pending.length === 0) return;
+    const part = encoder.encode(this.pending.join('')); // whole strings only: a surrogate pair is never split
+    this.parts.push(part);
+    this.size += part.length;
+    this.pending = [];
+    this.pendingChars = 0;
+  }
+}
+
+function sharedStringsXml(strings: readonly string[], references: number): Uint8Array {
+  const out = new ByteChunks();
+  out.add(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${references}" uniqueCount="${strings.length}">`);
+  for (const s of strings) out.add(`<si>${textElement(s)}</si>`);
+  out.add('</sst>');
+  return out.bytes();
 }
 
 /** Excel's 1900 calendar: 1900-03-01 is serial 61; earlier dates are off by Excel's phantom 1900-02-29. */
@@ -233,20 +277,22 @@ function cellXml(ref: string, value: XlsxCell, bold: boolean, strings: SharedStr
   return textCell(ref, String(value), style, strings);
 }
 
-function worksheetXml(data: readonly (readonly XlsxCell[])[], strings: SharedStrings, boldFirstRow: boolean): string {
-  const rows: string[] = [];
+function worksheetXml(data: readonly (readonly XlsxCell[])[], strings: SharedStrings, boldFirstRow: boolean): Uint8Array {
+  const out = new ByteChunks();
+  out.add(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<sheetData>`);
   for (const [r, row] of data.entries()) {
     const cells: string[] = [];
     for (const [c, value] of row.entries()) {
       if (value === null || value === undefined) continue;
       cells.push(cellXml(columnLetter(c) + (r + 1), value, boldFirstRow && r === 0, strings));
     }
-    rows.push(`<row r="${r + 1}">${cells.join('')}</row>`);
+    out.add(`<row r="${r + 1}">${cells.join('')}</row>`);
   }
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<sheetData>${rows.join('')}</sheetData>
-</worksheet>`;
+  out.add(`</sheetData>
+</worksheet>`);
+  return out.bytes();
 }
 
 function writeU16(buf: Uint8Array, offset: number, val: number): void {
@@ -372,8 +418,8 @@ export function generateXlsx(data: readonly (readonly XlsxCell[])[], options?: X
     { path: 'xl/workbook.xml', content: encoder.encode(workbookXml(sanitizeSheetName(options?.sheetName))) },
     { path: 'xl/_rels/workbook.xml.rels', content: encoder.encode(workbookRelsXml()) },
     { path: 'xl/styles.xml', content: encoder.encode(stylesXml()) },
-    { path: 'xl/sharedStrings.xml', content: encoder.encode(sharedStringsXml(strings.list, strings.references)) },
-    { path: 'xl/worksheets/sheet1.xml', content: encoder.encode(sheet) },
+    { path: 'xl/sharedStrings.xml', content: sharedStringsXml(strings.list, strings.references) },
+    { path: 'xl/worksheets/sheet1.xml', content: sheet },
   ];
 
   return createZip(files, options?.modified ?? new Date());

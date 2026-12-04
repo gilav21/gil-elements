@@ -148,8 +148,7 @@ describe('export addon on a real table', () => {
         try {
             const table = await mountTable();
             table.use(exportAddon, { provider: () => new Promise<SampleRow[]>(() => undefined) });
-            // The provider never settles: the table's teardown after the test rejects the export (AbortError), which is expected here.
-            table.addon<ExportApi>('export')!.exportToCsv().catch(() => undefined);
+            void table.addon<ExportApi>('export')!.exportToCsv(); // never settles; the teardown after the test ends it with no rejection
             await settle(table);
             expect(table.querySelector('[data-kind="busy"]')).not.toBeNull();
             const result = await axe.run(table);

@@ -67,7 +67,8 @@ export interface ExportOptions<T = unknown> {
 /**
  * What `table.addon<ExportApi>('export')` returns. Concurrent calls run independently; the busy overlay stays while any runs. In server mode
  * (`local-filtering` or `local-pagination` off) without a `provider` (option or per call) or `rows`, an export holds only the rows loaded in
- * the table, as in Angular; the table warns once. Give a provider to fetch every matching row (it receives `exportQuery()`).
+ * the table, as in Angular; the table warns once. Give a provider to fetch every matching row (it receives `exportQuery()`). When the
+ * table is torn down mid-export, `exportToCsv` / `exportToExcel` resolve without a file and `toCsv` / `toXlsx` reject with an AbortError.
  */
 export interface ExportApi<T = unknown> {
     /** Downloads `<filename>.csv` (UTF-8 with BOM, CRLF, formula-guarded cells). The second argument may be the rows, as in Angular. */
@@ -103,8 +104,9 @@ export const CSV_MIME = 'text/csv;charset=utf-8;';
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /**
- * Rows per `exportData` call. Before each the export yields to the event loop: input and an abort run, and the busy overlay paints when
- * a frame is due, so a large export does not freeze the page.
+ * Rows per `exportData` call (and per CSV text part). Before each the export yields to the event loop: input and an abort run, and the
+ * busy overlay paints when a frame is due, so building the rows of a large export does not freeze the page. The XLSX file itself is
+ * written in one synchronous pass after them, in bytes a piece at a time.
  */
 export const EXPORT_CHUNK_ROWS = 5000;
 
@@ -233,6 +235,15 @@ function untilAborted<R>(value: R | Promise<R>, signal: AbortSignal): Promise<R>
     return Promise.race([Promise.resolve(value), aborted]).finally(() => signal.removeEventListener('abort', onAbort));
 }
 
+/** The CSV file as Blob parts (BOM, then `EXPORT_CHUNK_ROWS` lines a part): one string of a very large export would pass the engine's limit. */
+function csvParts(grid: readonly (readonly string[])[]): string[] {
+    const parts = [CSV_BOM];
+    for (let start = 0; start < grid.length; start += EXPORT_CHUNK_ROWS) {
+        parts.push((start > 0 ? '\r\n' : '') + toCsv(grid.slice(start, start + EXPORT_CHUNK_ROWS)));
+    }
+    return parts;
+}
+
 /** The export flow of one table: rows, grid, file. */
 class TableExporter<T> {
     private busyCount = 0;
@@ -290,14 +301,15 @@ class TableExporter<T> {
                     this.host.announce(this.locale().exportEmpty); // no data row or no column: no file, header or not
                     return;
                 }
-                const blob =
-                    format === 'csv' ? new Blob([CSV_BOM + toCsv(grid as string[][])], { type: CSV_MIME }) : new Blob([this.workbook(grid, request)], { type: XLSX_MIME });
+                const blob = format === 'csv' ? new Blob(csvParts(grid as string[][]), { type: CSV_MIME }) : new Blob([this.workbook(grid, request)], { type: XLSX_MIME });
                 downloadBlob(blob, name);
                 this.host.emit('export-complete', { format, filename: name, rows, bytes: blob.size });
                 this.host.announce(this.locale().exportDone);
             });
         } catch (error) {
-            if (!request.signal?.aborted && !this.disposed) {
+            // Torn down mid-export: no file and nothing to report; the call resolves, so an un-awaited click handler leaves no unhandled rejection.
+            if (this.disposed) return;
+            if (!request.signal?.aborted) {
                 this.host.emit('export-error', { format, error });
                 this.host.announce(this.locale().exportFailed);
             }
@@ -378,6 +390,7 @@ class TableExporter<T> {
         this.check(request.signal);
         const rows = await this.rows(request);
         this.check(request.signal);
+        if (!Array.isArray(rows)) throw new TypeError(`[ge-data-table] export: the rows must be an array, got ${rows === null ? 'null' : typeof rows} (a provider returns the rows, not a page object).`);
         const query = this.query();
         const options = { onlyVisible: request.columns !== 'all' };
         const columns = query.exportColumns(options); // one snapshot: a column hidden or moved during a yield does not change the file

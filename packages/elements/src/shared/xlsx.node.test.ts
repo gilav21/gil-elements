@@ -222,6 +222,22 @@ describe('generateXlsx (node, independent reader)', () => {
         expect(styles).toContain('<xf numFmtId="14" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>');
     });
 
+    it('writes a sheet and shared strings past the 1 MiB-character piece size whole, multi-byte text intact (review 9)', () => {
+        const rows: XlsxCell[][] = [['h']];
+        for (let i = 0; i < 40_000; i++) rows.push([`row ${i} \u{1F600} é`, i]);
+        const xlsx = generateXlsx(rows);
+        const sheet = sheetOf(xlsx);
+        expect(sheet.length).toBeGreaterThan(1 << 20);
+        expect(sheet.endsWith('</sheetData>\n</worksheet>')).toBe(true);
+        expect(sheet.split('<row ')).toHaveLength(40_002);
+        expect(sheet).toContain('<c r="B40001" t="n"><v>39999</v></c>');
+        const ss = stringsOf(xlsx);
+        expect(ss.length).toBeGreaterThan(1 << 20);
+        expect(ss).toContain('<si><t>row 39999 \u{1F600} é</t></si>');
+        expect(ss.endsWith('</sst>')).toBe(true);
+        expect(ss).not.toContain('�'); // no pair split between two pieces
+    });
+
     it('keeps a carriage return as _x000D_, which an XML parser would turn into a line feed (review 8)', () => {
         const ss = stringsOf(generateXlsx([['a\r\nb', 'c\rd']]));
         expect(ss).toContain('<t xml:space="preserve">a_x000D_\nb</t>');
