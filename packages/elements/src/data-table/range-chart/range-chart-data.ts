@@ -20,6 +20,9 @@ export const DATA_TABLE_ROW_CAP = 50;
 /** At most this many categories are charted: a bar per row of a whole column would freeze the page and could not be read anyway. */
 export const CHART_CATEGORY_CAP = 100;
 
+/** At most this many series (columns) are charted, picked from and tabled, for the same reason across a wide range. */
+export const CHART_SERIES_CAP = 20;
+
 /** Whether a value has the payload's shape: a categories array, and a series array whose entries each carry a values array. */
 export function isRangeChartData(value: unknown): value is RangeChartData {
     if (typeof value !== 'object' || value === null) return false;
@@ -32,18 +35,24 @@ export function isRangeChartData(value: unknown): value is RangeChartData {
 }
 
 /**
- * What the dialog charts: the payload when it has the payload's shape (anything else is null, which draws nothing), cut to its first
- * `cap` categories (each series' values with them), and how many categories it had.
+ * What the dialog shows of a payload, when it has the payload's shape (anything else is null, which draws nothing): `data`, what is
+ * charted, is its first `seriesCap` series over its first `cap` categories; `table`, what the hidden data table reads (it caps its own
+ * rows and counts them all), keeps every category; `total` and `seriesTotal` are the payload's own counts. Unchanged parts are the
+ * payload's own arrays.
  */
-export function chartableData(payload: unknown, cap = CHART_CATEGORY_CAP): { data: RangeChartData | null; total: number } {
-    if (!isRangeChartData(payload)) return { data: null, total: 0 };
+export function chartableData(
+    payload: unknown,
+    cap = CHART_CATEGORY_CAP,
+    seriesCap = CHART_SERIES_CAP,
+): { data: RangeChartData | null; table: RangeChartData | null; total: number; seriesTotal: number } {
+    if (!isRangeChartData(payload)) return { data: null, table: null, total: 0, seriesTotal: 0 };
     const total = payload.categories.length;
-    const limit = Math.max(0, cap);
-    if (total <= limit) return { data: payload, total };
-    return {
-        data: { categories: payload.categories.slice(0, limit), series: payload.series.map((series) => ({ name: series.name, values: series.values.slice(0, limit) })) },
-        total,
-    };
+    const seriesTotal = payload.series.length;
+    const rows = Math.max(0, cap);
+    const series = seriesTotal > Math.max(0, seriesCap) ? payload.series.slice(0, Math.max(0, seriesCap)) : payload.series;
+    const table = series === payload.series ? payload : { categories: payload.categories, series };
+    const data = total > rows ? { categories: payload.categories.slice(0, rows), series: series.map((s) => ({ name: s.name, values: s.values.slice(0, rows) })) } : table;
+    return { data, table, total, seriesTotal };
 }
 
 /** A value the charts can draw: a missing or non-finite one (`NaN`, `Infinity`, a stray string) is 0, as Angular's `?? 0` for a missing one. */

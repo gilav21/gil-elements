@@ -2,6 +2,7 @@ export { GeDataTableRangeChart } from './range-chart.js';
 export {
     barData,
     CHART_CATEGORY_CAP,
+    CHART_SERIES_CAP,
     chartableData,
     chartCategories,
     DATA_TABLE_ROW_CAP,

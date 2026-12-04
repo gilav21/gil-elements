@@ -15,6 +15,8 @@ export interface RangeChartLocale {
     seriesFallback: string;
     /** Shown under the chart when the range has more categories than are charted; `{shown}` and `{total}` are filled in. */
     cappedNote: string;
+    /** The same when the range has more series (columns) than are charted. */
+    cappedSeriesNote: string;
     /** Shown under a pie whose series has negative values, which a pie cannot draw. */
     negativeNote: string;
     /** Accessible name of the chart; `{title}`, `{type}` and `{series}` (the charted series names) are filled in. */
@@ -45,6 +47,7 @@ export const RANGE_CHART_LOCALES: Record<string, RangeChartLocale | undefined> &
         series: 'Series',
         seriesFallback: 'Series {n}',
         cappedNote: 'Showing the first {shown} of {total} rows.',
+        cappedSeriesNote: 'Showing the first {shown} of {total} columns.',
         negativeNote: 'Negative values are left out of the pie.',
         chartLabel: '{title}, {type} chart: {series}',
         chartLabelNoSeries: '{title}, {type} chart',

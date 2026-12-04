@@ -38,8 +38,8 @@ const seriesName = (t: RangeChartLocale, series: readonly { name: string }[], in
  * readout's Chart button is pressed. It imports nothing of the table.
  *
  * Bar and pie chart one series, the first unless the series picker (shown with several series) says otherwise. A pie leaves out
- * negative values and says so. At most `CHART_CATEGORY_CAP` (100) categories are charted, the first ones, and the dialog says so; a
- * `payload` without the payload's shape draws nothing. The chart is a named figure with a visually hidden data table of what it draws (at most 50 rows).
+ * negative values and says so. At most `CHART_CATEGORY_CAP` (100) categories and `CHART_SERIES_CAP` (20) series are charted, the
+ * first ones, and the dialog says so; a `payload` without the payload's shape draws nothing. The chart is a named figure with a visually hidden data table of what it draws (at most 50 rows).
  *
  * `heading` is not called `title` (Angular's input) because `title` is a native attribute: the browser would show it as a tooltip.
  *
@@ -59,7 +59,8 @@ const seriesName = (t: RangeChartLocale, series: readonly { name: string }[], in
  * and `open` there.
  * @attr {string} locale - Locale id (or, as a property, a partial dictionary); an unknown id or none means the page's `lang` (`<html lang>`),
  * then `en`, as the table resolves its own, and it follows a later `lang` change.
- * @prop {RangeChartData | null} payload - The categories and series to chart; the table's `RangeChartPayload` fits.
+ * @prop {RangeChartData | null} payload - The categories and series to chart; the table's `RangeChartPayload` fits. Give a new object
+ * for new data: what is drawn is worked out once per object, so a change made inside the same one is not seen.
  * @csspart body - The wrapper of the switcher, the chart and the note (Angular's `class` input lands here).
  */
 export class GeDataTableRangeChart extends UiElement {
@@ -87,7 +88,9 @@ export class GeDataTableRangeChart extends UiElement {
     /** The `for` the listener was added for, so a second `listen()` for the same root and id (the first update) does nothing. */
     private listenedFor = '';
     /** The chartable form of `payload`, kept while `payload` is the same object (see `chartableData`). */
-    private view: { payload: unknown; data: RangeChartData | null; total: number } | null = null;
+    private view: ({ payload: unknown } & ReturnType<typeof chartableData>) | null = null;
+    /** The animation frame a resize waits for before measuring (see `updated`). */
+    private fitFrame = 0;
     /** Watches the page's `lang`, which the strings follow when no `locale` names a dictionary. */
     private langObserver: MutationObserver | null = null;
     /** Watches the chart area and its content box, to make it scroll only when the content does not fit (see `fitScroll`). */
@@ -126,6 +129,7 @@ export class GeDataTableRangeChart extends UiElement {
         this.scrollObserver?.disconnect();
         this.scrollObserver = null;
         this.observedScroll = null;
+        cancelAnimationFrame(this.fitFrame);
     }
 
     protected override willUpdate(changed: PropertyValues<this>): void {
@@ -148,7 +152,12 @@ export class GeDataTableRangeChart extends UiElement {
         this.observedScroll = scroll;
         const content = scroll?.firstElementChild;
         if (!scroll || !content || typeof ResizeObserver !== 'function') return;
-        this.scrollObserver ??= new ResizeObserver(() => this.fitScroll());
+        // measured in the next frame, not in the callback: switching scroll mode resizes the observed area, which inside the callback
+        // would be a resize the observer cannot deliver (the browser's "ResizeObserver loop" error)
+        this.scrollObserver ??= new ResizeObserver(() => {
+            cancelAnimationFrame(this.fitFrame);
+            this.fitFrame = requestAnimationFrame(() => this.fitScroll());
+        });
         this.scrollObserver.observe(scroll);
         this.scrollObserver.observe(content);
     }
@@ -218,7 +227,7 @@ export class GeDataTableRangeChart extends UiElement {
         return this.heading || t.title || RANGE_CHART_LOCALES.en.title;
     }
 
-    private get chartView(): { data: RangeChartData | null; total: number } {
+    private get chartView(): ReturnType<typeof chartableData> {
         if (!this.view || this.view.payload !== this.payload) this.view = { payload: this.payload, ...chartableData(this.payload) };
         return this.view;
     }
@@ -259,12 +268,14 @@ export class GeDataTableRangeChart extends UiElement {
     }
 
     private body(t: RangeChartLocale): TemplateResult {
-        const { data, total } = this.chartView;
+        const { data, table, total, seriesTotal } = this.chartView;
         const type = effectiveChartType(data, this.chartType);
         const index = seriesIndexOf(data, this.seriesIndex);
         const multiple = hasMultipleSeries(data);
         const pie = type === 'pie' ? pieData(data, index) : null;
         const shown = data?.categories.length ?? 0;
+        const shownSeries = data?.series.length ?? 0;
+        const count = (n: number): string => formatChartValue(n, { decimals: 0 });
         return html`<div class="body" part="body" data-slot="range-chart">
             <div class="controls">
                 <div class="switcher" role="group" aria-label=${t.chartType} data-slot="range-chart-switcher">
@@ -284,9 +295,12 @@ export class GeDataTableRangeChart extends UiElement {
             <div class="scroll" data-slot="range-chart-scroll">
                 <div class="content">
                     <div class="canvas" role="figure" aria-label=${this.chartLabel(t, data, type, index)} data-slot="range-chart-canvas">
-                        ${this.chart(t, data, type, index, pie)} ${this.dataTable(t, data, type, index)}
+                        ${this.chart(t, data, type, index, pie)} ${this.dataTable(t, table, type, index)}
                     </div>
-                    ${shown < total ? html`<p class="note" data-slot="range-chart-capped">${interpolate(t.cappedNote, { shown, total })}</p>` : nothing}
+                    ${shown < total ? html`<p class="note" data-slot="range-chart-capped">${interpolate(t.cappedNote, { shown: count(shown), total: count(total) })}</p>` : nothing}
+                    ${shownSeries < seriesTotal
+                        ? html`<p class="note" data-slot="range-chart-capped-series">${interpolate(t.cappedSeriesNote, { shown: count(shownSeries), total: count(seriesTotal) })}</p>`
+                        : nothing}
                     ${pie?.droppedNegatives ? html`<p class="note" data-slot="range-chart-note">${t.negativeNote}</p>` : nothing}
                 </div>
             </div>
@@ -328,10 +342,12 @@ export class GeDataTableRangeChart extends UiElement {
         return interpolate(named ? t.chartLabel : t.chartLabelNoSeries, { title: this.headingOf(t), type: t[type], series: named });
     }
 
-    private dataTable(t: RangeChartLocale, data: RangeChartData | null, type: RangeChartType, index: number): TemplateResult | typeof nothing {
-        const table = dataTableOf(data, type, index);
+    /** The hidden table, from every category of the charted series: it caps its own rows and its caption counts them all. */
+    private dataTable(t: RangeChartLocale, source: RangeChartData | null, type: RangeChartType, index: number): TemplateResult | typeof nothing {
+        const table = dataTableOf(source, type, index);
         if (table.rows.length === 0) return nothing;
-        const caption = table.rows.length < table.total ? interpolate(t.dataTableCapped, { shown: table.rows.length, total: table.total }) : t.dataTable;
+        const count = (n: number): string => formatChartValue(n, { decimals: 0 });
+        const caption = table.rows.length < table.total ? interpolate(t.dataTableCapped, { shown: count(table.rows.length), total: count(table.total) }) : t.dataTable;
         // the wrapper is what is clipped: a table box does not shrink below its content
         return html`<div class="sr-only"><table data-slot="range-chart-data">
             <caption>${caption}</caption>

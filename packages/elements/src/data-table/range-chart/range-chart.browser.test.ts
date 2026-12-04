@@ -742,6 +742,8 @@ describe('review 5 fixes', () => {
         expect(bar(el).data).toHaveLength(100);
         expect(bar(el).data[99]!.name).toBe('r99');
         expect(root(el).querySelector('[data-slot="range-chart-capped"]')!.textContent).toBe('Showing the first 100 of 150 rows.');
+        // the hidden table counts the whole range, as the note does
+        expect(root(el).querySelector('[data-slot="range-chart-data"] caption')!.textContent).toBe('Chart data, first 50 of 150 rows');
         el.payload = MULTI;
         await settle(el);
         expect(root(el).querySelector('[data-slot="range-chart-capped"]')).toBeNull();
@@ -808,6 +810,11 @@ describe('review 5 fixes', () => {
             expect(scroll.hasAttribute('data-scroll')).toBe(true);
             const content = (scroll.firstElementChild as HTMLElement).offsetHeight;
             const base = scroll.clientHeight;
+            const loopErrors: string[] = [];
+            const onError = (event: ErrorEvent): void => {
+                if (event.message.includes('ResizeObserver')) loopErrors.push(event.message);
+            };
+            globalThis.addEventListener('error', onError);
             const at = async (clientHeight: number): Promise<void> => {
                 await page.viewport(330, 400 + clientHeight - base);
                 await frames(3);
@@ -817,8 +824,34 @@ describe('review 5 fixes', () => {
             expect(scroll.hasAttribute('data-scroll')).toBe(true);
             await at(content + 24);
             expect(scroll.hasAttribute('data-scroll')).toBe(false);
+            await at(content - 40);
+            expect(scroll.hasAttribute('data-scroll')).toBe(true);
+            globalThis.removeEventListener('error', onError);
+            // switching scroll mode resizes the observed area: done outside the observer's callback, the browser reports no loop
+            expect(loopErrors).toEqual([]);
         } finally {
             await page.viewport(1280, 800);
         }
+    });
+});
+
+describe('review 6 fixes', () => {
+    it('charts, picks from and tables at most 20 series, and says so', async () => {
+        const wide: RangeChartData = { categories: ['a'], series: Array.from({ length: 25 }, (_, i) => ({ name: `S${i + 1}`, values: [i] })) };
+        const el = await chart(wide, 'open chart-type="stacked"');
+        const stacked = root(el).querySelector('ge-stacked-bar-chart') as HTMLElement & { series: unknown[] };
+        expect(stacked.series).toHaveLength(20);
+        expect(root(el).querySelectorAll('[data-slot="range-chart-data"] thead th')).toHaveLength(21);
+        expect(root(el).querySelector('[data-slot="range-chart-capped-series"]')!.textContent).toBe('Showing the first 20 of 25 columns.');
+        el.chartType = 'bar';
+        await settle(el);
+        expect((root(el).querySelector('ge-select') as HTMLElement & { options: unknown[] }).options).toHaveLength(20);
+    });
+
+    it('groups the digits of a large count in the notes and the caption', async () => {
+        const big: RangeChartData = { categories: Array.from({ length: 1500 }, (_, i) => `r${i}`), series: [{ name: 'S', values: [] }] };
+        const el = await chart(big);
+        expect(root(el).querySelector('[data-slot="range-chart-capped"]')!.textContent).toBe('Showing the first 100 of 1,500 rows.');
+        expect(root(el).querySelector('[data-slot="range-chart-data"] caption')!.textContent).toBe('Chart data, first 50 of 1,500 rows');
     });
 });
