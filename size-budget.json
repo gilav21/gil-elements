@@ -152,6 +152,8 @@
   "icon/define.js": 38750,
   "icon/index.js": 38720,
   "index.js": 719620,
+  "infinite-canvas/define.js": 12380,
+  "infinite-canvas/index.js": 12620,
   "input-group/define.js": 3170,
   "input-group/index.js": 3100,
   "input/define.js": 4290,

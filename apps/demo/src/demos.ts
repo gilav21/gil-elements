@@ -5333,6 +5333,99 @@ ${SB_TILE('sidebar', ' collapsible="false"', 'collapsible = false')}
         ],
     },
     {
+        id: 'infinite-canvas',
+        group: 'Apps & tools',
+        name: 'Infinite canvas',
+        tag: 'ge-infinite-canvas',
+        description: 'A pannable, zoomable plane for diagrams and node editors. Items are data drawn by a renderer function, and only the ones on screen are in the DOM; edges are drawn on one canvas. Drag empty space or use the wheel to pan, Ctrl/Cmd+wheel or pinch to zoom; focused, the arrows pan, `+` and `-` zoom and `0` resets.',
+        examples: [
+            {
+                title: 'Items, edges and an overlay toolbar',
+                note: 'Give the canvas a height. `renderItem(item, index)` returns a Node, a string or a Lit template; it is called again when an off-screen host is recycled for another item. Overlay content in the default slot sits over the plane and keeps its own clicks.',
+                block: true,
+                html: `<ge-infinite-canvas id="ic1" aria-label="Pipeline diagram" style="height:360px;border:1px solid var(--border);border-radius:var(--radius)">
+  <div style="position:absolute;top:.5rem;inset-inline-end:.5rem;display:flex;gap:.25rem">
+    <ge-button size="sm" variant="outline" id="ic1-out">Zoom out</ge-button>
+    <ge-button size="sm" variant="outline" id="ic1-in">Zoom in</ge-button>
+    <ge-button size="sm" variant="outline" id="ic1-fit">Fit</ge-button>
+  </div>
+</ge-infinite-canvas>
+<p id="ic1-out-text" style="margin:.5rem 0 0;font-size:.875rem;color:var(--muted-foreground)">Zoom 100%</p>
+<script>(() => {
+  const canvas = document.getElementById('ic1');
+  const names = ['Ingest', 'Parse', 'Validate', 'Enrich', 'Score', 'Route', 'Store', 'Notify', 'Audit', 'Archive', 'Report', 'Done'];
+  canvas.items = names.map((label, i) => ({ id: i, label, x: (i % 4) * 220, y: Math.floor(i / 4) * 140, width: 170, height: 80 }));
+  canvas.edges = names.slice(1).map((_, i) => ({ id: 'e' + i, source: i, target: i + 1, curve: 'bezier' }));
+  canvas.renderItem = (item) => {
+    const card = document.createElement('div');
+    card.style.cssText = 'height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:.25rem;padding:.75rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--card-foreground);box-shadow:0 1px 2px rgb(0 0 0 / .05)';
+    card.innerHTML = '<strong style="font-size:.875rem">' + item.label + '</strong><span style="font-size:.75rem;color:var(--muted-foreground)">Step ' + (item.id + 1) + '</span>';
+    return card;
+  };
+  document.getElementById('ic1-in').addEventListener('click', () => canvas.zoomBy(1.25));
+  document.getElementById('ic1-out').addEventListener('click', () => canvas.zoomBy(0.8));
+  document.getElementById('ic1-fit').addEventListener('click', () => canvas.fitView());
+  canvas.addEventListener('viewport-change', (e) => { document.getElementById('ic1-out-text').textContent = 'Zoom ' + Math.round(e.detail.zoom * 100) + '%'; });
+})();</script>`,
+            },
+            {
+                title: '10,000 items',
+                note: 'Culling keeps the DOM to what is on screen plus `overscan`, and recycles hosts as you pan. Zoomed far out, at most 600 items are mounted (the nearest to the middle); edges always draw.',
+                block: true,
+                html: `<ge-infinite-canvas id="ic2" zoom="0.6" style="height:360px;border:1px solid var(--border);border-radius:var(--radius)"></ge-infinite-canvas>
+<script>(() => {
+  const canvas = document.getElementById('ic2');
+  const items = Array.from({ length: 10000 }, (_, i) => ({ id: i, x: (i % 100) * 220, y: Math.floor(i / 100) * 120, width: 160, height: 70 }));
+  canvas.items = items;
+  canvas.edges = items.filter((_, i) => i % 100 !== 99).map((item) => ({ id: item.id, source: item.id, target: item.id + 1, dash: [4, 4] }));
+  canvas.renderItem = (item) => {
+    const card = document.createElement('div');
+    card.style.cssText = 'height:100%;box-sizing:border-box;padding:.5rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);font-size:.75rem';
+    card.textContent = 'Item ' + item.id;
+    return card;
+  };
+})();</script>`,
+            },
+            {
+                title: 'Group frames in the underlay, no grid',
+                note: 'Content with `slot="underlay"` is placed in world coordinates behind the items and pans and zooms with them. A press on it still pans.',
+                block: true,
+                html: `<ge-infinite-canvas id="ic3" show-grid="false" style="height:280px;border:1px solid var(--border);border-radius:var(--radius)">
+  <div slot="underlay" style="position:absolute;left:-20px;top:-40px;width:420px;height:180px;border:1px dashed var(--border);border-radius:var(--radius);background:color-mix(in oklab, var(--primary) 6%, transparent);padding:.5rem;font-size:.75rem;color:var(--muted-foreground)">Group A</div>
+</ge-infinite-canvas>
+<script>(() => {
+  const canvas = document.getElementById('ic3');
+  canvas.items = [{ id: 'a', x: 0, y: 0, width: 160, height: 80 }, { id: 'b', x: 220, y: 40, width: 160, height: 80 }, { id: 'c', x: 520, y: 120, width: 160, height: 80 }];
+  canvas.edges = [{ id: 'ab', source: 'a', target: 'b', curve: 'bezier' }, { id: 'bc', source: 'b', target: 'c', curve: 'bezier', color: 'oklch(0.6 0.2 260)', width: 2 }];
+  canvas.renderItem = (item) => {
+    const card = document.createElement('div');
+    card.style.cssText = 'height:100%;box-sizing:border-box;display:grid;place-items:center;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);font-size:.875rem';
+    card.textContent = 'Node ' + item.id.toUpperCase();
+    return card;
+  };
+  requestAnimationFrame(() => canvas.panTo({ x: 330, y: 80 }));
+})();</script>`,
+            },
+        ],
+        api: [
+            { name: 'items', type: 'CanvasItem[] (property)', default: '[]', description: 'Each `{ id, x, y, width, height }` in world units, plus your own fields. Replace the array (and changed items) to update; do not mutate in place.' },
+            { name: 'renderItem', type: '(item, index) => template | Node | string', default: 'null', description: 'Draws one visible item into its host. Without it no item DOM is mounted; edges still draw.' },
+            { name: 'edges', type: 'CanvasEdge[] (property)', default: '[]', description: '`{ id, source, target }` plus optional `color`, `width` (screen px), `dash`, `curve: \'bezier\'` and `sourceAnchor` / `targetAnchor` offsets from the item origin.' },
+            { name: 'min-zoom / max-zoom', type: 'number', default: '0.05 / 8', description: 'Zoom bounds for the wheel, pinch, keys and methods.' },
+            { name: 'zoom / pan', type: 'number / { x, y }', default: '1 / { x: 0, y: 0 }', description: 'Initial viewport. Setting either later moves the viewport to `pan` at `zoom`.' },
+            { name: 'overscan', type: 'number', default: '240', description: 'Screen pixels of extra items mounted beyond the edge.' },
+            { name: 'show-grid / grid-size', type: 'boolean / number', default: 'true / 24', description: 'The dot grid and its world-space spacing. It hides itself when the dots would be under 4px apart.' },
+            { name: 'fit-padding', type: 'number', default: '48', description: 'Screen pixels `fitView()` leaves around the content.' },
+            { name: 'aria-label / locale', type: 'string', default: 'locale / page lang', description: 'The region\'s name and role description come from the locale (10 languages) unless `aria-label` is set.' },
+            { name: 'zoomTo / zoomBy / panTo / fitView / resetView', type: 'method', default: '-', description: 'Viewport changes. `zoomBy(factor, clientPoint?)`; `panTo(worldPoint)` centres it.' },
+            { name: 'screenToWorld / worldToScreen / visibleWorldRect / hitTest', type: 'method', default: '-', description: 'Coordinate conversion in client pixels; `hitTest(clientPoint)` returns `{ kind: \'item\' | \'edge\', id }` or `null`, items over edges.' },
+            { name: 'moveItems / toJSON / fromJSON / viewport', type: 'method / getter', default: '-', description: 'The drag fast path, a `{ version: 1, viewport, items, edges }` snapshot and its viewport restore, and the live viewport.' },
+            { name: 'viewport-change', type: 'event', default: '-', description: '`detail` is `{ x, y, zoom }`, once panning or zooming settles.' },
+            { name: 'slot="underlay" / default slot', type: 'slot', default: '-', description: 'World-space content behind the items; screen-space overlay content.' },
+            { name: '--canvas-grid-color', type: 'css property', default: 'muted-foreground 35%', description: 'Colour of the grid dots. Edges default to the text colour.' },
+        ],
+    },
+    {
         id: 'masonry',
         group: 'Layout',
         name: 'Masonry',

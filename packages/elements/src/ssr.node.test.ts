@@ -10,6 +10,7 @@ import './button-group/define.js';
 import './card/define.js';
 import './data-table/define.js';
 import './empty/define.js';
+import './infinite-canvas/define.js';
 import './kbd/define.js';
 import './label/define.js';
 import './page-header/define.js';
@@ -77,5 +78,22 @@ describe('elements on the server', () => {
         expect(out).toContain('<ge-data-table');
         expect(out).not.toContain('data-slot="table"');
         expect(out).not.toContain('data-slot="table-row"');
+    });
+
+    // Items, edges, the renderer and the engine are the client's: the server renders the region, its name and the slots, and
+    // never the item mount (it is created on connect) or a frame.
+    it('ge-infinite-canvas renders its labelled region without a DOM, and leaves items and edges to the client', async () => {
+        const items = [{ id: 'a', x: 0, y: 0, width: 100, height: 60 }];
+        const edges = [{ id: 'e', source: 'a', target: 'a' }];
+        const renderItem = () => html`<b>node</b>`;
+        const out = await collectResult(render(html`<ge-infinite-canvas aria-label="Plan" .items=${items} .edges=${edges} .renderItem=${renderItem}></ge-infinite-canvas>`));
+
+        expect(out).toContain('shadowrootmode="open"');
+        expect(out).toContain('data-slot="infinite-canvas"');
+        expect(out).toContain('aria-label="Plan"');
+        expect(out).toContain('aria-roledescription="pannable and zoomable canvas"');
+        expect(out).toContain('<slot name="underlay">');
+        expect(out).not.toContain('canvas-items');
+        expect(out).not.toContain('<b>node</b>');
     });
 });
