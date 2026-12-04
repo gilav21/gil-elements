@@ -134,6 +134,11 @@ export class GeInput extends UiElement {
         return this.disabled || this.fieldsetDisabled || Boolean(this.group?.disabled);
     }
 
+    /** Disabled only because its group is: the group already dims the whole row, so the input does not dim itself again. */
+    private get disabledByGroup(): boolean {
+        return !this.disabled && !this.fieldsetDisabled && Boolean(this.group?.disabled);
+    }
+
     /** The variant drawn: inside a group an `outline` input is `ghost`, so the group draws the single border. */
     private get effectiveVariant(): InputVariant {
         return this.variant === 'outline' && this.group ? 'ghost' : this.variant;
@@ -173,8 +178,17 @@ export class GeInput extends UiElement {
     /** Looks for an enclosing `ge-input-group`; the group calls it again when it is defined after this input connected. */
     joinInputGroup(): void {
         if (this.group || !this.isConnected) return;
-        this.group = findParent<InputGroupHost, GeInput>(this, INPUT_GROUP_REGISTER);
-        if (this.group) this.requestUpdate();
+        // Only a group in this input's own tree: the request is composed, so an input another component renders in its
+        // shadow root (a color picker's hex field) would otherwise join a group that wraps that component.
+        const own = this.closest('ge-input-group');
+        if (!own) return;
+        const group = findParent<InputGroupHost, GeInput>(this, INPUT_GROUP_REGISTER);
+        if (group !== (own as unknown)) {
+            group?.unregister(this);
+            return;
+        }
+        this.group = group;
+        this.requestUpdate();
     }
 
     override disconnectedCallback(): void {
@@ -235,7 +249,7 @@ export class GeInput extends UiElement {
     }
 
     private renderContainer() {
-        return html`<div class="container" data-slot="input-container" data-variant=${this.effectiveVariant} ?data-framed=${this.framed} ?data-disabled=${this.isDisabled}>
+        return html`<div class="container" data-slot="input-container" data-variant=${this.effectiveVariant} ?data-framed=${this.framed} ?data-disabled=${this.isDisabled} ?data-group-disabled=${this.disabledByGroup}>
             ${this.prefix ? html`<span class="affix prefix">${this.prefix}</span>` : nothing}
             ${this.field(this.placeholder, true)}
             ${this.clearable && this.value
@@ -258,6 +272,7 @@ export class GeInput extends UiElement {
             .value=${this.value}
             placeholder=${placeholder}
             ?disabled=${this.isDisabled}
+            ?data-group-disabled=${this.disabledByGroup}
             aria-label=${ifDefined(this.ariaLabel ?? undefined)}
             inputmode=${ifDefined(this.inputMode || undefined)}
             @input=${this.onInput}

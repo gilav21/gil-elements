@@ -168,7 +168,8 @@
 .toast-progress > div {
     height: 100%;
     background: color-mix(in srgb, var(--foreground) 30%, transparent);
-    transition: width calc(1s * var(--motion, 1)) linear;
+    /* Retargeted every second: never slower than that, or the bar lags the countdown. */
+    transition: width calc(1s * min(var(--motion, 1), 1)) linear;
 }
 .countdown {
     margin-inline-start: 0.25rem;

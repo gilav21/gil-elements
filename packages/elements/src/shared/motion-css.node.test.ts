@@ -51,6 +51,21 @@ describe('every CSS duration follows --motion', () => {
         expect(offenders).toEqual([]);
     });
 
+    it('caps a countdown bar retargeted every second at 1s, so a --motion above 1 cannot make it lag the count', () => {
+        for (const file of ['toast/toast.css', 'kanban/kanban.css']) {
+            expect(readFileSync(join(SRC, file), 'utf8'), file).toMatch(/transition: width calc\(1(?:000ms|s) \* min\(var\(--motion, 1\), 1\)\) linear;/);
+        }
+    });
+
+    it('never stops a loading spinner under reduced motion', () => {
+        for (const path of cssFiles(SRC)) {
+            const rel = relative(SRC, path).split(sep).join('/');
+            if (SKIPPED_DIRS.some((dir) => rel.startsWith(dir))) continue;
+            const stops = readFileSync(path, 'utf8').match(/prefers-reduced-motion: reduce\)\s*\{[^@]*?\.(?:spinner|spin|ring)\b[^{]*\{\s*animation: none/g);
+            expect(stops, rel).toBeNull();
+        }
+    });
+
     it('drops --motion to 0 on the root when the OS asks for reduced motion, after the theme blocks so it wins', () => {
         const tokens = readFileSync(TOKENS, 'utf8');
         const rule = tokens.search(/@media \(prefers-reduced-motion: reduce\) \{\s*:root \{\s*--motion: 0;/);

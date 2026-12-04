@@ -166,6 +166,19 @@ describe('ge-input inside ge-input-group (shadcn-angular #284)', () => {
         await groupEl.updateComplete;
         await (input as unknown as { updateComplete: Promise<boolean> }).updateComplete;
         expect(field(input).disabled).toBe(true);
+        // The group dims the row once; the input and its container do not dim again.
+        expect([getComputedStyle(field(input)).opacity, getComputedStyle(container(input)).opacity]).toEqual(['1', '1']);
+    });
+
+    it('does not adopt a ge-input that another component renders in its own shadow root', async () => {
+        const page = await mount('<ge-input-group style="width:20rem" disabled><div id="host"></div></ge-input-group>');
+        const host = page.querySelector('#host')!;
+        const shadow = host.attachShadow({ mode: 'open' });
+        shadow.innerHTML = '<ge-input clearable value="inside" aria-label="Inside"></ge-input>';
+        const input = shadow.querySelector('ge-input')!;
+        await (input as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+        expect(field(input).disabled).toBe(false);
+        expect(getComputedStyle(container(input)).borderTopWidth).toBe('1px');
     });
 
     it('leaves a field disabled by its group out of the form data, as a disabled fieldset does, and puts it back when re-enabled', async () => {

@@ -108,6 +108,11 @@ input:disabled {
     cursor: not-allowed;
     opacity: 0.5;
 }
+/* Disabled by its group: the group dims the row once, so neither the field nor its container dims again. */
+input[data-group-disabled],
+.container[data-group-disabled] {
+    opacity: 1;
+}
 .inner {
     flex: 1 1 0%;
     height: 100%;

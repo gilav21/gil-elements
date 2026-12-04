@@ -78,7 +78,11 @@ export class GeNumberTicker extends UiElement {
 
     protected override updated(changed: PropertyValues<this>): void {
         if (changed.has('value') || changed.has('delay')) this.run();
-        else if (changed.has('decimalPlaces') || changed.has('locale')) this.text = this.format(this.current);
+        else if (changed.has('decimalPlaces') || changed.has('locale')) {
+            // A reformat outside a count rolls the digits that changed at today's --motion, not the last count's.
+            if (this.frame === null && this.delayTimer === null) this.runMotion = motionScale();
+            this.text = this.format(this.current);
+        }
     }
 
     private format(number: number): string {

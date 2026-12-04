@@ -71,11 +71,7 @@
         transform: rotate(360deg);
     }
 }
-@media (prefers-reduced-motion: reduce) {
-    .spinner {
-        animation: none;
-    }
-}
+/* No reduced-motion stop: a loading indicator keeps turning at every --motion level, or it no longer says work is pending. */
 .body {
     display: grid;
     flex: 1 1 0%;
