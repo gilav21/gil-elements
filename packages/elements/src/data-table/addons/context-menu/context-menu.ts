@@ -109,7 +109,10 @@ export const contextMenuAddon = defineAddon<ContextMenuOptions, unknown>('contex
         const existing = built[kind];
         if (existing) return existing;
         if (!customElements.get(MENU_TAG)) {
-            warnOnce(`[ge-data-table] the context-menu addon needs <${MENU_TAG}>: import its define module (or the addon's).`);
+            if (!menuMissingWarned.has(root)) {
+                menuMissingWarned.add(root);
+                console.warn(`[ge-data-table] the context-menu addon needs <${MENU_TAG}>: import its define module (or the addon's).`);
+            }
             return undefined;
         }
         const menu = document.createElement(MENU_TAG) as unknown as BuiltMenu;
@@ -218,12 +221,15 @@ export const contextMenuAddon = defineAddon<ContextMenuOptions, unknown>('contex
             },
             true,
         );
-        // A press released off its ⋮ (or cancelled) clicks no ⋮, and a key makes no press: neither may leave the mark for a later click (a keyboard activation).
+        // A press released off its ⋮ (or cancelled) clicks no ⋮, and a key makes no press: neither may leave the mark for a later click (a keyboard
+        // activation). The document hears a release outside the table too; the path's first node is the real target (the table may be in a shadow root).
         const release = (event: Event): void => {
-            if (!(toggled && event.target instanceof Node && toggled.contains(event.target))) toggled = null;
+            const origin = event.composedPath()[0];
+            if (!(toggled && origin instanceof Node && toggled.contains(origin))) toggled = null;
         };
-        life.listen(root, 'pointerup', release, true);
-        life.listen(root, 'pointercancel', () => (toggled = null), true);
+        const doc = root.ownerDocument;
+        life.listen(doc, 'pointerup', release, true);
+        life.listen(doc, 'pointercancel', () => (toggled = null), true);
         life.listen(root, 'keydown', () => (toggled = null), true);
     }
     const wasOpen = (event: Event): boolean => {
@@ -288,9 +294,14 @@ export const contextMenuAddon = defineAddon<ContextMenuOptions, unknown>('contex
     life.listen<KeyboardEvent>(root, 'keydown', (event) => (keyboardAt = isMenuKey(event) ? performance.now() : Number.NEGATIVE_INFINITY), true);
     life.listen(root, 'pointerdown', () => (keyboardAt = Number.NEGATIVE_INFINITY), true);
 
-    /** The keyboard made the gesture (read once: it spends the keydown mark). */
+    /**
+     * The keyboard made the gesture (read once: it spends the keydown mark). Without a mark, a `contextmenu` at (0, 0) is taken for the keyboard's
+     * (assistive technology, a key the table did not hear), unless a pointer typed it as its own (a right click at the viewport's corner).
+     */
     const byKeyboard = (gesture: ContextGesture): boolean => {
-        const keyboard = !gesture.viaTouch && (performance.now() - keyboardAt < KEYBOARD_ORIGIN_MS || (gesture.clientX === 0 && gesture.clientY === 0));
+        const source = gesture.source;
+        const byPointer = typeof PointerEvent !== 'undefined' && source instanceof PointerEvent && source.pointerType !== '';
+        const keyboard = !gesture.viaTouch && (performance.now() - keyboardAt < KEYBOARD_ORIGIN_MS || (gesture.clientX === 0 && gesture.clientY === 0 && !byPointer));
         keyboardAt = Number.NEGATIVE_INFINITY;
         return keyboard;
     };
@@ -390,9 +401,5 @@ const pointOfEvent = (event: Event): { x: number; y: number } => ({ x: (event as
 /** Tables whose invalid `menu` selector was already reported. */
 const badSelectorWarned = new WeakSet<Element>();
 
-let warned = false;
-function warnOnce(message: string): void {
-    if (warned) return;
-    warned = true;
-    console.warn(message);
-}
+/** Tables already told that `ge-context-menu` is not defined. */
+const menuMissingWarned = new WeakSet<Element>();

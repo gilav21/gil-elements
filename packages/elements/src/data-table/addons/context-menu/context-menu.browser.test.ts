@@ -378,6 +378,44 @@ describe('touch', () => {
         }
     });
 
+    it('a long press that reopens the menu while it holds the focus is not a tap either: the focus stays in the reopened menu (review 5)', async () => {
+        const table = await mount({ rowActions: ROW_ITEMS });
+        const noCompatMouse = (event: Event): void => event.preventDefault();
+        window.addEventListener('touchend', noCompatMouse, { passive: false });
+        try {
+            await touchLongPress(cellAt(table, 1, 'name')!, 700);
+            const menu = builtMenu('row')!;
+            await focusedItem(menu);
+            await touchLongPress(cellAt(table, 3, 'name')!, 700);
+            expect(menu.open).toBe(true);
+            expect(labelsOf(menu)).toEqual(['Edit Dave', 'Delete']);
+            await focusedItem(menu);
+            await frames(4);
+            expect(itemsOf(menu)).toContain(focusedMenuItem());
+            expect(menu.open).toBe(true);
+        } finally {
+            window.removeEventListener('touchend', noCompatMouse);
+        }
+    });
+
+    it('a tap while a menu outside the table holds the focus all along (a persistent menu bar) is still a tap: the cell takes the focus (review 5)', async () => {
+        const table = await mount({ rowActions: ROW_ITEMS });
+        const bar = Object.assign(document.createElement('div'), { role: 'menu', tabIndex: -1, textContent: 'bar' });
+        document.body.append(bar);
+        leftovers.push(bar);
+        const noCompatMouse = (event: Event): void => event.preventDefault();
+        window.addEventListener('touchend', noCompatMouse, { passive: false });
+        try {
+            bar.focus();
+            await touchTap(cellAt(table, 2, 'name')!);
+            await frames(2);
+            expect(table.focusedCell).toEqual({ rowIndex: 2, columnKey: 'name' });
+            expect(deepActive()).not.toBe(bar);
+        } finally {
+            window.removeEventListener('touchend', noCompatMouse);
+        }
+    });
+
     // The range part keeps no 1x1 range (a single-cell hold is plain focus), so "inside the range" needs a range of two cells or more.
     const RANGE = { startRow: 1, startCol: 'name', endRow: 2, endCol: 'age' };
 
@@ -958,5 +996,40 @@ describe('review 4 (PR #79): the browser keeps its menu on text fields, links an
         } finally {
             native.stop();
         }
+    });
+});
+
+describe('review 5 (PR #79)', () => {
+    it('a press dragged off the open ⋮ and released outside the table leaves no toggle mark: a later click with no press of its own opens the menu', async () => {
+        const table = await mount({ rowActions: ROW_ITEMS });
+        const outside = Object.assign(document.createElement('div'), { textContent: 'outside' });
+        outside.style.cssText = 'position: fixed; right: 0; bottom: 0; width: 60px; height: 30px;';
+        document.body.append(outside);
+        leftovers.push(outside);
+        await userEvent.click(rowButton(table, 1));
+        await frames(2);
+        expect(builtMenu('row')!.open).toBe(true);
+        await mouseDrag(rowButton(table, 1), outside, { steps: 4 });
+        await frames(2);
+        expect(builtMenu('row')!.open).toBe(false);
+        rowButton(table, 1).click(); // an assistive technology's activation: no pointerdown, no key
+        await frames(2);
+        expect(builtMenu('row')!.open).toBe(true);
+    });
+
+    it('a pointer\'s right click at (0, 0) opens at the pointer; an untyped contextmenu at (0, 0) is still taken for the keyboard\'s', async () => {
+        const table = await mount({ rowActions: ROW_ITEMS });
+        const cell = cellAt(table, 2, 'name')!;
+        cell.dispatchEvent(new PointerEvent('contextmenu', { bubbles: true, composed: true, cancelable: true, clientX: 0, clientY: 0, pointerType: 'mouse', button: 2 }));
+        await frames(3);
+        const menu = builtMenu('row')!;
+        expect(menu.open).toBe(true);
+        expectAt(menu, { x: 0, y: 0 });
+        menu.close();
+        await frames(2);
+        cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true, clientX: 0, clientY: 0 }));
+        await frames(3);
+        expect(menu.open).toBe(true);
+        expect(menu.y).toBeGreaterThan(cell.getBoundingClientRect().top); // under the cell, not at the corner
     });
 });

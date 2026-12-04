@@ -110,12 +110,13 @@ describe('buildColumnMenuItems', () => {
     });
 });
 
-/** A host that records the slots registered on it; `root` is a bare EventTarget (the gestures are a browser test's). */
+/** A host that records the slots registered on it; `root` is a bare EventTarget with one for its document (the gestures are a browser test's). */
 function fakeHost() {
     const cells = new Set<CellActionSlot>();
     const heads = new Set<HeaderActionSlot>();
-    const root = new EventTarget() as unknown as HTMLElement;
+    const root = Object.assign(new EventTarget(), { ownerDocument: new EventTarget() }) as unknown as HTMLElement;
     const listened = vi.spyOn(root, 'addEventListener');
+    const docListened = vi.spyOn(root.ownerDocument, 'addEventListener');
     const host = {
         root,
         resolvedLocale: EN,
@@ -129,7 +130,7 @@ function fakeHost() {
         setBusy: () => undefined,
         expose: () => undefined,
     } as unknown as DataTableAddonHost;
-    return { host, cells, heads, listened };
+    return { host, cells, heads, listened, docListened };
 }
 
 describe('the slots', () => {
@@ -157,7 +158,8 @@ describe('the slots', () => {
         const headerOnly = fakeHost();
         contextMenuAddon.setup(headerOnly.host, { columnMenu: true });
         expect([headerOnly.cells.size, headerOnly.heads.size]).toEqual([0, 1]);
-        expect(headerOnly.listened.mock.calls.map((c) => c[0])).toEqual(['pointerdown', 'pointerup', 'pointercancel', 'keydown']); // the ⋮ toggle only, no gesture
+        expect(headerOnly.listened.mock.calls.map((c) => c[0])).toEqual(['pointerdown', 'keydown']); // the ⋮ toggle only, no gesture
+        expect(headerOnly.docListened.mock.calls.map((c) => c[0])).toEqual(['pointerup', 'pointercancel']); // its release, heard outside the table too
     });
 
     it('a bound menu alone takes the gestures but adds no button', () => {
@@ -302,6 +304,30 @@ describe('anchoring', () => {
         [{ key: 'Enter' }, false],
     ])('isMenuKey(%j) = %s', (event, expected) => {
         expect(isMenuKey({ shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...event })).toBe(expected);
+    });
+});
+
+describe('a missing ge-context-menu', () => {
+    it('is reported once per table, not once per page', () => {
+        vi.stubGlobal('customElements', { get: () => undefined });
+        vi.stubGlobal('Element', class {});
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            const click = (): void => {
+                const { host, cells } = fakeHost();
+                contextMenuAddon.setup(host, { rowActions: () => [{ label: 'Edit' }] });
+                const slot = [...cells][0]!;
+                const event = { currentTarget: null, target: null, clientX: 0, clientY: 0 } as unknown as MouseEvent;
+                slot.onClick(event, { row: {}, index: 0 } as never);
+                slot.onClick(event, { row: {}, index: 0 } as never);
+            };
+            click();
+            click();
+            expect(warn.mock.calls.filter((c) => String(c[0]).includes('needs <ge-context-menu>'))).toHaveLength(2);
+        } finally {
+            warn.mockRestore();
+            vi.unstubAllGlobals();
+        }
     });
 });
 

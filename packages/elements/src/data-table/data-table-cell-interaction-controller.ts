@@ -43,8 +43,8 @@ interface Press {
     readonly overlay: boolean;
     /** A cell press that began on the body outside any cell (a group row, the stretch row): its focus work is to CLEAR the focus, by the element or, when a renderer replaced it, by this. */
     readonly clears: boolean;
-    /** The element that had DOM focus when the press began: a touch press during which focus moved OUT of the table (a long press opened a menu) is not a tap. */
-    readonly activeAtDown: Element | null;
+    /** `focusMoves` when the press began: a touch press during which focus moved into a menu outside the table (a long press opened or reopened one) is not a tap. */
+    readonly focusMovesAtDown: number;
 }
 /** `el` is a menu or inside one (`role="menu"` / `"menuitem"`), across shadow roots. */
 function inMenu(el: Element | null): boolean {
@@ -112,6 +112,8 @@ export class CellInteractionController<T> {
      * (a release outside), or by `detach()`.
      */
     private readonly presses = new Map<number, Press>();
+    /** The `focusin` events the document heard while a press was open (only counted then: `watchPresses`). */
+    private focusMoves = 0;
     /** Removes the document listeners of `watchPresses`: set while a press is open. */
     private unwatchPresses: (() => void) | null = null;
     /** `performance.now()` at handler time of the last event that ended a TOUCH press: a viewport focus right after it is that tap's own. */
@@ -519,6 +521,8 @@ export class CellInteractionController<T> {
                 if (event.buttons === 0 && !press.touch) this.endPress(event.pointerId, press, null);
             }, true),
             disposables.listen<KeyboardEvent>(root.ownerDocument, 'keydown', () => this.closeStale(), true),
+            // Every focus move while a press is open (see `tapFocus`).
+            disposables.listen(root.ownerDocument, 'focusin', () => this.focusMoves++, true),
             // The document hears a release or cancel of an open press (also one the root never hears: an ancestor stops it, or it is outside the table).
             disposables.listen<PointerEvent>(root.ownerDocument, 'pointerup', (event) => this.closeUnheard(event), true),
             disposables.listen<PointerEvent>(root.ownerDocument, 'pointercancel', (event) => this.closeUnheard(event), true),
@@ -655,7 +659,7 @@ export class CellInteractionController<T> {
         const startCell = !own || overlay ? null : this.addressOf(target);
         const view: PointerPress = Object.freeze({ anchor, pressed: target, startCell });
         if (this.presses.size === 0) this.watchPresses(); // the map goes from empty to non-empty: ONE watcher pair
-        this.presses.set(event.pointerId, { view, claimedBy: null, bubbled: false, x: event.clientX, y: event.clientY, own, touch: event.pointerType === 'touch', focusesViewport: event.pointerType === 'touch' && this.tapFocusesViewport(path), seen: performance.now(), overlay, clears: !startCell && target !== null && this.clearsFocus(target), activeAtDown: this.deepActive() });
+        this.presses.set(event.pointerId, { view, claimedBy: null, bubbled: false, x: event.clientX, y: event.clientY, own, touch: event.pointerType === 'touch', focusesViewport: event.pointerType === 'touch' && this.tapFocusesViewport(path), seen: performance.now(), overlay, clears: !startCell && target !== null && this.clearsFocus(target), focusMovesAtDown: this.focusMoves });
     }
 
     /**
@@ -735,10 +739,11 @@ export class CellInteractionController<T> {
 
     private tapFocus(event: PointerEvent, press: Press): void {
         const { pressed } = press.view;
-        // A MENU took focus while the finger was down (a long press opened a context menu): not a tap, the focus stays in the menu. Focus that went anywhere
-        // else (an overlay handing it back to its trigger) does not stop the tap.
+        // A MENU took focus while the finger was down (a long press opened a context menu, or reopened the one that had it): not a tap, the focus stays
+        // in the menu. Counted by focus moves, not by the focused element: a reopened menu refocuses the same item. Focus that went anywhere else (an
+        // overlay handing it back to its trigger), or a menu that held it all along, does not stop the tap.
         const active = this.deepActive();
-        if (active !== press.activeAtDown && inMenu(active) && !composedContains(this.host.root, active)) return;
+        if (this.focusMoves !== press.focusMovesAtDown && inMenu(active) && !composedContains(this.host.root, active)) return;
         if (!pressed?.isConnected) {
             // A renderer replaced the DOM between the down and the up: the press's start cell (an address) is still the cell that was tapped, if the finger
             // is where it went down.
