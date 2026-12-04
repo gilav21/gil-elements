@@ -79,7 +79,9 @@ export class GeContextMenuSubContent extends UiElement {
         const open = this.sub?.open ?? false;
         if (open && !this.wasOpen) {
             this.showPopover();
-            // Two frames: layout has to settle before the panel can be measured.
+            // Placed before it can be painted: a flyout that moves frames later can be tapped where it no longer is.
+            this.place();
+            // Again two frames on, once the root panel it hangs off has settled.
             cancelAnimationFrame(this.frame);
             this.frame = requestAnimationFrame(() => {
                 this.frame = requestAnimationFrame(() => this.place());
