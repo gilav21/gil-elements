@@ -4,7 +4,7 @@
  * check are in xlsx.browser.test.ts (the file viewer's reader needs a DOM).
  */
 import * as zlib from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { dosDateTime, generateXlsx, sanitizeSheetName, XLSX_MAX_CELL_LENGTH, XLSX_MAX_COLUMNS, XLSX_MAX_ROWS, type XlsxCell } from './xlsx.js';
 
 const decoder = new TextDecoder();
@@ -242,6 +242,16 @@ describe('generateXlsx (node, independent reader)', () => {
         const ss = stringsOf(generateXlsx([['a\r\nb', 'c\rd']]));
         expect(ss).toContain('<t xml:space="preserve">a_x000D_\nb</t>');
         expect(ss).toContain('<t xml:space="preserve">c_x000D_d</t>');
+    });
+
+    it('refuses a workbook past the 4 GiB a ZIP32 holds instead of wrapping its sizes (review 13)', () => {
+        const huge = { length: 2 ** 32 } as unknown as Uint8Array; // what a part of that size reports, without allocating it
+        const encode = vi.spyOn(TextEncoder.prototype, 'encode').mockReturnValue(huge as Uint8Array<ArrayBuffer>);
+        try {
+            expect(() => generateXlsx([['x']])).toThrow(/4 GiB/);
+        } finally {
+            encode.mockRestore();
+        }
     });
 
     it('reads back a literal _xHHHH right before a carriage return unchanged (review 12)', () => {

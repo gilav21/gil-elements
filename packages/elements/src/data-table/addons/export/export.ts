@@ -365,7 +365,7 @@ class TableExporter<T> {
 
     private query(): QueryService<T> {
         const query = this.host.provider('query');
-        if (!query) throw new Error('[ge-data-table] export: the table has no query service.');
+        if (!query) throw new Error('[ge-data-table] export: the table has no query service (the addon was torn down or restarted: get `table.addon("export")` again).');
         return query;
     }
 

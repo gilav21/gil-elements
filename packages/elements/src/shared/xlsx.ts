@@ -364,6 +364,9 @@ function writeCentralDirHeader(buf: Uint8Array, e: ZipEntry, stamp: DosStamp, po
   return pos;
 }
 
+/** The largest size or offset a ZIP32 header holds, less the end records' bytes. */
+const ZIP32_MAX = 0xffff_ffff - 1024;
+
 function createZip(files: { path: string; content: Uint8Array }[], modified: Date): Uint8Array<ArrayBuffer> {
   const stamp = dosDateTime(modified);
   const entries: ZipEntry[] = [];
@@ -372,6 +375,8 @@ function createZip(files: { path: string; content: Uint8Array }[], modified: Dat
   for (const f of files) {
     const pathBytes = encoder.encode(f.path);
     totalSize += 30 + pathBytes.length + f.content.length;
+    // ZIP32 sizes and offsets are 32-bit (no ZIP64 here): refuse rather than wrap them into a file Excel calls corrupt.
+    if (totalSize > ZIP32_MAX) throw new RangeError(`generateXlsx: the workbook passes the 4 GiB a zip without ZIP64 holds`);
     entries.push({ path: pathBytes, content: f.content, crc: crc32(f.content), offset: 0 });
   }
 
