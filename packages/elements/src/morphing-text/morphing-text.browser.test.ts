@@ -50,10 +50,10 @@ describe('ge-morphing-text', () => {
 
     it('caps the transition at 500ms and shortens it for a quick interval', async () => {
         const slow = await morph('interval="6000"');
-        expect(layers(slow)[0]!.style.transitionDuration).toBe('500ms');
+        expect(getComputedStyle(layers(slow)[0]!).transitionDuration).toBe('0.5s');
         slow.interval = 600;
         await slow.updateComplete;
-        expect(layers(slow)[0]!.style.transitionDuration).toBe('200ms');
+        expect(getComputedStyle(layers(slow)[0]!).transitionDuration).toBe('0.2s');
     });
 
     it('restarts from the first text when the texts change, and stays still with one text or none', async () => {

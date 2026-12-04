@@ -1,7 +1,6 @@
 import { html, nothing, unsafeCSS } from 'lit';
 import { createRef, ref } from 'lit/directives/ref.js';
 import { UiElement } from '@gilav21/elements-base';
-import { onPointerDrag } from '../shared/touch.js';
 import css from './scroll-area.css?inline';
 
 export type ScrollAreaOrientation = 'vertical' | 'horizontal' | 'both';
@@ -169,22 +168,27 @@ export class GeScrollArea extends UiElement {
 
         this.endDrag();
         this.dragTouchId = fromTouch ? (event.changedTouches[0] ?? event.touches[0])?.identifier : undefined;
-        this.dragCleanup = onPointerDrag(
-            (clientX, clientY, moveEvent) => {
-                const moveIsTouch = 'touches' in moveEvent;
-                if (moveIsTouch !== fromTouch) return;
-                if (!moveIsTouch && moveEvent.buttons === 0) {
-                    this.endDrag();
-                    return;
-                }
-                if (axis === 'vertical') viewport.scrollTop = scrollTop + (clientY - startY) * scrollPerPixel;
-                else viewport.scrollLeft = scrollLeft + (clientX - startX) * scrollPerPixel;
-            },
-            () => {
-                this.dragCleanup = undefined;
-                this.dragTouchId = undefined;
-            },
-        );
+        // Own listeners rather than shared/touch's onPointerDrag, which would bundle the whole touch module here.
+        const drag = new AbortController();
+        const { signal } = drag;
+        const move = (moveEvent: MouseEvent | TouchEvent) => {
+            const moveIsTouch = 'touches' in moveEvent;
+            // A move of the other input kind (a brushed touchpad mid touch drag, a finger mid mouse drag) is not this
+            // drag's pointer: it neither moves nor ends it.
+            if (moveIsTouch !== fromTouch) return;
+            if (!moveIsTouch && moveEvent.buttons === 0) {
+                this.endDrag();
+                return;
+            }
+            const point = moveIsTouch ? moveEvent.touches[0] : moveEvent;
+            if (!point) return;
+            if (axis === 'vertical') viewport.scrollTop = scrollTop + (point.clientY - startY) * scrollPerPixel;
+            else viewport.scrollLeft = scrollLeft + (point.clientX - startX) * scrollPerPixel;
+        };
+        globalThis.addEventListener('mousemove', move, { signal });
+        globalThis.addEventListener('touchmove', move, { signal, passive: false });
+        for (const type of ['mouseup', 'touchend', 'touchcancel']) globalThis.addEventListener(type, () => this.endDrag(), { signal });
+        this.dragCleanup = () => drag.abort();
     }
 
     private endDrag(): void {
