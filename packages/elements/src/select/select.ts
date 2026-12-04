@@ -3,6 +3,7 @@ import { UiElement } from '@gilav21/elements-base';
 import { adoptChildren } from '../shared/compound.js';
 import { deepActive, registerLayer } from '../shared/overlay.js';
 import css from './select.css?inline';
+import { resolveCommonLocale, type CommonLocale } from '../shared/common-locales.js';
 
 /** The text a value stands for: objects as JSON rather than `[object Object]`. */
 const valueText = (value: unknown): string => (typeof value === 'object' ? (JSON.stringify(value) ?? '') : `${value as string | number | boolean}`);
@@ -52,17 +53,20 @@ export interface SelectHost {
  * @attr {string} name - Field name; with it the value is submitted with the surrounding form.
  * @attr {string} value - The selected value.
  * @attr {string} default-value - Value used while none is set, and what a form reset returns to.
- * @attr {string} placeholder - Text shown while nothing is selected. Defaults to "Select...".
+ * @attr {string} placeholder - Text shown while nothing is selected. Unset, it is the locale's `selectPlaceholder` ("Select...").
  * @attr {boolean} disabled - Disables the select.
  * @attr {'item-aligned' | 'popper'} position - `item-aligned` (default) overlays the panel so the selected row sits on the trigger and falls back to `popper` when it would not fit; `popper` drops it beside the trigger.
  * @attr {string} value-attribute - With `options` of objects: the property that holds an option's value.
  * @attr {boolean} open - Whether the panel is showing.
  * @cssprop --density-select - Size multiplier for the trigger and rows; falls back to `--density`.
+ * @attr {string} locale - Locale id, or a `CommonLocale` object as a property, for the default placeholder.
+ *   Defaults to the page's `lang`, then `en`.
  */
 export class GeSelect extends UiElement implements SelectHost {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static readonly formAssociated = true;
     static override readonly properties = {
+        locale: {},
         name: { reflect: true },
         value: {},
         defaultValue: { attribute: 'default-value' },
@@ -96,9 +100,11 @@ export class GeSelect extends UiElement implements SelectHost {
     private readonly internals?: ElementInternals;
     private initialValue: unknown;
     private release?: () => void;
+    declare locale: string | CommonLocale | undefined;
 
     constructor() {
         super();
+        this.locale = undefined;
         this.name = '';
         this.value = undefined;
         this.defaultValue = undefined;
@@ -125,7 +131,7 @@ export class GeSelect extends UiElement implements SelectHost {
     }
 
     get resolvedPlaceholder(): string {
-        return this.placeholder ?? 'Select...';
+        return this.placeholder ?? resolveCommonLocale(this.locale).selectPlaceholder;
     }
 
     get shownText(): string | undefined {

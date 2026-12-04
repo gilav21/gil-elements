@@ -3,7 +3,7 @@ import { UiElement } from '@gilav21/elements-base';
 import { adoptChildren, findParent } from '../../shared/compound.js';
 import { onContextGesture, type ContextGesture } from '../../shared/touch.js';
 import { KANBAN_COLUMN_REGISTER, KANBAN_REGISTER, type KanbanColumnHost, type KanbanHost, type KanbanPart } from '../kanban-types.js';
-import { KANBAN_LOCALES, type KanbanLocale } from '../kanban.locales.js';
+import { resolveKanbanLocale, type KanbanLocale } from '../kanban.locales.js';
 import css from './kanban-column.css?inline';
 
 const defaultTrue = { fromAttribute: (value: string | null) => value !== 'false', toAttribute: (value: boolean) => (value ? null : 'false') };
@@ -24,7 +24,8 @@ const CHEVRON = html`<svg xmlns="http://www.w3.org/2000/svg" width="14" height="
  * @attr {number} wip-limit - A soft cap shown as `/ n` beside the count. Going over it turns the count destructive and the border red; it never blocks a drop.
  * @attr {boolean} collapsible - Shows the chevron that collapses the cards to the header. On by default; `collapsible="false"` hides it.
  * @attr {string} swimlane-id - Narrows the column to one swimlane, so a board with lanes draws one column per lane.
- * @prop {KanbanLocale} locale - Strings for the empty state. The board passes its own down.
+ * @attr {string} locale - Locale id, or a `KanbanLocale` object as a property, for the empty state and the buttons' names. The
+ *   board passes its own down; a hand-placed column follows the page's `lang`, then English.
  */
 export class GeKanbanColumn extends UiElement implements KanbanColumnHost, KanbanPart {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
@@ -33,7 +34,7 @@ export class GeKanbanColumn extends UiElement implements KanbanColumnHost, Kanba
         heading: {},
         wipLimit: { type: Number, attribute: 'wip-limit' },
         collapsible: { converter: defaultTrue },
-        locale: { attribute: false },
+        locale: {},
         swimlaneId: { attribute: 'swimlane-id' },
         collapsed: { state: true },
         dropIndicatorIndex: { state: true },
@@ -47,7 +48,7 @@ export class GeKanbanColumn extends UiElement implements KanbanColumnHost, Kanba
     declare heading: string;
     declare wipLimit: number | undefined;
     declare collapsible: boolean;
-    declare locale: KanbanLocale;
+    declare locale: string | KanbanLocale | undefined;
     declare swimlaneId: string | undefined;
     declare collapsed: boolean;
     declare dropIndicatorIndex: number;
@@ -67,7 +68,7 @@ export class GeKanbanColumn extends UiElement implements KanbanColumnHost, Kanba
         this.heading = '';
         this.wipLimit = undefined;
         this.collapsible = true;
-        this.locale = KANBAN_LOCALES['en'] as KanbanLocale;
+        this.locale = undefined;
         this.swimlaneId = undefined;
         this.collapsed = false;
         this.dropIndicatorIndex = -1;
@@ -76,6 +77,11 @@ export class GeKanbanColumn extends UiElement implements KanbanColumnHost, Kanba
         this.hasCustomHeader = false;
         this.customCardCount = 0;
         adoptChildren<KanbanColumnHost, KanbanPart>(this, KANBAN_COLUMN_REGISTER, (part) => this.parts.add(part));
+    }
+
+    /** The dictionary `locale` means: an id or object, else the page's `lang`, then English. The board passes its own. */
+    private get t(): KanbanLocale {
+        return resolveKanbanLocale(this.locale);
     }
 
     override connectedCallback(): void {
@@ -268,7 +274,8 @@ export class GeKanbanColumn extends UiElement implements KanbanColumnHost, Kanba
 
     private defaultHeader() {
         const over = this.isOverWipLimit;
-        const toggleLabel = this.collapsed ? 'Expand column' : 'Collapse column';
+        const t = this.t;
+        const toggleLabel = this.collapsed ? t.expandColumn : t.collapseColumn;
         return html`<div class="header" data-slot="kanban-column-header">
             <div class="heading">
                 <h3>${this.heading}</h3>
@@ -276,7 +283,7 @@ export class GeKanbanColumn extends UiElement implements KanbanColumnHost, Kanba
                 ${this.wipLimit ? html`<span class="limit">${`/ ${this.wipLimit}`}</span>` : nothing}
             </div>
             <div class="tools">
-                <button type="button" class="tool" aria-label="Add card" data-slot="kanban-add-card-button" @click=${() => this.onAddCard()}>${PLUS}</button>
+                <button type="button" class="tool" aria-label=${t.addCard} data-slot="kanban-add-card-button" @click=${() => this.onAddCard()}>${PLUS}</button>
                 ${this.collapsible
                     ? html`<button type="button" class="tool" aria-label=${toggleLabel} aria-expanded=${!this.collapsed} @click=${() => this.toggleCollapse()}>${CHEVRON}</button>`
                     : nothing}
@@ -290,8 +297,8 @@ export class GeKanbanColumn extends UiElement implements KanbanColumnHost, Kanba
         if (this.hasCustomCards) content = nothing;
         else if (cards.length === 0) {
             content = html`<div class="empty" data-slot="kanban-empty-state">
-                <p>${this.locale.noCardsYet}</p>
-                <ge-button variant="ghost" size="sm" @click=${() => this.onAddCard()}>${this.locale.addACard}</ge-button>
+                <p>${this.t.noCardsYet}</p>
+                <ge-button variant="ghost" size="sm" @click=${() => this.onAddCard()}>${this.t.addACard}</ge-button>
             </div>`;
         } else {
             content = cards.map((card) => html`<ge-kanban-card .card=${card} card-id=${card.id}></ge-kanban-card>`);

@@ -22,6 +22,7 @@ import { attachHint } from '../shared/hint.js';
 import { onPointerDrag } from '../shared/touch.js';
 import css from './color-picker.css?inline';
 import { resolveColorPickerLocale, type ColorPickerLocale } from './color-picker.locales.js';
+import { interpolate } from '../shared/interpolate.js';
 import { keyboardStep, paletteToHex, readRecents, unshiftUniqueColor, wcagBadge, writeRecents } from './color-picker.utils.js';
 
 export type ColorFormat = 'hex' | 'rgb' | 'hsl' | 'oklch';
@@ -505,18 +506,18 @@ export class GeColorPicker extends UiElement {
         if (!this.enableEyedropper && !this.enableImagePick) return nothing;
         return html`<div class="toolbar">
             ${this.enableEyedropper
-                ? html`<ge-eyedropper variant="icon" .locale=${this.locale} .fallbackTarget=${this.fallbackTarget} data-hint="Pick color from screen" @color-pick=${this.onEyedropperPick}></ge-eyedropper>`
+                ? html`<ge-eyedropper variant="icon" .locale=${this.t.code} .fallbackTarget=${this.fallbackTarget} data-hint=${this.t.pickColorFromScreen} @color-pick=${this.onEyedropperPick}></ge-eyedropper>`
                 : nothing}
             ${this.enableImagePick
-                ? html`<button type="button" class="tool" data-slot="image-pick-trigger" data-hint="Pick color from image" aria-label=${this.t.pickColorFromImage} @click=${() => this.renderRoot.querySelector<HTMLInputElement>('.file')?.click()}>${PIPETTE_IMAGE}</button>
+                ? html`<button type="button" class="tool" data-slot="image-pick-trigger" data-hint=${this.t.pickColorFromImage} aria-label=${this.t.pickColorFromImage} @click=${() => this.renderRoot.querySelector<HTMLInputElement>('.file')?.click()}>${PIPETTE_IMAGE}</button>
                     <input class="file" type="file" accept="image/*" hidden @change=${this.onImageSelected} />`
                 : nothing}
         </div>`;
     }
 
-    private swatchList(label: string, colors: readonly string[], onPick: (color: string) => void, checker = false, ariaPrefix = 'Select ') {
+    private swatchList(label: string, colors: readonly string[], onPick: (color: string) => void, checker = false, itemLabel = this.t.selectColor) {
         return html`<ul class="swatches" aria-label=${label}>
-            ${colors.map((color) => html`<li><button type="button" class="swatch ${checker ? 'checker' : ''}" style="background-color:${color}" aria-label="${ariaPrefix}${color}" @click=${() => onPick(color)}></button></li>`)}
+            ${colors.map((color) => html`<li><button type="button" class="swatch ${checker ? 'checker' : ''}" style="background-color:${color}" aria-label=${interpolate(itemLabel, { color })} @click=${() => onPick(color)}></button></li>`)}
         </ul>`;
     }
 
@@ -524,7 +525,7 @@ export class GeColorPicker extends UiElement {
         if (!this.showRecent || this.recents.length === 0) return nothing;
         return html`<fieldset>
             <legend>${this.t.recent}</legend>
-            ${this.swatchList(this.t.recentColors, this.recents, (c) => this.selectPreset(c), true, 'Apply recent ')}
+            ${this.swatchList(this.t.recentColors, this.recents, (c) => this.selectPreset(c), true, this.t.applyRecentColor)}
         </fieldset>`;
     }
 
@@ -532,7 +533,7 @@ export class GeColorPicker extends UiElement {
         if (this.extractedPalette.length === 0) return nothing;
         return html`<fieldset>
             <div class="legend-row"><legend>From image</legend><button type="button" class="clear" @click=${() => (this.extractedPalette = [])}>Clear</button></div>
-            ${this.swatchList(this.t.extractedPalette, this.extractedPalette, (c) => this.selectPreset(c), false, 'Apply extracted ')}
+            ${this.swatchList(this.t.extractedPalette, this.extractedPalette, (c) => this.selectPreset(c), false, this.t.applyExtractedColor)}
         </fieldset>`;
     }
 
@@ -541,7 +542,7 @@ export class GeColorPicker extends UiElement {
         return html`<fieldset>
             <legend>Presets</legend>
             <div class="swatches">
-                ${this.presets.map((color) => html`<button type="button" data-color-btn class="swatch ${this.currentColor === color ? 'selected' : ''}" style="background-color:${color}" aria-label="Select ${color}" @click=${() => this.selectPreset(color)}></button>`)}
+                ${this.presets.map((color) => html`<button type="button" data-color-btn class="swatch ${this.currentColor === color ? 'selected' : ''}" style="background-color:${color}" aria-label=${interpolate(this.t.selectColor, { color })} @click=${() => this.selectPreset(color)}></button>`)}
             </div>
         </fieldset>`;
     }
@@ -556,7 +557,7 @@ export class GeColorPicker extends UiElement {
                         <span class="harmony-label" data-hint=${group.hint}>${group.label}</span>
                         <div class="harmony-swatches">
                             ${group.swatches.map(
-                                (color) => html`<button type="button" class="harmony-swatch" style="background-color:${color}" data-hint=${this.copiedHarmony === color ? `Copied ${color}` : `Click to copy ${color}`} aria-label="Copy ${color}" @click=${() => this.copyHarmony(color)}>
+                                (color) => html`<button type="button" class="harmony-swatch" style="background-color:${color}" data-hint=${interpolate(this.copiedHarmony === color ? this.t.copiedColor : this.t.clickToCopyColor, { color })} aria-label=${interpolate(this.t.copyColor, { color })} @click=${() => this.copyHarmony(color)}>
                                     ${this.copiedHarmony === color ? html`<span class="copied-mark">${CHECK}</span>` : nothing}
                                 </button>`,
                             )}
@@ -576,7 +577,7 @@ export class GeColorPicker extends UiElement {
         const badge = wcagBadge(ratio);
         const slot = (which: 'a' | 'b', color: RGBA, label: string) => {
             const hex = formatHex(color, this.alpha);
-            return html`<button type="button" class="slot ${this.compareActive === which ? 'active' : ''}" data-hint="Edit color ${which.toUpperCase()} with the picker above" aria-label="${label} ${hex}" @click=${() => this.setCompareSlot(which)}>
+            return html`<button type="button" class="slot ${this.compareActive === which ? 'active' : ''}" data-hint=${which === 'a' ? this.t.editColorAHint : this.t.editColorBHint} aria-label="${label} ${hex}" @click=${() => this.setCompareSlot(which)}>
                 <span class="slot-swatch" style="background-color:${hex}"></span><span class="slot-hex">${hex}</span>
             </button>`;
         };
@@ -642,7 +643,7 @@ export class GeColorPicker extends UiElement {
             ${this.toolbar()}
             <div class="area" style="background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${this.hue}, 100%, 50%))"
                 tabindex="0" role="slider" aria-label=${t.saturationValue} aria-valuenow=${this.saturation} aria-valuemin="0" aria-valuemax="100"
-                aria-valuetext="S ${this.saturation}%, V ${this.hsvValue}%" @mousedown=${this.onAreaDown} @touchstart=${this.onAreaDown} @keydown=${this.onAreaKey}>
+                aria-valuetext=${interpolate(t.areaValueText, { saturation: this.saturation, value: this.hsvValue })} @mousedown=${this.onAreaDown} @touchstart=${this.onAreaDown} @keydown=${this.onAreaKey}>
                 <div class="marker" style="left:${this.saturation}%;top:${100 - this.hsvValue}%;background-color:${current}"></div>
             </div>
             <div class="control">

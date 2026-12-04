@@ -2,6 +2,7 @@ import { html, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import { findParent } from '../../shared/compound.js';
 import { SORTABLE_REGISTER, type SortableHost } from '../sortable.js';
+import { resolveSortableLocale } from '../sortable.locales.js';
 import css from './sortable-item.css?inline';
 
 const HANDLE = 'ge-sortable-handle, [data-sortable-handle]';
@@ -37,12 +38,12 @@ export class GeSortableItem extends UiElement {
     override connectedCallback(): void {
         super.connectedCallback();
         this.dataset.slot = 'sortable-item';
-        this.setAttribute('aria-roledescription', 'sortable');
         this.addEventListener('mousedown', this.onMouseDown);
         this.addEventListener('touchstart', this.onTouchStart, { passive: false });
         this.addEventListener('keydown', this.onKeyDown);
         if (!this.ghost) this.parent = findParent<SortableHost, GeSortableItem>(this, SORTABLE_REGISTER);
         this.parent?.register(this);
+        this.syncRoleDescription();
     }
 
     override disconnectedCallback(): void {
@@ -59,7 +60,14 @@ export class GeSortableItem extends UiElement {
     }
 
     protected override updated(): void {
+        this.syncRoleDescription();
         this.syncState();
+    }
+
+    /** `aria-roledescription` in the list's locale; outside a list, the page's `lang`, then English. */
+    private syncRoleDescription(): void {
+        const roleDescription = this.parent?.itemRoleDescription ?? resolveSortableLocale().itemRoleDescription;
+        if (this.getAttribute('aria-roledescription') !== roleDescription) this.setAttribute('aria-roledescription', roleDescription);
     }
 
     /** Mirrors the list's drag state onto the host: attributes for the look, inline style for the movement. */

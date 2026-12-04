@@ -3,6 +3,7 @@ import { UiElement } from '@gilav21/elements-base';
 import { adoptChildren } from '../shared/compound.js';
 import css from './carousel.css?inline';
 import type { GeCarouselContent } from './sub/carousel-content.js';
+import { resolveCarouselLocale, type CarouselLocale } from './carousel.locales.js';
 
 export const CAROUSEL_REGISTER = 'ge-carousel-register';
 export type CarouselOrientation = 'horizontal' | 'vertical';
@@ -11,6 +12,8 @@ export type CarouselOrientation = 'horizontal' | 'vertical';
 export interface CarouselHost extends HTMLElement {
     readonly orientation: CarouselOrientation;
     readonly rtl: boolean;
+    /** The carousel's `locale`, which its parts fall back to when they have none of their own. */
+    readonly locale: string | CarouselLocale | undefined;
     readonly canScrollPrev: boolean;
     readonly canScrollNext: boolean;
     scrollPrev(): void;
@@ -32,17 +35,21 @@ export interface CarouselHost extends HTMLElement {
  *
  * @fires slide-change - After the first visible slide changes; `detail` is its index. Assumes slides of one size.
  * @attr {'horizontal' | 'vertical'} orientation - Scroll axis. Defaults to `horizontal`.
+ * @attr {string} locale - Locale id, or a `CarouselLocale` object as a property, for the carousel's and its slides'
+ *   `aria-roledescription` and the buttons' names; a part's own `locale` wins. Defaults to the page's `lang`, then `en`.
  */
 export class GeCarousel extends UiElement implements CarouselHost {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static override readonly properties = {
         orientation: { reflect: true },
+        locale: {},
         canScrollPrev: { state: true },
         canScrollNext: { state: true },
         currentIndex: { state: true },
         rtl: { state: true },
     };
     declare orientation: CarouselOrientation;
+    declare locale: string | CarouselLocale | undefined;
     declare canScrollPrev: boolean;
     declare canScrollNext: boolean;
     /** Index of the first visible slide. */
@@ -57,6 +64,7 @@ export class GeCarousel extends UiElement implements CarouselHost {
     constructor() {
         super();
         this.orientation = 'horizontal';
+        this.locale = undefined;
         this.canScrollPrev = false;
         this.canScrollNext = true;
         this.currentIndex = 0;
@@ -68,7 +76,6 @@ export class GeCarousel extends UiElement implements CarouselHost {
     override connectedCallback(): void {
         super.connectedCallback();
         this.setAttribute('role', 'region');
-        this.setAttribute('aria-roledescription', 'carousel');
         this.dataset.slot = 'carousel';
         this.syncDirection();
         // A dir attribute anywhere above flips the buttons; the document's is the common one.
@@ -103,6 +110,8 @@ export class GeCarousel extends UiElement implements CarouselHost {
     }
 
     protected override updated(): void {
+        const roleDescription = resolveCarouselLocale(this.locale).carousel;
+        if (this.getAttribute('aria-roledescription') !== roleDescription) this.setAttribute('aria-roledescription', roleDescription);
         for (const part of this.parts) part.requestUpdate();
     }
 

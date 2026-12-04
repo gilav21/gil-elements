@@ -4,6 +4,8 @@ import { createRef, ref } from 'lit/directives/ref.js';
 import { UiElement } from '@gilav21/elements-base';
 import { resolveIdRefs } from '../shared/aria-refs.js';
 import css from './input.css?inline';
+import { resolveInputLocale, type InputLocale } from './input.locales.js';
+import { resolveSpinnerLocale } from '../spinner/spinner.locales.js';
 
 export type InputVariant = 'outline' | 'underline' | 'ghost';
 
@@ -38,6 +40,8 @@ let nextId = 0;
  * @attr {string} prefix - Text before the field, such as a currency symbol.
  * @attr {string} suffix - Text after the field.
  * @attr {string} aria-label - Accessible name; forwarded to the inner input.
+ * @attr {string} locale - Locale id (or an `InputLocale` object as a property) for the clear button's name and the loading
+ *   spinner's; defaults to the page's `lang`, then `en`.
  * @attr {string} aria-labelledby - Space-separated ids in the host's tree; resolved to elements for the inner input.
  * @attr {string} aria-describedby - Space-separated ids in the host's tree; resolved to elements for the inner input.
  * @csspart input - The native input element.
@@ -67,6 +71,7 @@ export class GeInput extends UiElement {
         ariaLabel: { attribute: 'aria-label' },
         ariaLabelledby: { attribute: 'aria-labelledby' },
         ariaDescribedby: { attribute: 'aria-describedby' },
+        locale: {},
         focused: { state: true },
         fieldsetDisabled: { state: true },
     };
@@ -89,6 +94,7 @@ export class GeInput extends UiElement {
     declare ariaLabel: string | null;
     declare ariaLabelledby: string | null;
     declare ariaDescribedby: string | null;
+    declare locale: string | InputLocale | undefined;
     declare focused: boolean;
     declare fieldsetDisabled: boolean;
 
@@ -117,6 +123,7 @@ export class GeInput extends UiElement {
         this.ariaLabel = null;
         this.ariaLabelledby = null;
         this.ariaDescribedby = null;
+        this.locale = undefined;
         this.focused = false;
         this.fieldsetDisabled = false;
         // Not available while server rendering.
@@ -198,13 +205,14 @@ export class GeInput extends UiElement {
     }
 
     private renderContainer() {
+        const t = resolveInputLocale(this.locale);
         return html`<div class="container" data-slot="input-container" ?data-disabled=${this.isDisabled}>
             ${this.prefix ? html`<span class="affix prefix">${this.prefix}</span>` : nothing}
             ${this.field(this.placeholder, true)}
             ${this.clearable && this.value
-                ? html`<button type="button" tabindex="-1" class="clear" aria-label="Clear" @click=${this.clear}>${X}</button>`
+                ? html`<button type="button" tabindex="-1" class="clear" aria-label=${t.clear} @click=${this.clear}>${X}</button>`
                 : nothing}
-            ${this.loading ? html`<div class="busy"><output class="spinner" aria-label="Loading">${RING}</output></div>` : nothing}
+            ${this.loading ? html`<div class="busy"><output class="spinner" aria-label=${resolveSpinnerLocale(t.code).loading}>${RING}</output></div>` : nothing}
             ${this.suffix && !this.loading ? html`<span class="affix suffix">${this.suffix}</span>` : nothing}
         </div>`;
     }

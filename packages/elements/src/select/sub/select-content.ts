@@ -5,6 +5,7 @@ import { resolveIdRefs } from '../../shared/aria-refs.js';
 import { findParent } from '../../shared/compound.js';
 import { SELECT_REGISTER, type SelectHost, type SelectPosition } from '../select.js';
 import css from './select-content.css?inline';
+import { resolveCommonLocale } from '../../shared/common-locales.js';
 
 const ITEM = '[data-slot="select-item"]';
 /** Kept between the panel and the edge of what is visible. */
@@ -148,7 +149,7 @@ export class GeSelectContent extends UiElement {
         const labelledBy = host?.getAttribute('aria-labelledby') ?? null;
         this.ariaLabelledByElements = host ? resolveIdRefs(host, labelledBy) : null;
         if (labelledBy) this.removeAttribute('aria-label');
-        else this.setAttribute('aria-label', host?.getAttribute('aria-label') ?? this.select?.resolvedPlaceholder ?? 'Options');
+        else this.setAttribute('aria-label', host?.getAttribute('aria-label') ?? this.select?.resolvedPlaceholder ?? resolveCommonLocale().selectPlaceholder);
     }
 
     protected override updated(): void {

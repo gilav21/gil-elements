@@ -4,6 +4,8 @@ import { readableForeground } from '../shared/color.js';
 import type { BadgeVariant } from '../badge/badge.js';
 import type { GeInput } from '../input/input.js';
 import css from './chip-list.css?inline';
+import { resolveChipListLocale, type ChipListLocale } from './chip-list.locales.js';
+import { interpolate } from '../shared/interpolate.js';
 
 export type ChipListVariant = 'outline' | 'underline' | 'ghost';
 export type ChipListSize = 'sm' | 'md' | 'lg';
@@ -33,11 +35,14 @@ const IME_KEY_CODE = 229;
  * @attr {string} name - Field name for forms.
  * @csspart container - The box.
  * @cssprop --density-chip-list - Spacing multiplier; falls back to `--density-badge`, then `--density`.
+ * @attr {string} locale - Locale id, or a `ChipListLocale` object as a property, for the chips' remove-button names.
+ *   Defaults to the page's `lang`, then `en`.
  */
 export class GeChipList extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static readonly formAssociated = true;
     static override readonly properties = {
+        locale: {},
         placeholder: {},
         disabled: { type: Boolean, reflect: true },
         variant: { reflect: true },
@@ -73,9 +78,11 @@ export class GeChipList extends UiElement {
     private readonly internals?: ElementInternals;
     private defaultValue: readonly string[] = [];
     private revealField = false;
+    declare locale: string | ChipListLocale | undefined;
 
     constructor() {
         super();
+        this.locale = undefined;
         this.placeholder = 'Add item...';
         this.disabled = false;
         this.variant = 'outline';
@@ -203,7 +210,7 @@ export class GeChipList extends UiElement {
             <span class="chip-text">${text}</span>
             ${this.isDisabled
                 ? nothing
-                : html`<button type="button" class="remove" data-slot="chip-remove" aria-label="Remove ${text}" @click=${(event: Event) => this.onRemove(index, event)}>${REMOVE_ICON}</button>`}
+                : html`<button type="button" class="remove" data-slot="chip-remove" aria-label=${interpolate(resolveChipListLocale(this.locale).removeItem, { item: text })} @click=${(event: Event) => this.onRemove(index, event)}>${REMOVE_ICON}</button>`}
         </ge-badge>`;
     }
 

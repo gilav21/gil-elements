@@ -4,6 +4,7 @@ import { findParent } from '../shared/compound.js';
 import { ModalFocus, trapTab } from '../shared/overlay.js';
 import { SIDEBAR_REGISTER, type SidebarCollapseMode, type SidebarHost, type SidebarSide, type SidebarVariant } from './sidebar.types.js';
 import css from './sidebar.css?inline';
+import { resolveSidebarLocale, type SidebarLocale } from './sidebar.locales.js';
 
 /** `collapsible` is on unless the attribute says `false`, because a bare boolean attribute cannot default to true. */
 const defaultTrue = { fromAttribute: (attribute: string | null): boolean => attribute !== 'false' };
@@ -18,10 +19,13 @@ const defaultTrue = { fromAttribute: (attribute: string | null): boolean => attr
  * @attr {'sidebar' | 'floating' | 'inset'} variant - Desktop look: flush with a border, a detached shadowed card, or a detached card with no border or shadow. The drawer ignores it.
  * @attr {boolean} collapsible - Whether the desktop rail may collapse. On unless set to `false`, which pins it open.
  * @attr {'icon' | 'hidden'} collapse-mode - What collapsing looks like: a 60px rail of icons (default) or zero width.
+ * @attr {string} locale - Locale id, or a `SidebarLocale` object as a property, for the mobile scrim's name.
+ *   Defaults to the page's `lang`, then `en`.
  */
 export class GeSidebar extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static override readonly properties = {
+        locale: {},
         side: { reflect: true },
         variant: { reflect: true },
         collapsible: { converter: defaultTrue, reflect: true },
@@ -36,9 +40,11 @@ export class GeSidebar extends UiElement {
     private provider?: SidebarHost;
     private readonly modal = new ModalFocus();
     private drawerOpen = false;
+    declare locale: string | SidebarLocale | undefined;
 
     constructor() {
         super();
+        this.locale = undefined;
         this.side = 'left';
         this.variant = 'sidebar';
         this.collapsible = true;
@@ -101,7 +107,7 @@ export class GeSidebar extends UiElement {
         const open = provider?.isOpen ?? true;
         const collapsed = !mobile && (provider?.isCollapsed ?? false);
         return html`${mobile && open
-                ? html`<div class="scrim" role="button" tabindex="0" aria-label="Close sidebar" @click=${() => provider?.close()} @keydown=${this.onScrimKeydown}></div>`
+                ? html`<div class="scrim" role="button" tabindex="0" aria-label=${resolveSidebarLocale(this.locale).closeSidebar} @click=${() => provider?.close()} @keydown=${this.onScrimKeydown}></div>`
                 : nothing}
             <aside
                 data-slot="sidebar"

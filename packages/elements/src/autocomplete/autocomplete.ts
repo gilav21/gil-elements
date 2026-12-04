@@ -3,6 +3,8 @@ import { repeat } from 'lit/directives/repeat.js';
 import { UiElement } from '@gilav21/elements-base';
 import { clippingRect } from '../shared/anchor.js';
 import { resolveCommonLocale, type CommonLocale } from '../shared/common-locales.js';
+import { resolveChipListLocale } from '../chip-list/chip-list.locales.js';
+import { interpolate } from '../shared/interpolate.js';
 import type { GeCommand } from '../command/command.js';
 import { splitMatches } from './autocomplete.utils.js';
 import css from './autocomplete.css?inline';
@@ -348,7 +350,7 @@ export class GeAutocomplete extends UiElement {
             (item) => String(this.getValue(item)),
             (item) => html`<ge-badge class="chip" variant="secondary">
                 ${this.getDisplayValue(item)}
-                <button type="button" class="chip-remove" data-slot="chip-remove" aria-label="Remove ${this.getDisplayValue(item)}" @click=${(event: Event) => this.removeItem(item, event)}>${CLOSE_ICON}</button>
+                <button type="button" class="chip-remove" data-slot="chip-remove" aria-label=${interpolate(resolveChipListLocale(this.text.code).removeItem, { item: this.getDisplayValue(item) })} @click=${(event: Event) => this.removeItem(item, event)}>${CLOSE_ICON}</button>
             </ge-badge>`,
         );
     }

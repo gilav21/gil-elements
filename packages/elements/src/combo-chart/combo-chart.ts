@@ -1,13 +1,14 @@
 import { html, nothing, svg, unsafeCSS } from 'lit';
 import { GeChartBase, defaultTrue } from '../shared/chart/chart-base.js';
 import type { ChartClickEvent, ChartDataPoint, ChartSeries } from '../shared/chart/chart.types.js';
-import { extent, formatChartValueOrGap, getChartColor, getChartSummary } from '../shared/chart/chart.utils.js';
+import { extent, formatChartValueOrGap, getChartColor, withChartTitle } from '../shared/chart/chart.utils.js';
 import { bandScale, linearScale, zeroBasedDomain } from '../shared/chart/chart-scale.js';
 import { finiteOrZero, linePath } from '../shared/chart/chart-path.js';
 import { nearestPointX, pointerToSvg } from '../shared/chart/chart-interaction.js';
 import type { ChartLegendItem } from '../chart-legend/index.js';
 import type { ChartTooltipRow } from '../chart-tooltip/index.js';
 import css from './combo-chart.css?inline';
+import { resolveComboChartLocale, type ComboChartLocale } from './combo-chart.locales.js';
 
 interface Bar {
     categoryIndex: number;
@@ -37,7 +38,7 @@ const CUMULATIVE_KEY = '__cumulative__';
  *
  * @fires bar-click - A bar was clicked; `detail` is `{ point, index }`, the point of that bar's own series and the category index.
  * @attr {boolean} show-cumulative - A Pareto line of the first bar series' running total as a percentage of its total. Off by default.
- * @attr {string} cumulative-label - The name of that line. Defaults to `Cumulative`.
+ * @attr {string} cumulative-label - The name of that line. Unset, it is the locale's `cumulative` (`Cumulative`).
  * @attr {number} bar-radius - Corner radius of a bar in px. Defaults to 2.
  * @attr {boolean} show-grid - The dashed gridlines. On by default.
  * @attr {boolean} show-tooltip - The tooltip over the hovered category. On by default.
@@ -45,10 +46,13 @@ const CUMULATIVE_KEY = '__cumulative__';
  * @prop {ChartSeries[]} barSeries - One bar per category for each entry, side by side, matched to categories by position.
  * @prop {ChartSeries[]} lineSeries - One line per entry, on the second axis.
  * @csspart base - The chart container.
+ * @attr {string} locale - Locale id, or a `ComboChartLocale` object as a property, for the chart's summary and the cumulative line's default name.
+ *   Defaults to the page's `lang`, then `en`.
  */
 export class GeComboChart extends GeChartBase {
     static override readonly styles = [GeChartBase.styles, unsafeCSS(css)];
     static override readonly properties = {
+        locale: {},
         ...GeChartBase.properties,
         barSeries: { attribute: false },
         lineSeries: { attribute: false },
@@ -64,19 +68,21 @@ export class GeComboChart extends GeChartBase {
     declare barSeries: ChartSeries[];
     declare lineSeries: ChartSeries[];
     declare showCumulative: boolean;
-    declare cumulativeLabel: string;
+    declare cumulativeLabel: string | undefined;
     declare barRadius: number;
     declare showGrid: boolean;
     declare showTooltip: boolean;
     declare showLegend: boolean;
     declare tooltipPos: { x: number; y: number };
+    declare locale: string | ComboChartLocale | undefined;
 
     constructor() {
         super();
+        this.locale = undefined;
         this.barSeries = [];
         this.lineSeries = [];
         this.showCumulative = false;
-        this.cumulativeLabel = 'Cumulative';
+        this.cumulativeLabel = undefined;
         this.barRadius = 2;
         this.showGrid = true;
         this.showTooltip = true;
@@ -97,6 +103,16 @@ export class GeComboChart extends GeChartBase {
     }
 
     /** The hovered category. An index counts only while it names a category, so a stale one reads as no hover. */
+    /** The dictionary the `locale` setting means. */
+    private get t(): ComboChartLocale {
+        return resolveComboChartLocale(this.locale);
+    }
+
+    /** The cumulative line's name: `cumulativeLabel`, else the locale's. */
+    private get resolvedCumulativeLabel(): string {
+        return this.cumulativeLabel ?? this.t.cumulative;
+    }
+
     private get hovered(): number | null {
         const i = this.hoverIndex;
         return i !== null && Number.isInteger(i) && i >= 0 && i < this.categories.length ? i : null;
@@ -165,7 +181,7 @@ export class GeComboChart extends GeChartBase {
         const place = (values: (number | undefined)[]) => linePath(values.flatMap((v, ci) => (centres[ci] === undefined ? [] : [{ x: centres[ci], y: scale.scale(v as number) }])), 'linear');
         const explicit = this.lineSeries.map((s, i): Line => ({ key: s.id ?? s.name, name: s.name, color: getChartColor(this.barSeries.length + i, s.color), path: place(s.data.map((d) => d.value)) }));
         if (!this.showCumulative) return explicit;
-        return [{ key: CUMULATIVE_KEY, name: this.cumulativeLabel, color: getChartColor(this.barSeries.length + explicit.length), path: place(this.cumulative) }, ...explicit];
+        return [{ key: CUMULATIVE_KEY, name: this.resolvedCumulativeLabel, color: getChartColor(this.barSeries.length + explicit.length), path: place(this.cumulative) }, ...explicit];
     }
 
     private tooltipRows(i: number): ChartTooltipRow[] {
@@ -173,7 +189,7 @@ export class GeComboChart extends GeChartBase {
         const lines = this.lineSeries.map((s, li) => ({ label: s.name, value: formatChartValueOrGap(s.data[i]?.value), color: getChartColor(this.barSeries.length + li, s.color) }));
         const rows = [...bars, ...lines];
         if (this.showCumulative) {
-            rows.push({ label: this.cumulativeLabel, value: `${(this.cumulative[i] ?? 0).toFixed(0)}%`, color: getChartColor(this.barSeries.length + this.lineSeries.length) });
+            rows.push({ label: this.resolvedCumulativeLabel, value: `${(this.cumulative[i] ?? 0).toFixed(0)}%`, color: getChartColor(this.barSeries.length + this.lineSeries.length) });
         }
         return rows;
     }
@@ -208,7 +224,7 @@ export class GeComboChart extends GeChartBase {
         ];
         const rows = hover === null ? [] : this.tooltipRows(hover);
         const tooltipHeading = hover === null ? undefined : this.categories[hover];
-        return html`<div part="base" class="base" data-slot="combo-chart" role="group" aria-label=${getChartSummary('Combo chart', this.categories.length, this.heading)}>
+        return html`<div part="base" class="base" data-slot="combo-chart" role="group" aria-label=${withChartTitle(this.t.summary(this.categories.length), this.heading)}>
             <svg
                 viewBox=${`0 0 ${this.svgWidth} ${this.height}`}
                 width="100%"

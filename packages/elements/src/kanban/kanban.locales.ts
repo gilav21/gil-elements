@@ -1,3 +1,4 @@
+import { pickLocale } from '../shared/locale-lookup.js';
 
 export interface KanbanLocale {
     code: string;
@@ -60,66 +61,81 @@ export interface KanbanLocale {
      * board falls back to 'Unassigned' when it is absent.
      */
     unassigned?: string;
+    /** `aria-label` of the close button on the card-deleted undo toast. */
+    close: string;
+    /** `aria-label` of a collapsed column's expand button. */
+    expandColumn: string;
+    /** `aria-label` of an expanded column's collapse button. */
+    collapseColumn: string;
 }
 
-export const KANBAN_LOCALES: Record<string, KanbanLocale> = {
-    en: {
-        code: 'en',
-        addCard: 'Add Card',
-        editCard: 'Edit Card',
-        addColumn: 'Add Column',
-        renameColumn: 'Rename Column',
-        deleteColumn: 'Delete Column',
-        setWipLimit: 'Set WIP Limit',
-        titleLabel: 'Title',
-        titleRequired: 'Title *',
-        descriptionLabel: 'Description',
-        priorityLabel: 'Priority',
-        labelsLabel: 'Labels',
-        assigneesLabel: 'Assignees',
-        cardTitlePlaceholder: 'Card title',
-        optionalDescriptionPlaceholder: 'Optional description',
-        labelTextPlaceholder: 'Label text',
-        assigneePlaceholder: 'Search assignees...',
-        columnNamePlaceholder: 'Column name',
-        noLimitPlaceholder: 'No limit',
-        add: 'Add',
-        cancel: 'Cancel',
-        saveChanges: 'Save Changes',
-        undo: 'Undo',
-        rename: 'Rename',
-        setLimit: 'Set Limit',
-        cardDeleted: 'Card deleted',
-        cardRemovedDescription: 'was removed.',
-        editCardMenu: 'Edit Card',
-        duplicateCard: 'Duplicate Card',
-        moveTo: 'Move to',
-        setPriority: 'Set Priority',
-        deleteCardMenu: 'Delete Card',
-        addCardMenu: 'Add Card',
-        renameColumnMenu: 'Rename Column',
-        setWipLimitMenu: 'Set WIP Limit',
-        moveLeft: 'Move Left',
-        moveRight: 'Move Right',
-        deleteColumnMenu: 'Delete Column',
-        addColumnMenu: 'Add Column',
-        priorityLow: 'Low',
-        priorityMedium: 'Medium',
-        priorityHigh: 'High',
-        priorityUrgent: 'Urgent',
-        priorityNone: 'None',
-        columnNameLabel: 'Column Name *',
-        wipLimitLabel: 'WIP Limit (optional)',
-        noCardsYet: 'No cards yet',
-        addACard: 'Add a card',
-        deleteAllCards: 'Delete all cards',
-        moveToColumn: 'Move to',
-        lastColumnWarning: 'This is the only column. All cards will be permanently deleted.',
-        columnHasCards: 'This column has cards. Choose what to do with them:',
-        deleteEmptyColumn: 'Are you sure you want to delete this empty column?',
-        unassigned: 'Unassigned',
-        rtl: false,
-    },
+/**
+ * The English dictionary, typed with every key present: what the component
+ * reads where TypeScript needs a `string` for a key the type leaves optional.
+ */
+export const KANBAN_LOCALE_EN = {
+    code: 'en',
+    addCard: 'Add Card',
+    editCard: 'Edit Card',
+    addColumn: 'Add Column',
+    renameColumn: 'Rename Column',
+    deleteColumn: 'Delete Column',
+    setWipLimit: 'Set WIP Limit',
+    titleLabel: 'Title',
+    titleRequired: 'Title *',
+    descriptionLabel: 'Description',
+    priorityLabel: 'Priority',
+    labelsLabel: 'Labels',
+    assigneesLabel: 'Assignees',
+    cardTitlePlaceholder: 'Card title',
+    optionalDescriptionPlaceholder: 'Optional description',
+    labelTextPlaceholder: 'Label text',
+    assigneePlaceholder: 'Search assignees...',
+    columnNamePlaceholder: 'Column name',
+    noLimitPlaceholder: 'No limit',
+    add: 'Add',
+    cancel: 'Cancel',
+    saveChanges: 'Save Changes',
+    undo: 'Undo',
+    rename: 'Rename',
+    setLimit: 'Set Limit',
+    cardDeleted: 'Card deleted',
+    cardRemovedDescription: 'was removed.',
+    editCardMenu: 'Edit Card',
+    duplicateCard: 'Duplicate Card',
+    moveTo: 'Move to',
+    setPriority: 'Set Priority',
+    deleteCardMenu: 'Delete Card',
+    addCardMenu: 'Add Card',
+    renameColumnMenu: 'Rename Column',
+    setWipLimitMenu: 'Set WIP Limit',
+    moveLeft: 'Move Left',
+    moveRight: 'Move Right',
+    deleteColumnMenu: 'Delete Column',
+    addColumnMenu: 'Add Column',
+    priorityLow: 'Low',
+    priorityMedium: 'Medium',
+    priorityHigh: 'High',
+    priorityUrgent: 'Urgent',
+    priorityNone: 'None',
+    columnNameLabel: 'Column Name *',
+    wipLimitLabel: 'WIP Limit (optional)',
+    noCardsYet: 'No cards yet',
+    addACard: 'Add a card',
+    deleteAllCards: 'Delete all cards',
+    moveToColumn: 'Move to',
+    lastColumnWarning: 'This is the only column. All cards will be permanently deleted.',
+    columnHasCards: 'This column has cards. Choose what to do with them:',
+    deleteEmptyColumn: 'Are you sure you want to delete this empty column?',
+    unassigned: 'Unassigned',
+    rtl: false,
+    close: 'Close',
+    expandColumn: 'Expand column',
+    collapseColumn: 'Collapse column',
+} satisfies Required<KanbanLocale>;
+
+export const KANBAN_LOCALES: Record<string, KanbanLocale | undefined> & { en: KanbanLocale } = {
+    en: KANBAN_LOCALE_EN,
     he: {
         code: 'he',
         addCard: 'הוסף כרטיס',
@@ -176,6 +192,9 @@ export const KANBAN_LOCALES: Record<string, KanbanLocale> = {
         deleteEmptyColumn: 'האם אתה בטוח שברצונך למחוק עמודה ריקה זו?',
         unassigned: 'לא משויך',
         rtl: true,
+        close: 'סגור',
+        expandColumn: 'הרחב עמודה',
+        collapseColumn: 'כווץ עמודה',
     },
     ar: {
         code: 'ar',
@@ -233,6 +252,9 @@ export const KANBAN_LOCALES: Record<string, KanbanLocale> = {
         deleteEmptyColumn: 'هل أنت متأكد أنك تريد حذف هذا العمود الفارغ؟',
         unassigned: 'غير معيّن',
         rtl: true,
+        close: 'إغلاق',
+        expandColumn: 'توسيع العمود',
+        collapseColumn: 'طي العمود',
     },
     de: {
         code: 'de',
@@ -290,6 +312,9 @@ export const KANBAN_LOCALES: Record<string, KanbanLocale> = {
         deleteEmptyColumn: 'Sind Sie sicher, dass Sie diese leere Spalte löschen möchten?',
         unassigned: 'Nicht zugewiesen',
         rtl: false,
+        close: 'Schließen',
+        expandColumn: 'Spalte aufklappen',
+        collapseColumn: 'Spalte zuklappen',
     },
     fr: {
         code: 'fr',
@@ -347,6 +372,9 @@ export const KANBAN_LOCALES: Record<string, KanbanLocale> = {
         deleteEmptyColumn: 'Êtes-vous sûr de vouloir supprimer cette colonne vide ?',
         unassigned: 'Non assigné',
         rtl: false,
+        close: 'Fermer',
+        expandColumn: 'Développer la colonne',
+        collapseColumn: 'Réduire la colonne',
     },
     es: {
         code: 'es',
@@ -404,6 +432,9 @@ export const KANBAN_LOCALES: Record<string, KanbanLocale> = {
         deleteEmptyColumn: '¿Estás seguro de que quieres eliminar esta columna vacía?',
         unassigned: 'Sin asignar',
         rtl: false,
+        close: 'Cerrar',
+        expandColumn: 'Expandir columna',
+        collapseColumn: 'Contraer columna',
     },
     ja: {
         code: 'ja',
@@ -461,6 +492,9 @@ export const KANBAN_LOCALES: Record<string, KanbanLocale> = {
         deleteEmptyColumn: 'この空の列を削除しますか？',
         unassigned: '未割り当て',
         rtl: false,
+        close: '閉じる',
+        expandColumn: '列を展開',
+        collapseColumn: '列を折りたたむ',
     },
     zh: {
         code: 'zh',
@@ -518,6 +552,9 @@ export const KANBAN_LOCALES: Record<string, KanbanLocale> = {
         deleteEmptyColumn: '确定要删除这个空列吗？',
         unassigned: '未分配',
         rtl: false,
+        close: '关闭',
+        expandColumn: '展开列',
+        collapseColumn: '折叠列',
     },
     ru: {
         code: 'ru',
@@ -575,6 +612,9 @@ export const KANBAN_LOCALES: Record<string, KanbanLocale> = {
         deleteEmptyColumn: 'Вы уверены, что хотите удалить эту пустую колонку?',
         unassigned: 'Не назначено',
         rtl: false,
+        close: 'Закрыть',
+        expandColumn: 'Развернуть колонку',
+        collapseColumn: 'Свернуть колонку',
     },
     pt: {
         code: 'pt',
@@ -632,12 +672,13 @@ export const KANBAN_LOCALES: Record<string, KanbanLocale> = {
         deleteEmptyColumn: 'Tem certeza de que deseja excluir esta coluna vazia?',
         unassigned: 'Não atribuído',
         rtl: false,
+        close: 'Fechar',
+        expandColumn: 'Expandir coluna',
+        collapseColumn: 'Recolher coluna',
     },
 };
 
-/** An object is used as it is; an id is looked up; anything else follows the page's `lang`, then English. */
-export function resolveKanbanLocale(input: string | KanbanLocale | null | undefined): KanbanLocale {
-    if (input && typeof input === 'object') return input;
-    const page = typeof document === 'undefined' ? '' : (document.documentElement.lang.split('-')[0] ?? '').toLowerCase();
-    return (input ? KANBAN_LOCALES[input] : undefined) ?? KANBAN_LOCALES[page] ?? (KANBAN_LOCALES['en'] as KanbanLocale);
+/** An object is filled from English; an id is looked up; anything else follows the page's `lang`, then English. */
+export function resolveKanbanLocale(input?: string | KanbanLocale | null): KanbanLocale {
+    return pickLocale(KANBAN_LOCALES, input);
 }

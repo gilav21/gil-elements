@@ -1,6 +1,7 @@
 import { html, nothing, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import css from './banner.css?inline';
+import { resolveCommonLocale, type CommonLocale } from '../shared/common-locales.js';
 
 export type BannerVariant = 'info' | 'warning' | 'success' | 'destructive';
 
@@ -20,11 +21,14 @@ export type BannerVariant = 'info' | 'warning' | 'success' | 'destructive';
  * @attr {'info' | 'warning' | 'success' | 'destructive'} variant - Colour treatment and announcement urgency.
  * @attr {string} message - Plain-text announcement; ignored when content is projected.
  * @attr {boolean} dismissible - Shows a close button that hides the banner.
- * @attr {string} close-label - Accessible name of the close button. Defaults to "Close".
+ * @attr {string} close-label - Accessible name of the close button. Unset, it is the locale's `close` ("Close").
+ * @attr {string} locale - Locale id, or a `CommonLocale` object as a property, for the close button's default name.
+ *   Defaults to the page's `lang`, then `en`.
  */
 export class GeBanner extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static override readonly properties = {
+        locale: {},
         variant: { reflect: true },
         message: {},
         dismissible: { type: Boolean, reflect: true },
@@ -35,15 +39,17 @@ export class GeBanner extends UiElement {
     declare variant: BannerVariant;
     declare message: string;
     declare dismissible: boolean;
-    declare closeLabel: string;
+    declare closeLabel: string | undefined;
     declare dismissedState: boolean;
+    declare locale: string | CommonLocale | undefined;
 
     constructor() {
         super();
+        this.locale = undefined;
         this.variant = 'info';
         this.message = '';
         this.dismissible = false;
-        this.closeLabel = 'Close';
+        this.closeLabel = undefined;
         this.dismissedState = false;
     }
 
@@ -77,7 +83,7 @@ export class GeBanner extends UiElement {
         return html`<div class="row" role=${destructive ? 'alert' : 'status'} aria-live=${destructive ? 'assertive' : 'polite'}>
             <div class="message" part="message"><slot>${this.message}</slot></div>
             ${this.dismissible
-                ? html`<ge-button class="dismiss" part="dismiss" variant="ghost" size="icon-sm" aria-label=${this.closeLabel} @click=${this.dismiss}>
+                ? html`<ge-button class="dismiss" part="dismiss" variant="ghost" size="icon-sm" aria-label=${this.closeLabel ?? resolveCommonLocale(this.locale).close} @click=${this.dismiss}>
                       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
                   </ge-button>`
                 : nothing}
