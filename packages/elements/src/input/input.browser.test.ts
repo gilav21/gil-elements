@@ -223,13 +223,18 @@ describe('ge-input container frame follows the variant (shadcn-angular #284)', (
         expect(getComputedStyle(container(underline!)).borderBottomColor).not.toBe(resting[1]);
     });
 
-    it('joins a ge-input-group that is defined after the input connected', async () => {
-        const page = await mount('<ge-input-group style="width:20rem"><ge-input clearable value="late" aria-label="Late"></ge-input></ge-input-group>');
-        const input = first(page);
+    it('joins a ge-input-group that is defined after the input connected, the nearest one when groups nest', async () => {
+        const page = await mount(`<ge-input-group style="width:20rem"><ge-input id="late" clearable value="late" aria-label="Late"></ge-input></ge-input-group>
+            <ge-input-group variant="ghost" style="width:20rem"><ge-input-group id="inner" style="width:18rem"><ge-input id="nested" clearable value="n" aria-label="Nested"></ge-input></ge-input-group></ge-input-group>`);
+        const input = page.querySelector<GeInput>('#late')!;
+        const nested = page.querySelector<GeInput>('#nested')!;
         expect(getComputedStyle(container(input)).borderTopWidth).toBe('1px');
         await import('../input-group/define.js');
-        await (page.querySelector('ge-input-group') as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+        for (const group of page.querySelectorAll('ge-input-group')) await (group as unknown as { updateComplete: Promise<boolean> }).updateComplete;
         await input.updateComplete;
+        await nested.updateComplete;
         expect(getComputedStyle(container(input)).borderTopWidth).toBe('0px');
+        // The outer ghost group upgrades first; the field still joins its own (outline) group, so it keeps the frame inset.
+        expect(getComputedStyle(nested.shadowRoot!.querySelector('input')!).paddingInlineStart).toBe('12px');
     });
 });

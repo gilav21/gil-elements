@@ -46,7 +46,8 @@ export class GeInputGroup extends UiElement implements InputGroupHost {
         super.connectedCallback();
         this.dataset.slot = 'input-group';
         // A `ge-input` defined before the group connected before the group could answer it: ask it again.
-        for (const field of this.querySelectorAll<InputGroupJoiner>('*')) field.joinInputGroup?.();
+        // Only its own fields: one inside a nested group that is not upgraded yet must wait for that group.
+        for (const field of this.querySelectorAll<InputGroupJoiner>('*')) if (field.closest('ge-input-group') === this) field.joinInputGroup?.();
     }
 
     register(control: InputGroupControl): void {

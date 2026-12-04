@@ -27,7 +27,6 @@ export class GeNumberTicker extends UiElement {
         decimalPlaces: { type: Number, attribute: 'decimal-places' },
         locale: { type: String },
         text: { state: true },
-        runMotion: { state: true },
     };
 
     declare value: number;
@@ -37,8 +36,11 @@ export class GeNumberTicker extends UiElement {
     declare decimalPlaces: number;
     declare locale: string;
     declare text: string;
-    /** The `--motion` scale for the current count, read once when it starts and handed to every digit (the read is a style lookup). */
-    declare runMotion: number;
+    /**
+     * The `--motion` scale for the current count, read once when it starts and handed to every digit (the read is a style
+     * lookup). Not reactive: the count's own frames re-render the digits, so setting it does not cost an extra update.
+     */
+    private runMotion = 1;
 
     private frame: number | null = null;
     private delayTimer: ReturnType<typeof setTimeout> | null = null;
@@ -56,7 +58,6 @@ export class GeNumberTicker extends UiElement {
         this.decimalPlaces = 0;
         this.locale = '';
         this.text = '0';
-        this.runMotion = 1;
     }
 
     override connectedCallback(): void {

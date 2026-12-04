@@ -80,6 +80,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
     .indicator .ring {
-        animation-duration: calc(3s * var(--motion, 1));
+        /* A slower spin, but never scaled by --motion: a loading indicator that stops no longer says work is pending. */
+        animation-duration: 3s /* loading indicator */;
     }
 }

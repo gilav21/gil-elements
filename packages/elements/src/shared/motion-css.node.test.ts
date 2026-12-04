@@ -8,7 +8,8 @@ const TOKENS = join(SRC, '..', '..', 'base', 'src', 'tokens.css');
 /**
  * Not scaled on purpose. Loading indicators keep their speed at every `--motion` level, reduced motion included: one
  * that stops no longer says work is pending (WCAG 2.3.3 treats progress indicators as essential motion).
- * `spinner/spinner.css` is the spinner element, every rule of it.
+ * `spinner/spinner.css` is the spinner element, every rule of it. Any other declaration that times a loading indicator
+ * marks itself with a `/* loading indicator *\/` comment inside its value.
  */
 const LOADING_FILES = new Set(['spinner/spinner.css']);
 const LOADING_ANIMATION = /^\s*(?:spin|overlay-spin|ge-virtual-spin|ge-spin|ge-rte-auto-upload-shimmer)\s/;
@@ -30,7 +31,7 @@ function cssFiles(dir: string): string[] {
 function unscaled(path: string): string[] {
     const found: string[] = [];
     for (const [, property, value] of readFileSync(path, 'utf8').matchAll(DECLARATION)) {
-        if (value!.includes('var(--motion')) continue;
+        if (value!.includes('var(--motion') || value!.includes('/* loading indicator */')) continue;
         if (property!.startsWith('animation') && LOADING_ANIMATION.test(value!)) continue;
         for (const [time, amount] of value!.matchAll(TIME)) {
             if (Number(amount) !== 0) found.push(`${property}:${value!.trim()} (${time})`);

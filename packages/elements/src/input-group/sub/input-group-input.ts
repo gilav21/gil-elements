@@ -103,8 +103,9 @@ export class GeInputGroupInput extends UiElement {
         this.group = undefined;
     }
 
-    protected override willUpdate(changed: PropertyValues<this>): void {
-        if (changed.has('value')) this.internals?.setFormValue(this.value);
+    protected override willUpdate(): void {
+        // A field disabled by its group is left out of the form data, as one in a disabled <fieldset> is.
+        this.internals?.setFormValue(this.group?.disabled ? null : this.value);
     }
 
     protected override updated(changed: PropertyValues<this>): void {

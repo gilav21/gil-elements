@@ -184,9 +184,11 @@ describe('ge-scroll-area thumbs with both bars, in RTL, scaled, or over grown co
 });
 
 describe('ge-scroll-area: one thumb drag at a time (shadcn-angular #295)', () => {
-    const touch = (target: EventTarget, type: string, touches: { identifier: number; clientX: number; clientY: number }[]) => {
-        const list = touches.map((t) => new Touch({ ...t, target: target as Element }));
-        const event = new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: list, changedTouches: list.slice(-1) });
+    type Point = { identifier: number; clientX: number; clientY: number };
+    /** `changed` defaults to the last finger in `touches` (the one that just landed or moved). */
+    const touch = (target: EventTarget, type: string, touches: Point[], changed: Point[] = touches.slice(-1)) => {
+        const make = (t: Point) => new Touch({ ...t, target: target as Element });
+        const event = new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: touches.map(make), changedTouches: changed.map(make) });
         target.dispatchEvent(event);
         return event;
     };
@@ -205,7 +207,36 @@ describe('ge-scroll-area: one thumb drag at a time (shadcn-angular #295)', () =>
             expect(v.scrollLeft).toBe(0);
             expect(second.defaultPrevented).toBe(true);
         } finally {
-            touch(globalThis, 'touchend', []);
+            touch(globalThis, 'touchend', [], [first]);
+        }
+    });
+
+    it('follows the finger that grabbed the thumb, and only that finger lifting ends the drag', async () => {
+        const el = await overflowing();
+        const v = viewport(el);
+        const at = thumbOf(el, 'vertical')!.getBoundingClientRect();
+        // A finger already resting elsewhere comes first in `touches`; the drag must track the grabbing finger, not it.
+        const resting = { identifier: 5, clientX: 20, clientY: 20 };
+        const grab = { identifier: 6, clientX: at.left + 2, clientY: at.top + 2 };
+        try {
+            touch(thumbOf(el, 'vertical')!, 'touchstart', [resting, grab]);
+            touch(globalThis, 'touchmove', [resting, { ...grab, clientY: grab.clientY + 20 }]);
+            const top = v.scrollTop;
+            expect(top).toBeGreaterThan(0);
+            // The resting finger moving does not drag the thumb.
+            touch(globalThis, 'touchmove', [{ ...resting, clientY: 80 }, { ...grab, clientY: grab.clientY + 20 }], [{ ...resting, clientY: 80 }]);
+            expect(v.scrollTop).toBe(top);
+            // The resting finger lifting leaves the drag running.
+            touch(globalThis, 'touchend', [{ ...grab, clientY: grab.clientY + 20 }], [resting]);
+            touch(globalThis, 'touchmove', [{ ...grab, clientY: grab.clientY + 40 }]);
+            expect(v.scrollTop).toBeGreaterThan(top);
+            const later = v.scrollTop;
+            // The grabbing finger lifting ends it.
+            touch(globalThis, 'touchend', [], [grab]);
+            touch(globalThis, 'touchmove', [{ ...grab, clientY: grab.clientY + 60 }]);
+            expect(v.scrollTop).toBe(later);
+        } finally {
+            touch(globalThis, 'touchend', [], [grab]);
         }
     });
 

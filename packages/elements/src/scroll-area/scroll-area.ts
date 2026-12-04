@@ -156,7 +156,8 @@ export class GeScrollArea extends UiElement {
         if (!fromTouch && event.button !== 0) return;
         const viewport = this.viewport.value;
         if (!viewport) return;
-        const start = fromTouch ? event.touches[0] : event;
+        // The finger that landed on this thumb, not whichever finger happens to be first on the screen.
+        const start = fromTouch ? event.changedTouches[0] : event;
         if (!start) return;
         const { clientX: startX, clientY: startY } = start;
         const { scrollTop, scrollLeft } = viewport;
@@ -167,7 +168,8 @@ export class GeScrollArea extends UiElement {
         const scrollPerPixel = this.scrollPerThumbPixel(viewport, event.currentTarget, axis);
 
         this.endDrag();
-        this.dragTouchId = fromTouch ? (event.changedTouches[0] ?? event.touches[0])?.identifier : undefined;
+        const touchId = fromTouch ? (start as Touch).identifier : undefined;
+        this.dragTouchId = touchId;
         // Own listeners rather than shared/touch's onPointerDrag, which would bundle the whole touch module here.
         const drag = new AbortController();
         const { signal } = drag;
@@ -180,14 +182,20 @@ export class GeScrollArea extends UiElement {
                 this.endDrag();
                 return;
             }
-            const point = moveIsTouch ? moveEvent.touches[0] : moveEvent;
+            const point = moveIsTouch ? Array.from(moveEvent.touches).find((touch) => touch.identifier === touchId) : moveEvent;
             if (!point) return;
             if (axis === 'vertical') viewport.scrollTop = scrollTop + (point.clientY - startY) * scrollPerPixel;
             else viewport.scrollLeft = scrollLeft + (point.clientX - startX) * scrollPerPixel;
         };
         globalThis.addEventListener('mousemove', move, { signal });
         globalThis.addEventListener('touchmove', move, { signal, passive: false });
-        for (const type of ['mouseup', 'touchend', 'touchcancel']) globalThis.addEventListener(type, () => this.endDrag(), { signal });
+        globalThis.addEventListener('mouseup', () => this.endDrag(), { signal });
+        // Only the dragging finger lifting ends the drag; another finger lifting leaves it running.
+        const touchEnd = (endEvent: TouchEvent) => {
+            if (Array.from(endEvent.changedTouches).some((touch) => touch.identifier === touchId)) this.endDrag();
+        };
+        globalThis.addEventListener('touchend', touchEnd, { signal });
+        globalThis.addEventListener('touchcancel', touchEnd, { signal });
         this.dragCleanup = () => drag.abort();
     }
 

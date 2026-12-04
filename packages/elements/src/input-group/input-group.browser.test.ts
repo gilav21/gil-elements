@@ -167,4 +167,27 @@ describe('ge-input inside ge-input-group (shadcn-angular #284)', () => {
         await (input as unknown as { updateComplete: Promise<boolean> }).updateComplete;
         expect(field(input).disabled).toBe(true);
     });
+
+    it('leaves a field disabled by its group out of the form data, as a disabled fieldset does, and puts it back when re-enabled', async () => {
+        const page = await mount(`<form><ge-input-group style="width:20rem">
+            <ge-input name="a" value="one" aria-label="A"></ge-input>
+            <ge-input-group-input name="b" value="two" aria-label="B"></ge-input-group-input>
+        </ge-input-group></form>`);
+        const form = page.querySelector('form')!;
+        const groupEl = page.querySelector<GeInputGroup>('ge-input-group')!;
+        const fields = [...page.querySelectorAll('ge-input, ge-input-group-input')] as unknown as { updateComplete: Promise<boolean> }[];
+        const submitted = () => Object.fromEntries(new FormData(form).entries());
+        const settled = async () => {
+            await groupEl.updateComplete;
+            for (const f of fields) await f.updateComplete;
+        };
+        await settled();
+        expect(submitted()).toEqual({ a: 'one', b: 'two' });
+        groupEl.disabled = true;
+        await settled();
+        expect(submitted()).toEqual({});
+        groupEl.disabled = false;
+        await settled();
+        expect(submitted()).toEqual({ a: 'one', b: 'two' });
+    });
 });
