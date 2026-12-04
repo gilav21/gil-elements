@@ -6,7 +6,8 @@ const encoder = new TextEncoder();
 
 /**
  * One cell. A string is a shared string (text, as Angular writes every cell). A finite number is a numeric cell, a boolean a boolean cell, a
- * valid `Date` a date serial with a date format (a date before 1900-03-01, where Excel's calendar is off by a day, is written as ISO text).
+ * valid `Date` a date serial of its local wall-clock time with a date format (a date before 1900-03-01, where Excel's calendar is off by a
+ * day, or after 9999, is written as its UTC ISO text, `toISOString()`).
  * `null` / `undefined` leave the cell out; a non-finite number or an invalid date is written as its text.
  */
 export type XlsxCell = string | number | boolean | Date | null | undefined;

@@ -70,7 +70,7 @@ interface Setup {
     teardown: () => void;
 }
 
-function setup(options?: ExportOptions<Row> | false, localeCode = 'en'): Setup {
+function setup(options?: ExportOptions<Row> | false, localeCode = 'en', root: object = {}): Setup {
     const rows: Row[] = [{ id: '1', name: 'Alice', score: 30 }];
     const state: State = { sorted: rows, raw: rows, page: rows, columns: COLUMNS, tree: [], rawTree: [] };
     const { query, calls } = fakeQuery(state);
@@ -80,16 +80,21 @@ function setup(options?: ExportOptions<Row> | false, localeCode = 'en'): Setup {
     const announced: string[] = [];
     const events: [string, unknown][] = [];
     let api: ExportApi<Row> | undefined;
+    let live = true; // as the addon kit's host: after the teardown it provides no service
     const host = {
-        root: {} as HTMLElement,
+        root: root as HTMLElement,
         resolvedLocale: { code: localeCode },
         emit: (name: string, detail: unknown) => events.push([name, detail]),
         announce: (message: string) => announced.push(message),
         setBusy: (label: string | null) => busy.push(label),
         expose: (a: object) => (api = a as ExportApi<Row>),
-        provider: (key: string) => (key === 'query' ? query : key === 'selection' ? selection : undefined),
+        provider: (key: string) => (!live ? undefined : key === 'query' ? query : key === 'selection' ? selection : undefined),
     } as unknown as DataTableAddonHost<Row>;
-    const teardown = (exportAddon.setup(host as DataTableAddonHost, options) ?? (() => undefined)) as () => void;
+    const stop = (exportAddon.setup(host as DataTableAddonHost, options) ?? (() => undefined)) as () => void;
+    const teardown = (): void => {
+        stop();
+        live = false;
+    };
     return { api: api as ExportApi<Row>, busy, announced, events, calls, state, selected, teardown };
 }
 
@@ -576,6 +581,20 @@ describe('export addon: download, signals and lifecycle', () => {
         expect(stub.downloads).toEqual([]);
         expect(t.events).toEqual([]);
         expect(t.announced).toEqual([]);
+    });
+
+    it('finishes a running export when the addon restarts while the table stays connected (changed options), file included (review 10)', async () => {
+        let release!: (rows: Row[]) => void;
+        const seen: (AbortSignal | undefined)[] = [];
+        const t = setup({ provider: (_query, signal) => (seen.push(signal), new Promise<Row[]>((resolve) => (release = resolve))) }, 'en', { isConnected: true });
+        const pending = t.api.exportToCsv('kept');
+        await Promise.resolve();
+        t.teardown();
+        expect(seen[0]?.aborted).toBe(false);
+        release([{ id: '9', name: 'Late', score: 1 }]);
+        await expect(pending).resolves.toBeUndefined();
+        expect(stub.downloads.map((d) => d.name)).toEqual(['kept.csv']);
+        expect(await text(blobs.at(-1))).toBe('﻿ID,Name,Score\r\n9,Late,1');
     });
 
     it('reports a provider that returns no array (a page object) as an export error, not as nothing to export (review 9)', async () => {

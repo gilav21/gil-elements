@@ -133,8 +133,10 @@ export interface QueryService<T> {
     renderedTreeRowAt(index: number): FlattenedTreeRow<T> | undefined;
     rowContext(row: T, index: number): RowActionContext<T>;
     cellValue(row: T, key: string | keyof T, column?: ColumnDef<T>): unknown;
-    /** Header row plus cells as strings, the view copy and export share. `onlyVisible: false` includes the hidden data columns. */
-    /** `columns` (wave 7): draw exactly these instead of `exportColumns(options)`, so a chunked export keeps one column snapshot. */
+    /**
+     * Header row plus cells as strings, the view copy and export share. `onlyVisible: false` includes the hidden data columns. `columns`
+     * (wave 7): draw exactly these instead of `exportColumns(options)`, so a chunked export keeps one column snapshot.
+     */
     exportData(options?: DataTableExportOptions, rows?: readonly T[], columns?: readonly ColumnDef<T>[]): string[][];
     /** Wave 7: the columns `exportData` draws for these options, in its order (the export addon reads raw values through them). */
     exportColumns(options?: DataTableExportOptions): readonly ColumnDef<T>[];

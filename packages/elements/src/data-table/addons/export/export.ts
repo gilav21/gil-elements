@@ -68,14 +68,15 @@ export interface ExportOptions<T = unknown> {
  * What `table.addon<ExportApi>('export')` returns. Concurrent calls run independently; the busy overlay stays while any runs. In server mode
  * (`local-filtering` or `local-pagination` off) without a `provider` (option or per call) or `rows`, an export holds only the rows loaded in
  * the table, as in Angular; the table warns once. Give a provider to fetch every matching row (it receives `exportQuery()`). When the
- * table is torn down mid-export, `exportToCsv` / `exportToExcel` resolve without a file and `toCsv` / `toXlsx` reject with an AbortError.
+ * table is removed mid-export, `exportToCsv` / `exportToExcel` resolve without a file and `toCsv` / `toXlsx` reject with an AbortError; an
+ * addon restart (changed options) while the table stays lets running exports finish.
  */
 export interface ExportApi<T = unknown> {
     /** Downloads `<filename>.csv` (UTF-8 with BOM, CRLF, formula-guarded cells). The second argument may be the rows, as in Angular. */
     exportToCsv(filename?: string, request?: ExportRequest<T> | readonly T[]): Promise<void>;
     /** Downloads `<filename>.xlsx`. */
     exportToExcel(filename?: string, request?: ExportRequest<T> | readonly T[]): Promise<void>;
-    /** The CSV text (no BOM), without downloading. */
+    /** The CSV text (no BOM), without downloading. One string: a very large export can pass the engine's string limit, where `exportToCsv` does not. */
     toCsv(request?: ExportRequest<T>): Promise<string>;
     /** The XLSX bytes, without downloading. */
     toXlsx(request?: ExportRequest<T>): Promise<Uint8Array>;
@@ -247,7 +248,7 @@ function csvParts(grid: readonly (readonly string[])[]): string[] {
 /** The export flow of one table: rows, grid, file. */
 class TableExporter<T> {
     private busyCount = 0;
-    /** Aborted at teardown: a pending provider rejects the export then instead of holding it forever. */
+    /** Aborted at a teardown that removes the table: a pending provider ends the export then instead of holding it forever. */
     private readonly disposal = new AbortController();
 
     constructor(
@@ -262,7 +263,13 @@ class TableExporter<T> {
         toXlsx: (request) => this.busy(async () => this.xlsx(request ?? {})),
     };
 
+    /**
+     * The table is gone (disconnected): running exports end. The table is still there (the addon restarts because its options changed, or
+     * was taken out of `addons`): running exports finish with the services they started with and still download their file; only their
+     * events, announcements and busy overlay go with the old host.
+     */
     dispose(): void {
+        if ((this.host.root as { isConnected?: boolean }).isConnected === true) return;
         this.disposal.abort(new DOMException('The table was torn down during the export.', 'AbortError'));
     }
 
@@ -333,9 +340,8 @@ class TableExporter<T> {
         return query;
     }
 
-    private async rows(request: ExportRequest<T>): Promise<readonly T[]> {
+    private async rows(request: ExportRequest<T>, query: QueryService<T>): Promise<readonly T[]> {
         if (request.rows) return request.rows;
-        const query = this.query();
         // 'selected' and 'page' are rows the user sees in the table: always the local ones, never the provider's.
         if (request.scope === 'page') return query.renderedRows();
         if (request.scope === 'selected') {
@@ -388,10 +394,10 @@ class TableExporter<T> {
     private async grid(request: ExportRequest<T>, format: ExportFormat): Promise<XlsxCell[][]> {
         const typed = format === 'xlsx' && request.typedCells === true;
         this.check(request.signal);
-        const rows = await this.rows(request);
+        const query = this.query(); // once, at the start: an addon restart during the export (the table lives on) leaves it working
+        const rows = await this.rows(request, query);
         this.check(request.signal);
         if (!Array.isArray(rows)) throw new TypeError(`[ge-data-table] export: the rows must be an array, got ${rows === null ? 'null' : typeof rows} (a provider returns the rows, not a page object).`);
-        const query = this.query();
         const options = { onlyVisible: request.columns !== 'all' };
         const columns = query.exportColumns(options); // one snapshot: a column hidden or moved during a yield does not change the file
         if (format === 'xlsx') {
