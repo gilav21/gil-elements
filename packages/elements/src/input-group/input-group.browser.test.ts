@@ -4,6 +4,7 @@ import { userEvent } from 'vitest/browser';
 import '@gilav21/elements-base/tokens.css';
 import './define.js';
 import '../button/define.js';
+import '../input/define.js';
 import { mount, useTheme } from '../test-utils.js';
 import type { GeInputGroup, GeInputGroupInput } from './index.js';
 
@@ -113,5 +114,57 @@ describe('ge-input-group', () => {
             const out = await axe.run(page, { rules: { 'color-contrast': { enabled: false } } });
             expect(out.violations).toEqual([]);
         });
+    });
+});
+
+describe('ge-input inside ge-input-group (shadcn-angular #284)', () => {
+    const container = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[data-slot="input-container"]')!;
+    const field = (el: Element) => el.shadowRoot!.querySelector<HTMLInputElement>('input')!;
+    const pad = (el: Element) => getComputedStyle(el).paddingInlineStart;
+
+    it.each(['outline', 'underline', 'ghost'] as const)('a clearable input in a %s group draws no second frame, and is inset from the group\'s frame only when it has one', async (variant) => {
+        const page = await mount(`<ge-input-group variant="${variant}" style="width:20rem"><ge-input clearable value="Clear me" aria-label="Search"></ge-input></ge-input-group>`);
+        const input = page.querySelector('ge-input')!;
+        const style = getComputedStyle(container(input));
+        expect([style.borderTopWidth, style.borderBottomWidth, style.borderLeftWidth, style.boxShadow]).toEqual(['0px', '0px', '0px', 'none']);
+        const clear = input.shadowRoot!.querySelector<HTMLElement>('.clear')!;
+        const framed = variant === 'outline';
+        expect(pad(field(input))).toBe(framed ? '12px' : '0px');
+        expect(getComputedStyle(clear).paddingInlineEnd).toBe(framed ? '8px' : '0px');
+    });
+
+    it('turns a plain outline input ghost, keeps an explicit underline one a bottom rule, and follows a change of the group\'s variant', async () => {
+        const page = await mount(`<ge-input-group id="g" style="width:20rem"><ge-input id="plain" value="Plain" aria-label="Plain"></ge-input></ge-input-group>
+            <ge-input-group style="width:20rem"><ge-input id="under" variant="underline" clearable value="Under" aria-label="Under"></ge-input></ge-input-group>`);
+        const plain = getComputedStyle(field(page.querySelector('#plain')!));
+        expect([plain.borderTopWidth, plain.paddingLeft]).toEqual(['0px', '0px']);
+        const under = getComputedStyle(container(page.querySelector('#under')!));
+        expect([under.borderBottomWidth, under.borderTopWidth]).toEqual(['1px', '0px']);
+
+        const input = page.querySelector<GeInputGroup & { variant: string }>('#g')!;
+        const prefixed = document.createElement('ge-input');
+        prefixed.setAttribute('prefix', '$');
+        prefixed.setAttribute('aria-label', 'Amount');
+        input.append(prefixed);
+        await (prefixed as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+        const prefix = () => getComputedStyle(prefixed.shadowRoot!.querySelector('.prefix')!).paddingInlineStart;
+        expect(prefix()).toBe('12px');
+        input.variant = 'ghost';
+        await input.updateComplete;
+        await (prefixed as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+        expect(prefix()).toBe('0px');
+    });
+
+    it('rings the group while the input has focus, and a disabled group disables the input', async () => {
+        const page = await mount('<ge-input-group style="width:20rem"><ge-input clearable value="x" aria-label="Search"></ge-input></ge-input-group>');
+        const groupEl = page.querySelector<GeInputGroup>('ge-input-group')!;
+        const input = page.querySelector('ge-input')!;
+        field(input).focus();
+        await groupEl.updateComplete;
+        expect(groupEl.shadowRoot!.querySelector('fieldset')!.hasAttribute('data-focus')).toBe(true);
+        groupEl.disabled = true;
+        await groupEl.updateComplete;
+        await (input as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+        expect(field(input).disabled).toBe(true);
     });
 });

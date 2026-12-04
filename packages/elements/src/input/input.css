@@ -53,41 +53,55 @@ input:disabled {
     border-color: var(--ring);
     box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
 }
-:host([variant="underline"]) .plain {
+/* The drawn variant is the attribute's, except inside a ge-input-group, where an outline input is ghost (data-variant). */
+.plain[data-variant="underline"] {
     border-radius: 0;
     border-width: 0 0 1px;
     padding-inline: 0;
     box-shadow: none;
 }
-:host([variant="underline"]) .plain:focus-visible {
+.plain[data-variant="underline"]:focus-visible {
     border-color: var(--ring);
 }
-:host([variant="ghost"]) .plain {
+.plain[data-variant="ghost"] {
     border-width: 0;
     padding-inline: 0;
     box-shadow: none;
 }
-:host([variant="underline"]) .plain,
-:host([variant="ghost"]) .plain {
+.plain[data-variant="underline"],
+.plain[data-variant="ghost"] {
     background-color: transparent;
 }
 
-/* container: prefix, suffix, clear button or spinner share one border */
+/* container: prefix, suffix, clear button or spinner share one frame, drawn by the same variant as a plain input (so
+   inside a group, ghost, it draws none and the group owns the one border). */
 .container {
     position: relative;
     display: flex;
     align-items: center;
     width: 100%;
     height: calc(2.25rem * var(--_d));
-    border: 1px solid var(--input);
+    border: 0 solid var(--input);
+    background-color: transparent;
+    transition: color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1), border-color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1),
+        box-shadow calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
+}
+.container[data-variant="outline"] {
+    border-width: 1px;
     border-radius: var(--radius);
     background-color: color-mix(in oklab, var(--input) var(--input-surface-mix, 0%), transparent);
     box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-    transition: color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1), box-shadow calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
 }
-.container:has(input:focus-visible) {
+.container[data-variant="outline"]:has(input:focus-visible) {
     border-color: var(--ring);
     box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent), 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+.container[data-variant="underline"] {
+    border-bottom-width: 1px;
+    border-radius: 0;
+}
+.container[data-variant="underline"]:has(input:focus-visible) {
+    border-color: var(--ring);
 }
 .container[data-disabled] {
     pointer-events: none;
@@ -98,10 +112,12 @@ input:disabled {
     flex: 1 1 0%;
     height: 100%;
     padding-inline: 0;
-    /* Same as shadcn-angular (#215): without a prefix the text would sit on the border. */
+}
+/* Same as shadcn-angular (#215, #284): without a prefix the text would sit on the frame; with no frame it stays flush. */
+.container[data-framed] .inner {
     padding-inline-start: calc(0.75rem * var(--_d));
 }
-.prefix + .inner {
+.container[data-framed] .prefix + .inner {
     padding-inline-start: 0;
 }
 .affix {
@@ -114,11 +130,15 @@ input:disabled {
     user-select: none;
 }
 .prefix {
-    padding-inline-start: 0.75rem;
     padding-inline-end: 0.25rem;
 }
 .suffix {
     padding-inline-start: 0.25rem;
+}
+[data-framed] > .prefix {
+    padding-inline-start: 0.75rem;
+}
+[data-framed] > .suffix {
     padding-inline-end: 0.75rem;
 }
 .clear {
@@ -128,7 +148,6 @@ input:disabled {
     justify-content: center;
     margin: 0;
     padding: 0;
-    padding-inline-end: 0.5rem;
     border: 0;
     background: transparent;
     color: var(--muted-foreground);
@@ -148,8 +167,11 @@ input:disabled {
     display: flex;
     flex-shrink: 0;
     align-items: center;
-    padding-inline-end: 0.5rem;
     pointer-events: none;
+}
+[data-framed] > .clear,
+[data-framed] > .busy {
+    padding-inline-end: 0.5rem;
 }
 .spinner {
     display: inline-flex;

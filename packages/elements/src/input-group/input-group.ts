@@ -1,31 +1,19 @@
 import { html, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import { adoptChildren } from '../shared/compound.js';
+import { INPUT_GROUP_REGISTER, type InputGroupControl, type InputGroupHost, type InputGroupJoiner, type InputGroupVariant } from './input-group-contract.js';
 import css from './input-group.css?inline';
 
-export const INPUT_GROUP_REGISTER = 'ge-input-group-register';
-
-export type InputGroupVariant = 'outline' | 'underline' | 'ghost';
-
-/** A control that takes its disabled state from the group. */
-export interface InputGroupControl extends HTMLElement {
-    requestUpdate(): void;
-}
-
-export interface InputGroupHost extends HTMLElement {
-    readonly disabled: boolean;
-    register(control: InputGroupControl): void;
-    unregister(control: InputGroupControl): void;
-}
+export { INPUT_GROUP_REGISTER, type InputGroupControl, type InputGroupHost, type InputGroupVariant } from './input-group-contract.js';
 
 /**
  * One bordered row that holds a text field and its addons (an icon, a unit, a button), sharing a single border
- * and focus ring. Put `ge-input-group-addon` and `ge-input-group-input` inside; `disabled` disables the field
+ * and focus ring. Put `ge-input-group-addon` and `ge-input-group-input` (or a `ge-input`) inside; `disabled` disables the field
  * and dims the whole row.
  *
  * The ring shows while the field has focus, not when an addon's button does.
  *
- * @slot - `ge-input-group-addon`, `ge-input-group-input`.
+ * @slot - `ge-input-group-addon`, `ge-input-group-input` or `ge-input`.
  * @attr {'outline' | 'underline' | 'ghost'} variant - Border treatment. Defaults to `outline`.
  * @attr {boolean} disabled - Disables the field inside and dims the row.
  * @csspart group - The row.
@@ -57,6 +45,8 @@ export class GeInputGroup extends UiElement implements InputGroupHost {
     override connectedCallback(): void {
         super.connectedCallback();
         this.dataset.slot = 'input-group';
+        // A `ge-input` defined before the group connected before the group could answer it: ask it again.
+        for (const field of this.querySelectorAll<InputGroupJoiner>('*')) field.joinInputGroup?.();
     }
 
     register(control: InputGroupControl): void {
@@ -69,7 +59,8 @@ export class GeInputGroup extends UiElement implements InputGroupHost {
     }
 
     protected override updated(changed: Map<PropertyKey, unknown>): void {
-        if (changed.has('disabled')) for (const control of this.controls) control.requestUpdate();
+        // A `ge-input` inside draws its frame from the group's variant.
+        if (changed.has('disabled') || changed.has('variant')) for (const control of this.controls) control.requestUpdate();
     }
 
     private isField(target: EventTarget | null): boolean {

@@ -196,3 +196,40 @@ describe('ge-input', () => {
         expect([start('suffix'), start('prefix'), start('dense')]).toEqual(['12px', '0px', '9px']);
     });
 });
+
+describe('ge-input container frame follows the variant (shadcn-angular #284)', () => {
+    const container = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[data-slot="input-container"]')!;
+
+    it('draws the full frame for outline, only the bottom rule for underline, and nothing for ghost', async () => {
+        const page = await mount(['outline', 'underline', 'ghost'].map((v) => `<ge-input variant="${v}" clearable prefix="$" value="x" aria-label="${v}"></ge-input>`).join(''));
+        const [outline, underline, ghost] = [...page.querySelectorAll('ge-input')].map((el) => getComputedStyle(container(el)));
+        expect([outline!.borderTopWidth, outline!.borderLeftWidth, outline!.boxShadow === 'none']).toEqual(['1px', '1px', false]);
+        expect([underline!.borderBottomWidth, underline!.borderTopWidth, underline!.borderLeftWidth, underline!.borderTopLeftRadius]).toEqual(['1px', '0px', '0px', '0px']);
+        expect([ghost!.borderTopWidth, ghost!.borderBottomWidth, ghost!.boxShadow]).toEqual(['0px', '0px', 'none']);
+        // With no frame on the edges the prefix sits flush, like the text of a plain underline or ghost input.
+        const prefix = (i: number) => getComputedStyle([...page.querySelectorAll('ge-input')][i]!.shadowRoot!.querySelector('.prefix')!).paddingInlineStart;
+        expect([prefix(0), prefix(1), prefix(2)]).toEqual(['12px', '0px', '0px']);
+    });
+
+    it('rings the outline container on focus and recolours the underline container\'s rule', async () => {
+        const page = await mount('<ge-input clearable value="a" aria-label="o"></ge-input><ge-input variant="underline" clearable value="b" aria-label="u"></ge-input>');
+        const [outline, underline] = [...page.querySelectorAll('ge-input')];
+        const resting = [getComputedStyle(container(outline!)).boxShadow, getComputedStyle(container(underline!)).borderBottomColor];
+        outline!.shadowRoot!.querySelector('input')!.focus();
+        await userEvent.keyboard('{Shift}');
+        expect(getComputedStyle(container(outline!)).boxShadow).not.toBe(resting[0]);
+        underline!.shadowRoot!.querySelector('input')!.focus();
+        await userEvent.keyboard('{Shift}');
+        expect(getComputedStyle(container(underline!)).borderBottomColor).not.toBe(resting[1]);
+    });
+
+    it('joins a ge-input-group that is defined after the input connected', async () => {
+        const page = await mount('<ge-input-group style="width:20rem"><ge-input clearable value="late" aria-label="Late"></ge-input></ge-input-group>');
+        const input = first(page);
+        expect(getComputedStyle(container(input)).borderTopWidth).toBe('1px');
+        await import('../input-group/define.js');
+        await (page.querySelector('ge-input-group') as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+        await input.updateComplete;
+        expect(getComputedStyle(container(input)).borderTopWidth).toBe('0px');
+    });
+});

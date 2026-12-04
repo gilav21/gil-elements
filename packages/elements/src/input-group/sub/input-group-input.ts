@@ -4,7 +4,7 @@ import { createRef, ref } from 'lit/directives/ref.js';
 import { UiElement } from '@gilav21/elements-base';
 import { resolveIdRefs } from '../../shared/aria-refs.js';
 import { findParent } from '../../shared/compound.js';
-import { INPUT_GROUP_REGISTER, type InputGroupHost } from '../input-group.js';
+import { INPUT_GROUP_REGISTER, type InputGroupHost } from '../input-group-contract.js';
 import css from './input-group-input.css?inline';
 
 /**
