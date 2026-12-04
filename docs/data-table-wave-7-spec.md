@@ -204,6 +204,21 @@ All values are estimates before any build; the one measured fact is the xlsx sou
 - Server-mode NL filter result: `applyFilters` with only column changes announces nothing for server filtering (the count is unknown), and the core locale has no count-free "filters applied" message. Add one (e.g. `filtersAppliedAnnouncement`) and announce it when the NL filter changed something in server mode.
 - Coalesce the AI fill's writes on large fills (one `writeCells` per batch today: with `concurrency: 1` that is one `data` write, and one pipeline run, per row).
 
+### Package A follow-ups (PR #79)
+- `ge-context-menu-item variant="destructive"` fails axe `color-contrast` in dark mode (the menu element or its tokens, not the addon); the addon's axe test uses plain items until it is fixed.
+- After a long press that opened a menu, Chromium's touch emulation (and iOS) sends compatibility mouse events at the lift; their `mousedown` focuses the held cell natively, so focus leaves the menu there. `shared/touch.ts` `swallowReleaseClick` takes only the `click`; it could cancel the compatibility events of a claimed press too (Android sends none).
+- RTL keyboard / ⋮ placement re-places the menu one frame after it opens (it needs the panel width): a one-frame flicker.
+- The row action context with the tree fields is built in two places (the core's `actionsView` and the addon's gesture path); one builder.
+- The addon's `pointOfEvent` repeats `shared/touch.ts` `pointOf`; reuse it.
+- The kebab slot's `expanded` builds a full `RowActionContext` per row at every render only to compare ids; pass or compare the row id alone.
+- The DOM protocol helpers (`ownClosest`, cell / row address) are duplicated from `data-table-host.ts`; move the pure ones to a shared module both import.
+- Gesture events (`row-menu-open`, `row-context-menu`) fire at the gesture, before a show that a teardown or a newer gesture can still cancel.
+- `boundMenu()` is resolved twice per gesture (gesture and show); resolve once.
+- The core tap-focus check's `active !== null` is implied by `inMenu(active)` (redundant).
+- Chromium's touch emulation sends a held link (`<a>`) a click with no `touchend` before it, so `swallowReleaseClick` (armed by the release) is not armed and the click closes the menu the hold opened.
+- Fixture `cellAt` (data-table-fixtures.ts) is not scoped to its table: with a nested table it can return the inner table's cell.
+- Deviation from Angular (review 4): a gesture on a text field, a link (`a[href]`) or a `data-table-keeps-focus` widget inside the table (a renderer's, a floating filter's, the header filter panel) is the browser's (paste, spelling, open link); a gesture on another control in a cell (a button) opens the menu without moving the grid focus, as the core treats a press on one. Angular's directive takes all of them. The header selector also requires `data-column-id`, so a floating-filter cell is no column header.
+
 ## H. Work packages (strict file ownership after step 0)
 
 Merge order: Step 0 -> A, B, C, D in parallel (disjoint files) -> integration PR (cross-addon browser tests, `full`-style smoke with all addons on one table, axe, size budget lines, parity cases finalised).
