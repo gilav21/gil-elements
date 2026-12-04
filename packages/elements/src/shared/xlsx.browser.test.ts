@@ -120,7 +120,7 @@ describe('generateXlsx', () => {
 
     // Wave 7 (package B): what an XML parser makes of every part, and the corrections round-tripping through the file viewer's reader.
     const HOSTILE = [
-        ['<tag>', '&amp;', '"q"', "'a'", ']]>', 'emoji \u{1F600}', 'עברית RTL', 'ctl\u0001\u0008\u000B\u000C\u001F', 'lone \uD800 x \uDC00', '￾￿'],
+        ['<tag>', '&amp;', '"q"', "'a'", ']]>', 'emoji \u{1F600}', 'עברית RTL', 'ctl\u0001\u0008\u000B\u000C\u001F', 'lone \uD800 x \uDC00', '\uFFFE\uFFFF'],
         ['  lead', 'trail  ', 'two\nlines', '\ttab', '', 'plain'],
     ];
 

@@ -9,8 +9,8 @@ import { computePivot, type PivotConfig, type PivotResult } from './pivot-utils.
 export interface PivotApi<T = unknown> {
     /**
      * The pivot of the table's raw `data`, or of `rows` when given. In a tree table every node counts, children included: a parent that holds
-     * its children's subtotal counts on top of them, so pass the leaves as `rows` for such a tree. Throws when the table is gone (the addon
-     * torn down) and no `rows` are given, rather than pivoting nothing.
+     * its children's subtotal counts on top of them, so pass the leaves as `rows` for such a tree. Throws once the table is gone (the addon
+     * torn down), rather than pivoting nothing or reading keys another way.
      */
     getPivot(config: PivotConfig, rows?: readonly T[]): PivotResult;
 }
@@ -23,10 +23,8 @@ export const pivotAddon: DataTableAddon = {
         host.expose<PivotApi>({
             getPivot(config, rows) {
                 const query = host.provider('query');
-                if (!query) {
-                    if (!rows) throw new Error('[ge-data-table] pivot: the table has no query service (the addon was torn down); pass the rows.');
-                    return computePivot(rows, config);
-                }
+                // Without it the keys could not be read the table's way (accessors, dotted paths): use `computePivot` on plain rows instead.
+                if (!query) throw new Error('[ge-data-table] pivot: the table has no query service (the addon was torn down); call computePivot directly.');
                 // Every data column by key (hidden ones too), so a key that names a column reads through its `accessorFn`; any other key is a field or a dotted path.
                 const columns = new Map(query.exportColumns({ onlyVisible: false }).map((column) => [String(column.accessorKey), column]));
                 const tree = rows ? [] : query.flatTree({ unfiltered: true }); // a tree table: every node, children included

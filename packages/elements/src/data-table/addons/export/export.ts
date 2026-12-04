@@ -25,7 +25,8 @@ export interface ExportRequest<T = unknown> {
     /**
      * Which rows, unless `rows` gives them; a provider (call or option) supplies the rows of `'filtered'` and `'all'` only, never of
      * `'selected'` or `'page'`. `'filtered'` (default, Angular) the filtered and sorted rows of every page;
-     * `'all'` the unfiltered `data`; `'selected'` the filtered and sorted rows that are selected (a selected row a filter hides is not exported);
+     * `'all'` the unfiltered `data`; `'selected'` the filtered and sorted rows that are selected (a selected row a filter hides is not exported;
+     * in server mode only the loaded rows can be: a selected row of another page is not);
      * `'page'` the data rows of the page as drawn. Tree and grouped tables export flat rows (no indentation, no group rows; a grouped table in
      * sort order, as Angular, not group by group); in a tree table
      * `'filtered'` and `'selected'` walk the whole filtered tree, children included, whatever is collapsed or paged, and `'all'` the whole
@@ -69,7 +70,7 @@ export interface ExportOptions<T = unknown> {
  * (`local-filtering` or `local-pagination` off) without a `provider` (option or per call) or `rows`, an export holds only the rows loaded in
  * the table, as in Angular; the table warns once. Give a provider to fetch every matching row (it receives `exportQuery()`). When the
  * table is removed mid-export, `exportToCsv` / `exportToExcel` resolve without a file and `toCsv` / `toXlsx` reject with an AbortError; an
- * addon restart (changed options) while the table stays lets running exports finish.
+ * addon restart (changed options) or a DOM move while the table stays lets running exports finish.
  */
 export interface ExportApi<T = unknown> {
     /** Downloads `<filename>.csv` (UTF-8 with BOM, CRLF, formula-guarded cells). The second argument may be the rows, as in Angular. */
@@ -248,8 +249,12 @@ function csvParts(grid: readonly (readonly string[])[]): string[] {
 /** The export flow of one table: rows, grid, file. */
 class TableExporter<T> {
     private busyCount = 0;
-    /** Aborted at a teardown that removes the table: a pending provider ends the export then instead of holding it forever. */
+    /** Aborted once the table is gone after the teardown: a pending provider ends the export then instead of holding it forever. */
     private readonly disposal = new AbortController();
+    /** Torn down; the table may live on (an options restart, a DOM move) until it is seen disconnected. */
+    private retired = false;
+    /** While retired exports run: looks for the table's removal once a second. */
+    private watch: ReturnType<typeof setInterval> | undefined;
 
     constructor(
         private readonly host: DataTableAddonHost<T>,
@@ -264,13 +269,27 @@ class TableExporter<T> {
     };
 
     /**
-     * The table is gone (disconnected): running exports end. The table is still there (the addon restarts because its options changed, or
-     * was taken out of `addons`): running exports finish with the services they started with and still download their file; only their
-     * events, announcements and busy overlay go with the old host.
+     * Running exports end once the table is gone: checked after the current task (a DOM move disconnects and reconnects in one), at each
+     * step of an export, and once a second while one waits. While the table stays (the addon restarts because its options changed, was
+     * taken out of `addons`, or the table moved) they finish with the services they started with and still download their file; only
+     * their events, announcements and busy overlay go with the old host.
      */
     dispose(): void {
-        if ((this.host.root as { isConnected?: boolean }).isConnected === true) return;
-        this.disposal.abort(new DOMException('The table was torn down during the export.', 'AbortError'));
+        this.retired = true;
+        queueMicrotask(() => this.abortIfGone());
+        if (this.busyCount > 0) this.watch = setInterval(() => this.abortIfGone(), 1000);
+    }
+
+    private abortIfGone(): void {
+        if (this.retired && !this.disposed && (this.host.root as { isConnected?: boolean }).isConnected !== true) {
+            this.disposal.abort(new DOMException('The table was torn down during the export.', 'AbortError'));
+        }
+        if (this.disposed || this.busyCount === 0) this.stopWatch();
+    }
+
+    private stopWatch(): void {
+        clearInterval(this.watch);
+        this.watch = undefined;
     }
 
     private get disposed(): boolean {
@@ -287,12 +306,16 @@ class TableExporter<T> {
         try {
             return await run();
         } finally {
-            if (--this.busyCount === 0) this.host.setBusy(null);
+            if (--this.busyCount === 0) {
+                this.host.setBusy(null);
+                this.stopWatch();
+            }
         }
     }
 
     private check(signal: AbortSignal | undefined): void {
         if (signal?.aborted) throw abortReason(signal);
+        if (this.retired) this.abortIfGone();
         if (this.disposed) throw abortReason(this.disposal.signal);
     }
 

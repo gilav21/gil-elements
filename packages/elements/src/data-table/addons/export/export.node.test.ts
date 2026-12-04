@@ -597,6 +597,39 @@ describe('export addon: download, signals and lifecycle', () => {
         expect(await text(blobs.at(-1))).toBe('﻿ID,Name,Score\r\n9,Late,1');
     });
 
+    it('finishes a running export when the table is moved in the DOM (disconnected and reconnected in one task) (review 11)', async () => {
+        let release!: (rows: Row[]) => void;
+        const root = { isConnected: true };
+        const t = setup({ provider: () => new Promise<Row[]>((resolve) => (release = resolve)) }, 'en', root);
+        const pending = t.api.exportToCsv('moved');
+        await Promise.resolve();
+        root.isConnected = false; // disconnectedCallback: the addons stop
+        t.teardown();
+        root.isConnected = true; // appended elsewhere in the same task
+        await Promise.resolve();
+        release([{ id: '9', name: 'Late', score: 1 }]);
+        await expect(pending).resolves.toBeUndefined();
+        expect(stub.downloads.map((d) => d.name)).toEqual(['moved.csv']);
+    });
+
+    it('ends an export kept by a restart once the table is removed later, even while its provider hangs (review 11)', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        const seen: (AbortSignal | undefined)[] = [];
+        const root = { isConnected: true };
+        const t = setup({ provider: (_query, signal) => (seen.push(signal), new Promise<Row[]>(() => undefined)) }, 'en', root);
+        const pending = t.api.exportToCsv();
+        await Promise.resolve();
+        t.teardown(); // an options restart: the table stays
+        await Promise.resolve();
+        expect(seen[0]?.aborted).toBe(false);
+        root.isConnected = false; // removed later
+        vi.advanceTimersByTime(1000);
+        expect(seen[0]?.aborted).toBe(true);
+        await expect(pending).resolves.toBeUndefined();
+        expect(stub.downloads).toEqual([]);
+        expect(vi.getTimerCount()).toBe(0); // the watch stopped
+    });
+
     it('reports a provider that returns no array (a page object) as an export error, not as nothing to export (review 9)', async () => {
         const t = setup({ provider: async () => ({ rows: [], total: 0 }) as unknown as Row[] });
         await expect(t.api.exportToCsv()).rejects.toBeInstanceOf(TypeError);

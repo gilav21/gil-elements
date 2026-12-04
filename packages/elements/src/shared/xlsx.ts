@@ -49,7 +49,7 @@ function crc32(data: Uint8Array): number {
 }
 
 /** Characters XML 1.0 forbids (C0 controls but tab / LF / CR, lone surrogates, U+FFFE / U+FFFF): Excel calls the file corrupt otherwise. */
-const XML_ILLEGAL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const XML_ILLEGAL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
 function stripXmlIllegal(s: string): string {
   return s.replace(XML_ILLEGAL, '');

@@ -95,7 +95,7 @@ function xmlProblems(xml: string): string[] {
 
 const HOSTILE: XlsxCell[][] = [
     ['<', '&', '"', "'", ']]>', '<![CDATA[x]]>', '&amp;', '\u{1F600}', 'עברית RTL'],
-    ['ctl\u0000\u0001\u0008\u000B\u000C\u000E\u001F', 'lone \uD800', 'lone \uDC00', '￾￿', ' lead', 'trail ', 'a\nb', '\t', ''],
+    ['ctl\u0000\u0001\u0008\u000B\u000C\u000E\u001F', 'lone \uD800', 'lone \uDC00', '\uFFFE\uFFFF', ' lead', 'trail ', 'a\nb', '\t', ''],
     [1, -0, 1e21, true, false, new Date(2024, 1, 29), new Date(2024, 1, 29, 6, 0), null, undefined],
 ];
 
@@ -152,7 +152,7 @@ describe('generateXlsx (node, independent reader)', () => {
         expect(ss).toContain('<si><t>ctl</t></si>');
         expect(ss).toContain('<si><t xml:space="preserve">lone </t></si>');
         expect(ss).toContain('\u{1F600}');
-        expect(ss).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/);
+        expect(ss).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/);
         expect(ss).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
     });
 
