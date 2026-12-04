@@ -27,7 +27,7 @@ svg {
     opacity: 0.5;
 }
 .box rect {
-    transition: filter 200ms cubic-bezier(0, 0, 0.2, 1);
+    transition: filter calc(200ms * var(--motion, 1)) cubic-bezier(0, 0, 0.2, 1);
 }
 .box rect.hot {
     filter: brightness(1.1);

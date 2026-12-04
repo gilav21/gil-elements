@@ -7,7 +7,7 @@
 .cursor {
     margin-inline-start: 0.125rem;
     font-weight: 700;
-    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    animation: pulse calc(2s * var(--motion, 1)) cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 @keyframes pulse {
     50% {

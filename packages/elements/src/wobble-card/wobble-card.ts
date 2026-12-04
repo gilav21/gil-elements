@@ -27,6 +27,9 @@ export class GeWobbleCard extends UiElement {
     declare protected rotateX: number;
     declare protected rotateY: number;
 
+    /** The reduced-motion answer for the current hover, read on its first move and dropped on leave: the read is a style lookup, too costly per mousemove. */
+    private reducedMotion: boolean | null = null;
+
     constructor() {
         super();
         this.intensity = 15;
@@ -43,7 +46,8 @@ export class GeWobbleCard extends UiElement {
     }
 
     private readonly onMouseMove = (event: MouseEvent): void => {
-        if (prefersReducedMotion()) return;
+        this.reducedMotion ??= prefersReducedMotion();
+        if (this.reducedMotion) return;
         const rect = this.getBoundingClientRect();
         const centerX = rect.width / 2;
         const centerY = rect.height / 2;
@@ -52,6 +56,7 @@ export class GeWobbleCard extends UiElement {
     };
 
     private readonly onMouseLeave = (): void => {
+        this.reducedMotion = null;
         this.rotateX = 0;
         this.rotateY = 0;
     };

@@ -6,7 +6,12 @@ export const VARIANT = {
     underline: 'rounded-none border-b focus-visible:border-ring px-0 shadow-none',
     ghost: 'border-none shadow-none focus-visible:ring-0 px-0',
 };
-const CONTAINER = 'relative flex w-full items-center rounded-lg border border-input shadow-xs transition-[color,box-shadow] has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50 dark:bg-input/30 bg-transparent';
+// containerVariants since shadcn-angular #284: the container's frame follows the same (effective) variant as a plain input.
+const CONTAINER = {
+    outline: 'relative flex w-full items-center bg-transparent transition-[color,border-color,box-shadow] rounded-lg border border-input shadow-xs dark:bg-input/30 has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50',
+    underline: 'relative flex w-full items-center bg-transparent transition-[color,border-color,box-shadow] rounded-none border-b border-input has-[input:focus-visible]:border-ring',
+    ghost: 'relative flex w-full items-center bg-transparent transition-[color,border-color,box-shadow]',
+};
 const DISABLED_CONTAINER = 'opacity-50 pointer-events-none cursor-not-allowed';
 const AFFIX = 'text-muted-foreground flex shrink-0 items-center text-sm select-none';
 const X = '<ui-icon class="size-3.5"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ui-icon ui-icon-x size-3.5" data-slot="icon"><path d="m6 6 12 12" /><path d="M18 6 6 18" /></svg></ui-icon>';
@@ -15,16 +20,18 @@ const RING = '<output class="inline-flex" aria-label="Loading" data-slot="spinne
 const attrs = ({ type = 'text', placeholder = '', value = '', disabled = false }) =>
     `type="${type}" placeholder="${placeholder}" ${value ? `value="${value}"` : ''} ${disabled ? 'disabled' : ''}`;
 export const refPlain = (variant, p) => `<ui-input class="contents"><input class="${BASE} ${VARIANT[variant]}" ${attrs(p)} data-slot="input"></ui-input>`;
-const refContainer = (p, { prefix, suffix, clearable, loading }) =>
-    `<ui-input class="contents"><div class="${CONTAINER}${p.disabled ? ` ${DISABLED_CONTAINER}` : ''}" data-slot="input-container">` +
-    (prefix ? `<span class="${AFFIX} ps-3 pe-1">${prefix}</span>` : '') +
-    // Matches shadcn-angular's innerClasses since gilav21/shadcn-angular#215 was fixed upstream: without a prefix the field is padded.
-    `<input class="${BASE} ${VARIANT.ghost} flex-1 h-full${prefix ? '' : ' ps-[calc(0.75rem*var(--\\_d))]'}" ${attrs(p)} data-slot="input">` +
+// `variant` is the effective one (ghost inside a group); `framed` says a frame sits on the start and end edges: the
+// container's own outline or, inside a group, an outline group's (shadcn-angular #284).
+export const refContainer = (p, { prefix, suffix, clearable, loading }, { variant = 'outline', framed = variant === 'outline' } = {}) =>
+    `<ui-input class="contents"><div class="${CONTAINER[variant]}${p.disabled ? ` ${DISABLED_CONTAINER}` : ''}" data-slot="input-container">` +
+    (prefix ? `<span class="${AFFIX} pe-1${framed ? ' ps-3' : ''}">${prefix}</span>` : '') +
+    // Matches shadcn-angular's innerClasses since gilav21/shadcn-angular#215 was fixed upstream: without a prefix the field is padded from a frame.
+    `<input class="${BASE} ${VARIANT.ghost} flex-1 h-full${prefix || !framed ? '' : ' ps-[calc(0.75rem*var(--\\_d))]'}" ${attrs(p)} data-slot="input">` +
     (clearable && p.value
-        ? `<button type="button" tabindex="-1" class="flex shrink-0 items-center justify-center pe-2 text-muted-foreground hover:text-foreground" aria-label="Clear">${X}</button>`
+        ? `<button type="button" tabindex="-1" class="flex shrink-0 items-center justify-center text-muted-foreground hover:text-foreground${framed ? ' pe-2' : ''}" aria-label="Clear">${X}</button>`
         : '') +
-    (loading ? `<div class="flex shrink-0 items-center pe-2 pointer-events-none">${RING}</div>` : '') +
-    (suffix && !loading ? `<span class="${AFFIX} ps-1 pe-3">${suffix}</span>` : '') +
+    (loading ? `<div class="flex shrink-0 items-center pointer-events-none${framed ? ' pe-2' : ''}">${RING}</div>` : '') +
+    (suffix && !loading ? `<span class="${AFFIX} ps-1${framed ? ' pe-3' : ''}">${suffix}</span>` : '') +
     '</div></ui-input>';
 const refFloating = (variant, p, label, active) =>
     `<ui-input class="contents"><div class="relative" data-slot="input-floating" data-variant="${variant}"><input class="${BASE} ${VARIANT[variant]}" ${attrs({ ...p, placeholder: active ? p.placeholder : '' })} id="f" data-slot="input">` +
@@ -59,6 +66,12 @@ items.push(
     { id: 'loading-hides-suffix', at: 700, wrap: W, ref: refContainer({ value: 'query' }, { loading: true, suffix: 'kg' }), el: el({ value: 'query' }, ' loading suffix="kg"') },
     { id: 'container-disabled', wrap: W, ref: refContainer({ value: 'Locked', disabled: true }, { prefix: '$' }), el: el({ value: 'Locked', disabled: true }, ' prefix="$"') },
     { id: 'container-focus', wrap: W, focus: FOCUS, ref: refContainer({ value: 'Gil' }, { prefix: '$', suffix: 'kg' }), el: el({ value: 'Gil' }, ' prefix="$" suffix="kg"') },
+    // shadcn-angular #284: anything that needs the container keeps the chosen variant's frame.
+    ...['underline', 'ghost'].flatMap((variant) => [
+        { id: `${variant}-container`, wrap: W, ref: refContainer({ value: 'Gil' }, { prefix: '$', suffix: 'kg', clearable: true }, { variant }), el: el({ variant, value: 'Gil' }, ' prefix="$" suffix="kg" clearable') },
+        { id: `${variant}-container-focus`, wrap: W, focus: FOCUS, ref: refContainer({ value: 'Gil' }, { clearable: true }, { variant }), el: el({ variant, value: 'Gil' }, ' clearable') },
+    ]),
+    { id: 'underline-loading', at: 700, wrap: W, ref: refContainer({ placeholder: 'Underline, loading' }, { loading: true }, { variant: 'underline' }), el: el({ variant: 'underline', placeholder: 'Underline, loading' }, ' loading') },
     // A bare <ui-skeleton> is an inline box in block flow and collapses; a flex parent makes it the visible 2.25rem bar.
     { id: 'skeleton', at: 700, wrap: `${W}display:flex`, ref: '<ui-input class="contents"><ui-skeleton class="rounded-md animate-pulse bg-primary/10 h-9 w-full rounded-md"></ui-skeleton></ui-input>', el: '<ge-input skeleton></ge-input>' },
     { id: 'density-0.75', wrap: `${W}--density:0.75;`, ref: refPlain('outline', { value: 'Gil Avraham' }), el: el({ value: 'Gil Avraham' }) },

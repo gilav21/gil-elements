@@ -26,8 +26,4 @@
         transform: rotate(360deg);
     }
 }
-@media (prefers-reduced-motion: reduce) {
-    .overlay svg {
-        animation: none;
-    }
-}
+

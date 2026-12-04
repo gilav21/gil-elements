@@ -1,5 +1,6 @@
 import { html, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
+import { motionTime } from '../shared/motion.js';
 import css from './text-reveal.css?inline';
 
 /** HTML's collapsible whitespace; a no-break space is deliberately left out so it can join two words. */
@@ -11,7 +12,7 @@ const WHITESPACE_RUN = /[ \t\n\r\f]+/;
  * make no empty words, and a no-break space keeps its two words together. Plain text only: markup is escaped.
  *
  * @attr {string} text - The sentence to reveal.
- * @attr {number} delay - Milliseconds between consecutive words; word `n` starts at `n * delay`. Each word's own animation runs for a fixed 1s, so a large delay stretches the reveal. Defaults to 50. Under `prefers-reduced-motion: reduce` every word shows at once.
+ * @attr {number} delay - Milliseconds between consecutive words; word `n` starts at `n * delay`. Each word's own animation runs for 1s (both times multiplied by `--motion`), so a large delay stretches the reveal. Defaults to 50. At `--motion: 0` (which `prefers-reduced-motion: reduce` sets) every word shows at once.
  * @csspart base - The flex-wrapped word container; set text size, alignment or `justify-content` on the host or here.
  */
 export class GeTextReveal extends UiElement {
@@ -33,7 +34,7 @@ export class GeTextReveal extends UiElement {
     protected override render() {
         const words = this.text.split(WHITESPACE_RUN).filter((word) => word !== '');
         return html`<div class="base" part="base" data-slot="text-reveal">${words.map(
-            (word, index) => html`<span class="word" style="animation-delay: ${index * this.delay}ms">${word}&nbsp;</span>`,
+            (word, index) => html`<span class="word" style="animation-delay: ${motionTime(index * this.delay)}">${word}&nbsp;</span>`,
         )}</div>`;
     }
 }

@@ -1,5 +1,6 @@
 import { html, nothing, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
+import { motionScale } from '../../shared/motion.js';
 import css from './dock-item.css?inline';
 
 /**
@@ -32,13 +33,14 @@ export class GeDockItem extends UiElement {
         clearTimeout(this.bounceTimer);
     }
 
-    /** Plays the 750ms macOS-style bounce, e.g. to acknowledge a launch. Ignored while one is already running. */
+    /** Plays the 750ms macOS-style bounce (multiplied by `--motion`), e.g. to acknowledge a launch. Ignored while one is already running. */
     startBounce(): void {
         if (this.bouncing) return;
         this.bouncing = true;
         this.bounceTimer = setTimeout(() => {
             this.bouncing = false;
-        }, 750);
+            // Scaled like the bounce animation it ends, so --motion 1.5 does not cut it short.
+        }, 750 * motionScale());
     }
 
     /** Sets the item's width in px; the dock calls this on every animation frame of a hover. */

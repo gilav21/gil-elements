@@ -9,7 +9,7 @@ const HEADING_SELECTOR = 'h1,h2,h3,h4,h5,h6';
 const SCROLL_MARGIN = 12;
 const INSET_ATTRIBUTE = 'data-outline-open';
 const INSET_CSS = `
-ge-rich-text-editor > [data-slot='editor'][${INSET_ATTRIBUTE}] { transition: padding 150ms; }
+ge-rich-text-editor > [data-slot='editor'][${INSET_ATTRIBUTE}] { transition: padding calc(150ms * var(--motion, 1)); }
 @media (min-width: 768px) { ge-rich-text-editor > [data-slot='editor'][${INSET_ATTRIBUTE}] { padding-inline-start: calc(16rem + 8px); } }
 @media (min-width: 1024px) { ge-rich-text-editor > [data-slot='editor'][${INSET_ATTRIBUTE}] { padding-inline-start: calc(20rem + 8px); } }
 `;

@@ -36,7 +36,7 @@
     border-radius: 9999px;
     background-color: var(--input);
     box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-    transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1), background-color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1), border-color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
 }
 .track[data-state="checked"] {
     background-color: var(--primary);
@@ -50,7 +50,7 @@
     border-radius: 9999px;
     background-color: var(--background);
     box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-    transition: translate 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: translate calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
 }
 .track[data-state="checked"] .thumb {
     translate: calc(var(--_w) - var(--_h)) 0;
@@ -75,7 +75,7 @@
 .skeleton {
     display: block;
     background-color: color-mix(in oklab, var(--primary) 10%, transparent);
-    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    animation: pulse calc(2s * var(--motion, 1)) cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 .track-skeleton {
     width: 2.25rem;

@@ -13,7 +13,7 @@
     height: 100%;
     border-radius: 9999px;
     background-color: var(--primary);
-    transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
 }
 /* The native element carries the semantics; it is hidden visually like Tailwind's `sr-only`. */
 progress {

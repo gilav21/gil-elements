@@ -686,7 +686,7 @@ export class GeTour extends UiElement {
         el.style.outline = '2px solid var(--ring, #0ea5e9)';
         el.style.outlineOffset = '4px';
         el.style.borderRadius = '6px';
-        el.style.transition = 'outline 0.15s ease';
+        el.style.transition = 'outline calc(0.15s * var(--motion, 1)) ease';
     }
 
     private clearHighlight(): void {

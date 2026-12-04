@@ -15,7 +15,7 @@ export class GeTableRow extends UiElement {
                 flex-shrink: 0;
                 width: 100%;
                 min-width: max-content;
-                transition: background-color 150ms;
+                transition: background-color calc(150ms * var(--motion, 1));
             }
             :host(:hover) {
                 background-color: color-mix(in oklab, var(--muted) 50%, transparent);

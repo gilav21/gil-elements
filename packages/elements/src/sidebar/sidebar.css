@@ -25,7 +25,7 @@ aside[data-mobile] {
     z-index: 50;
     width: 280px;
     border-inline-end: 1px solid var(--sidebar-border);
-    transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform calc(300ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
 }
 aside[data-mobile][data-side='left'] {
     left: 0;
@@ -43,7 +43,7 @@ aside:not([data-mobile]) {
     top: 0;
     display: none;
     width: 280px;
-    transition: width 300ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: width calc(300ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
 }
 @media (min-width: 768px) {
     aside:not([data-mobile]) {

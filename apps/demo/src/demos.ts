@@ -3382,6 +3382,16 @@ document.getElementById('dl-data').items = [
 </ge-input-group>`,
                 block: true,
             },
+            {
+                title: 'A ge-input inside',
+                note: 'A `ge-input` joins the group: the group draws the one border, so a clearable, prefixed or loading input draws no second frame, and sits flush in an underline or ghost group.',
+                html: `<div style="display:flex;flex-direction:column;gap:0.75rem;width:100%;max-width:24rem">
+  <ge-input-group><ge-input clearable value="Outline group" aria-label="Search, outline group"></ge-input></ge-input-group>
+  <ge-input-group variant="underline"><ge-input clearable value="Underline group" aria-label="Search, underline group"></ge-input></ge-input-group>
+  <ge-input-group variant="ghost"><ge-input clearable prefix="$" value="12.50" aria-label="Amount, ghost group"></ge-input></ge-input-group>
+</div>`,
+                block: true,
+            },
         ],
         api: [
             { name: 'variant', type: "'outline' | 'underline' | 'ghost'", default: "'outline'", description: 'Border treatment of the row.' },

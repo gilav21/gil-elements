@@ -12,7 +12,7 @@ describe('ge-text-reveal', () => {
         const list = words(page.firstElementChild!);
 
         expect(list.map((w) => w.textContent)).toEqual(['Build ', 'faster ', 'with ', 'web ', 'components ']);
-        expect(list.map((w) => w.style.animationDelay)).toEqual(['0ms', '80ms', '160ms', '240ms', '320ms']);
+        expect(list.map((w) => getComputedStyle(w).animationDelay)).toEqual(['0s', '0.08s', '0.16s', '0.24s', '0.32s']);
     });
 
     it('keeps two words joined by a no-break space together, escapes markup, and renders nothing for empty text', async () => {
@@ -35,12 +35,12 @@ describe('ge-text-reveal', () => {
         expect(frames[0]).toMatchObject({ opacity: '0', filter: 'blur(10px)', transform: 'translateY(10px)' });
         expect(frames.at(-1)).toMatchObject({ opacity: '1', filter: 'blur(0px)', transform: 'translateY(0px)' });
 
-        expect(words(el).map((w) => w.style.animationDelay)).toEqual(['0ms', '50ms']);
+        expect(words(el).map((w) => getComputedStyle(w).animationDelay)).toEqual(['0s', '0.05s']);
 
         el.text = 'one two three';
         el.delay = 200;
         await el.updateComplete;
-        expect(words(el).map((w) => w.style.animationDelay)).toEqual(['0ms', '200ms', '400ms']);
+        expect(words(el).map((w) => getComputedStyle(w).animationDelay)).toEqual(['0s', '0.2s', '0.4s']);
     });
 
     it('wraps long text between words, never inside one', async () => {

@@ -24,7 +24,7 @@
     line-height: 1.25rem;
     color: var(--primary);
     cursor: default;
-    transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
 }
 .back:hover {
     color: color-mix(in oklab, var(--primary) 80%, transparent);
@@ -60,7 +60,7 @@ svg {
     opacity: 0.5;
 }
 .bar-group rect {
-    transition: all 200ms cubic-bezier(0, 0, 0.2, 1);
+    transition: all calc(200ms * var(--motion, 1)) cubic-bezier(0, 0, 0.2, 1);
 }
 .bar-group rect[data-hover] {
     filter: brightness(1.1);
