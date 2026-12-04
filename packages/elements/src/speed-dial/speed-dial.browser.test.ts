@@ -113,16 +113,16 @@ describe('ge-speed-dial', () => {
     it('staggers items by transition-delay in order on open and in reverse on close, and uses 30ms when opened at a point', async () => {
         const page = await mount(dial('transition-delay="50"'));
         const el = first(page);
-        const delays = () => buttons(el).map((item) => item.style.transitionDelay);
-        expect(delays()).toEqual(['100ms', '50ms', '0ms']);
+        const delays = () => buttons(el).map((item) => getComputedStyle(item).transitionDelay);
+        expect(delays()).toEqual(['0.1s', '0.05s', '0s']);
         el.show();
         await el.updateComplete;
         await new Promise((resolve) => setTimeout(resolve, 20));
-        expect(delays()).toEqual(['0ms', '50ms', '100ms']);
+        expect(delays()).toEqual(['0s', '0.05s', '0.1s']);
         el.showAt(200, 200);
         await expect.poll(() => el.dataset.state).toBe('open');
         await new Promise((resolve) => setTimeout(resolve, 20));
-        expect(delays()).toEqual(['0ms', '30ms', '60ms']);
+        expect(delays()).toEqual(['0s', '0.03s', '0.06s']);
     });
 
     it('does nothing while disabled, except close', async () => {

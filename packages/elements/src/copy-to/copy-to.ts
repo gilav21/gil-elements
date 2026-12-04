@@ -1,6 +1,7 @@
 import { html, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import { resolveCommonLocale, type CommonLocale } from '../shared/common-locales.js';
+import { motionScale } from '../shared/motion.js';
 import css from './copy-to.css?inline';
 
 const SHOWN_MS = 1500;
@@ -66,7 +67,7 @@ export class GeCopyTo extends UiElement {
         badge.textContent = resolveCommonLocale(this.locale).copied;
         badge.style.cssText = `position:fixed;top:${rect.top - 30}px;left:${rect.left + rect.width / 2}px;transform:translateX(-50%);background:var(--foreground);color:var(--background);padding:2px 8px;border-radius:4px;font-size:12px;pointer-events:none;z-index:9999;white-space:nowrap`;
         document.body.append(badge);
-        badge.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-in' });
+        badge.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 * motionScale(), easing: 'ease-in' });
         this.badge = badge;
         this.timer = setTimeout(() => this.clearBadge(), SHOWN_MS);
     }

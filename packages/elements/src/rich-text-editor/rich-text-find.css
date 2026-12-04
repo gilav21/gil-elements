@@ -86,7 +86,7 @@
     font-weight: 500;
     color: inherit;
     cursor: pointer;
-    transition: background-color 150ms;
+    transition: background-color calc(150ms * var(--motion, 1));
 }
 
 .find-panel button[data-text] {

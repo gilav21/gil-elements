@@ -28,7 +28,7 @@
     border-radius: calc(var(--radius) - 4px);
     background: transparent;
     text-align: start;
-    transition: background-color 150ms;
+    transition: background-color calc(150ms * var(--motion, 1));
 }
 .table-menu .item:hover,
 .table-menu .item:focus-visible {
@@ -89,7 +89,7 @@
     padding: 0;
     border: 1px solid var(--border);
     border-radius: calc(var(--radius) - 4px);
-    transition: transform 150ms;
+    transition: transform calc(150ms * var(--motion, 1));
 }
 .table-menu .swatch:hover,
 .table-menu .swatch:focus-visible {

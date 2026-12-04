@@ -7,14 +7,14 @@
     width: var(--_width);
     border-radius: 9999px;
     cursor: pointer;
-    transition: width 100ms ease-out, height 100ms ease-out, margin 100ms ease-out;
+    transition: width calc(100ms * var(--motion, 1)) ease-out, height calc(100ms * var(--motion, 1)) ease-out, margin calc(100ms * var(--motion, 1)) ease-out;
 }
 :host(:hover),
 :host(:focus-within) {
     --ge-dock-label-display: block;
 }
 :host([bouncing]) {
-    animation: bounce 1s infinite;
+    animation: bounce calc(1s * var(--motion, 1)) infinite;
 }
 @keyframes bounce {
     0%,

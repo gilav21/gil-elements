@@ -1,6 +1,6 @@
 import { html, unsafeCSS, type PropertyValues } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
-import { prefersReducedMotion } from '../shared/motion.js';
+import { motionTime, prefersReducedMotion } from '../shared/motion.js';
 import css from './morphing-text.css?inline';
 
 /**
@@ -71,7 +71,7 @@ export class GeMorphingText extends UiElement {
         const current = texts.length > 0 ? (texts[this.index % texts.length] ?? '') : '';
         const next = texts.length > 0 ? (texts[(this.index + 1) % texts.length] ?? '') : '';
         const longest = texts.reduce((best, text) => (text.length > best.length ? text : best), '');
-        const duration = `${Math.min(this.interval / 3, 500)}ms`;
+        const duration = motionTime(Math.min(this.interval / 3, 500));
         return html`<span class="text" part="text" data-visible=${this.visible ? 'true' : 'false'} style="transition-duration:${duration}">${current}</span
             ><span class="text" part="text" data-visible=${this.visible ? 'false' : 'true'} style="transition-duration:${duration}">${next}</span
             ><span class="size">${longest}</span>`;

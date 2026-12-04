@@ -3,6 +3,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { UiElement } from '@gilav21/elements-base';
 import { adoptChildren } from '../shared/compound.js';
 import { createFlip, type FlipHandle } from '../shared/flip.js';
+import { motionScale, prefersReducedMotion } from '../shared/motion.js';
 import { startAutoScroll, type AutoScrollController } from '../shared/auto-scroll.js';
 import { acquireAriaLive, type AriaLiveHandle } from '../shared/sortable-aria-live.js';
 import {
@@ -69,8 +70,10 @@ export type SortableTrackByFn<T = unknown> = (item: T, index: number) => unknown
 export type SortableRenderItem<T = unknown> = (item: T, index: number) => unknown;
 
 /**
- * Pre-made land-effect names for the `landEffect` property. Each plays a one-shot Web Animations effect that is
- * skipped under `prefers-reduced-motion`; any other string is added to the item as a class and removed after ~700ms.
+ * Pre-made land-effect names for the `landEffect` property. Each plays a one-shot Web Animations effect whose
+ * duration is scaled by `--motion` and that is skipped at `--motion: 0` (which the OS reduced-motion setting implies);
+ * any other string is added to the item as a class and removed after ~700ms (scaled by `--motion`, but the full 700ms
+ * at `0`).
  */
 export const SORTABLE_LAND_EFFECTS = {
     flash: 'ge-sortable-land-flash',
@@ -86,6 +89,8 @@ export interface SortableHost extends HTMLElement {
     readonly dragSource: number | null;
     readonly liftedIndex: number | null;
     readonly effectiveDragDelta: { x: number; y: number };
+    /** Whether motion is suppressed for the current drag, read once when it starts (the read is a style lookup). */
+    readonly dragReducedMotion: boolean;
     readonly resolvedListId: string;
     indexOf(item: HTMLElement): number;
     positionClassFor(item: HTMLElement): string;
@@ -168,13 +173,10 @@ const BUILT_IN_LAND_EFFECTS: Record<string, BuiltInLandEffect> = {
     },
 };
 
-function prefersReducedMotion(): boolean {
-    return globalThis.window?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-}
-
 function playBuiltInLandEffect(el: HTMLElement, effect: BuiltInLandEffect): void {
-    if (prefersReducedMotion()) return;
-    el.animate(effect.keyframes, { duration: effect.duration, easing: effect.easing, composite: 'add', fill: 'none' });
+    const scale = motionScale();
+    if (scale === 0) return;
+    el.animate(effect.keyframes, { duration: effect.duration * scale, easing: effect.easing, composite: 'add', fill: 'none' });
 }
 
 let nextId = 0;
@@ -261,6 +263,8 @@ export class GeSortable extends UiElement implements SortableHost {
     /** The gap the dragged item would drop into (`0` to the item count), or `null`. */
     declare dragTarget: number | null;
     declare dragDelta: { x: number; y: number };
+    /** Whether motion is suppressed for the current drag: read once when it starts, since the dragged row restyles on every move. */
+    dragReducedMotion = false;
     /** Index of the item lifted with the keyboard, or `null`. */
     declare liftedIndex: number | null;
     declare placeholderRect: DOMRect | null;
@@ -641,7 +645,10 @@ export class GeSortable extends UiElement implements SortableHost {
             }
             // On the item itself, where the page's own stylesheet can reach it.
             el.classList.add(cls);
-            setTimeout(() => el.classList.remove(cls), GeSortable.LAND_EFFECT_MS);
+            // Scaled like the class's own animation, so --motion 1.5 does not cut it short. At 0 a class whose
+            // reduced-motion fallback is a static highlight still needs its whole window to be seen.
+            const scale = motionScale();
+            setTimeout(() => el.classList.remove(cls), GeSortable.LAND_EFFECT_MS * (scale === 0 ? 1 : scale));
         }, 0);
     }
 
@@ -723,6 +730,7 @@ export class GeSortable extends UiElement implements SortableHost {
         this.dragSource = fromIndex;
         this.dragTarget = fromIndex;
         this.dragDelta = { x: 0, y: 0 };
+        this.dragReducedMotion = prefersReducedMotion();
         this.placeholderRect = this.rects[fromIndex] ?? null;
         this.dragStartLength = this.itemCount;
         if (this.autoScroll) this.autoScroller = startAutoScroll();

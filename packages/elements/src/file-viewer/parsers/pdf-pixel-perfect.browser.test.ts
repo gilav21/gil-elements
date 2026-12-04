@@ -356,6 +356,28 @@ describe('renderPixelPerfectPaged', () => {
         expect(result.pages[0].text).toBe('');
     });
 
+    it('lays pages and text runs out left to right on a right-to-left page (shadcn-angular #282)', async () => {
+        const pdf = new PdfBuilder()
+            .addFont('F1', 'Helvetica')
+            .setContent('BT /F1 12 Tf 72 720 Td (Hello) Tj ET')
+            .build();
+        const result = await renderPixelPerfectPaged(pdf, { zoom: 1 });
+        const host = document.createElement('div');
+        host.dir = 'rtl';
+        host.innerHTML = `<style>${result.globalCss}</style>${result.pages[0].html}`;
+        document.body.append(host);
+        try {
+            const page = host.querySelector('.pf');
+            const run = host.querySelector('.t');
+            expect(getComputedStyle(page).direction).toBe('ltr');
+            expect(getComputedStyle(run).direction).toBe('ltr');
+            // 72pt from the page's left edge, not mirrored against its right one.
+            expect(run.getBoundingClientRect().left - page.getBoundingClientRect().left).toBeCloseTo(72, -1);
+        } finally {
+            host.remove();
+        }
+    });
+
     describe('zoom scaling', () => {
         it('should scale page dimensions by zoom factor', async () => {
             const pdf = new PdfBuilder(612, 792)

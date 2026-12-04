@@ -13,7 +13,7 @@
 ::slotted([data-slot='sortable-ghost']),
 ::slotted([data-slot='sortable-ghost-host']) {
     pointer-events: none;
-    animation: ge-sortable-ghost-fade-in 110ms ease-out;
+    animation: ge-sortable-ghost-fade-in calc(110ms * var(--motion, 1)) ease-out;
 }
 ::slotted([data-slot='sortable-ghost']) {
     opacity: 0.6;
