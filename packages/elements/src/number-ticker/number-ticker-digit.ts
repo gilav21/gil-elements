@@ -1,6 +1,7 @@
 import { html, unsafeCSS, type PropertyValues } from 'lit';
 import { createRef, ref } from 'lit/directives/ref.js';
 import { UiElement } from '@gilav21/elements-base';
+import { motionScale } from '../shared/motion.js';
 import css from './number-ticker-digit.css?inline';
 
 const DIGIT = /^\d$/;
@@ -11,15 +12,20 @@ const DIGIT = /^\d$/;
  * at once. The first value sets the starting state without animating.
  *
  * @attr {string} digit - The character to show.
+ * @prop {number | undefined} motion - The `--motion` scale the 300ms roll is multiplied by. `ge-number-ticker` reads it once
+ * per count and passes it in, so a frame that changes every digit does not force a style lookup per digit. Unset, the digit
+ * reads it itself on each roll.
  */
 export class GeNumberTickerDigit extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static override readonly properties = {
         digit: { type: String },
+        motion: { attribute: false },
         previous: { state: true },
     };
 
     declare digit: string;
+    declare motion: number | undefined;
     declare previous: string;
 
     private readonly column = createRef<HTMLElement>();
@@ -67,7 +73,7 @@ export class GeNumberTickerDigit extends UiElement {
         const column = this.column.value;
         if (!column) return;
         const current = this.digit;
-        const animation = column.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-50%)' }], { duration: 300, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' });
+        const animation = column.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-50%)' }], { duration: 300 * (this.motion ?? motionScale()), easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' });
         this.animation = animation;
         animation.onfinish = () => {
             if (this.animation !== animation) return;

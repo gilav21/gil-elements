@@ -32,7 +32,7 @@ button {
     font-size: 0.875rem;
     font-weight: 500;
     cursor: pointer;
-    transition: background-color 150ms;
+    transition: background-color calc(150ms * var(--motion, 1));
 }
 :host([compact]) button {
     padding: 0.25rem;
@@ -71,7 +71,7 @@ ge-separator {
     border-radius: calc(var(--radius) - 2px);
     font-size: 0.875rem;
     font-weight: 500;
-    transition: background-color 150ms;
+    transition: background-color calc(150ms * var(--motion, 1));
 }
 :host([compact]) .style-wrap {
     padding-inline: 0.125rem;

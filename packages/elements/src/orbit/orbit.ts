@@ -1,6 +1,6 @@
 import { html, unsafeCSS, type PropertyValues } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
-import { prefersReducedMotion } from '../shared/motion.js';
+import { motionScale } from '../shared/motion.js';
 import css from './orbit.css?inline';
 
 /**
@@ -10,8 +10,8 @@ import css from './orbit.css?inline';
  * `prefers-reduced-motion: reduce` nothing turns and the content rests at its starting angle.
  *
  * @attr {number} radius - Distance from the centre in pixels (default 100).
- * @attr {number} duration - Seconds per revolution (default 10).
- * @attr {number} delay - Seconds before it starts (default 0).
+ * @attr {number} duration - Seconds per revolution (default 10), multiplied by `--motion`.
+ * @attr {number} delay - Seconds before it starts (default 0), multiplied by `--motion`.
  * @attr {boolean} reverse - Turns the other way.
  * @slot - What travels around.
  */
@@ -57,13 +57,14 @@ export class GeOrbit extends UiElement {
     private spin(): void {
         this.animation?.cancel();
         this.animation = undefined;
-        if (prefersReducedMotion()) return;
+        const scale = motionScale();
+        if (scale === 0) return;
         this.animation = this.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], {
-            duration: this.duration * 1000,
+            duration: this.duration * 1000 * scale,
             iterations: Infinity,
             easing: 'linear',
             direction: this.reverse ? 'reverse' : 'normal',
-            delay: this.delay * 1000,
+            delay: this.delay * 1000 * scale,
         });
     }
 

@@ -80,6 +80,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
     .indicator .ring {
-        animation-duration: 3s;
+        animation-duration: calc(3s * var(--motion, 1));
     }
 }

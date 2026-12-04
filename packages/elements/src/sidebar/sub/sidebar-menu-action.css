@@ -20,7 +20,7 @@ button {
     outline: none;
     opacity: var(--ge-sidebar-action-opacity, 1);
     transform: translateY(-50%);
-    transition: opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: opacity calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
 }
 button[data-collapsed] {
     display: none;
