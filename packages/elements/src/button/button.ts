@@ -1,5 +1,6 @@
 import { html, nothing, svg, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
+import { motionScale } from '../shared/motion.js';
 import css from './button.css?inline';
 
 export type ButtonVariant = 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link';
@@ -133,7 +134,9 @@ export class GeButton extends UiElement {
     };
 
     private readonly onRipple = (event: MouseEvent) => {
-        if (!this.ripple || globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (!this.ripple) return;
+        const scale = motionScale();
+        if (scale === 0) return;
         const host = event.currentTarget as HTMLElement;
         const rect = host.getBoundingClientRect();
         const diameter = Math.max(rect.width, rect.height) * 2;
@@ -154,7 +157,7 @@ export class GeButton extends UiElement {
                 { transform: 'scale(0)', opacity: '1' },
                 { transform: 'scale(1)', opacity: '0' },
             ],
-            { duration: 600, easing: 'cubic-bezier(0.2, 0.6, 0.35, 1)', fill: 'forwards' },
+            { duration: 600 * scale, easing: 'cubic-bezier(0.2, 0.6, 0.35, 1)', fill: 'forwards' },
         );
         animation.onfinish = () => wave.remove();
     };

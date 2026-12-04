@@ -32,7 +32,7 @@
     color: inherit;
     background: var(--background);
     cursor: pointer;
-    transition: background-color 150ms, color 150ms;
+    transition: background-color calc(150ms * var(--motion, 1)), color calc(150ms * var(--motion, 1));
 }
 .choice:hover {
     background: var(--accent);
@@ -61,7 +61,7 @@
     border-radius: 9999px;
     border: 1px solid var(--border);
     cursor: pointer;
-    transition: transform 150ms;
+    transition: transform calc(150ms * var(--motion, 1));
 }
 .swatch:hover {
     transform: scale(1.1);
@@ -90,7 +90,7 @@
     color: inherit;
     background: var(--background);
     cursor: pointer;
-    transition: background-color 150ms, color 150ms;
+    transition: background-color calc(150ms * var(--motion, 1)), color calc(150ms * var(--motion, 1));
 }
 .option:hover {
     background: var(--accent);

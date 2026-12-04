@@ -4,7 +4,7 @@ import { createRef, ref } from 'lit/directives/ref.js';
 import { UiElement } from '@gilav21/elements-base';
 import { resolveIdRefs } from '../../shared/aria-refs.js';
 import { findParent } from '../../shared/compound.js';
-import { INPUT_GROUP_REGISTER, type InputGroupHost } from '../input-group.js';
+import { INPUT_GROUP_REGISTER, type InputGroupHost } from '../input-group-contract.js';
 import css from './input-group-input.css?inline';
 
 /**
@@ -103,8 +103,9 @@ export class GeInputGroupInput extends UiElement {
         this.group = undefined;
     }
 
-    protected override willUpdate(changed: PropertyValues<this>): void {
-        if (changed.has('value')) this.internals?.setFormValue(this.value);
+    protected override willUpdate(): void {
+        // A field disabled by its group is left out of the form data, as one in a disabled <fieldset> is.
+        this.internals?.setFormValue(this.group?.disabled ? null : this.value);
     }
 
     protected override updated(changed: PropertyValues<this>): void {
