@@ -67,22 +67,18 @@ describe('the chart data (Angular data-table-range-chart spec 87-141)', () => {
 
     it('cuts a payload to its first categories, the values with them, and keeps a small one as it is', () => {
         const payload = { categories: ['a', 'b', 'c'], series: [{ name: 'S', values: [1, 2, 3] }] };
-        expect(chartableData(payload, 5)).toEqual({ data: payload, table: payload, total: 3, seriesTotal: 1 });
+        expect(chartableData(payload, 5)).toEqual({ data: payload, total: 3, seriesTotal: 1 });
         expect(chartableData(payload, 5).data).toBe(payload);
-        const cut = chartableData(payload, 2);
-        expect(cut).toEqual({ data: { categories: ['a', 'b'], series: [{ name: 'S', values: [1, 2] }] }, table: payload, total: 3, seriesTotal: 1 });
-        expect(cut.table).toBe(payload);
-        expect(chartableData({ categories: ['a'] })).toEqual({ data: null, table: null, total: 0, seriesTotal: 0 });
+        expect(chartableData(payload, 2)).toEqual({ data: { categories: ['a', 'b'], series: [{ name: 'S', values: [1, 2] }] }, total: 3, seriesTotal: 1 });
+        expect(chartableData({ categories: ['a'] })).toEqual({ data: null, total: 0, seriesTotal: 0 });
         expect(CHART_CATEGORY_CAP).toBe(100);
         expect(CHART_SERIES_CAP).toBe(20);
     });
 
     it('cuts a wide payload to its first series, for the chart and the table alike', () => {
         const payload = { categories: ['a', 'b'], series: ['S1', 'S2', 'S3'].map((name) => ({ name, values: [1, 2] })) };
-        const wide = chartableData(payload, 1, 2);
-        expect(wide.data).toEqual({ categories: ['a'], series: [{ name: 'S1', values: [1] }, { name: 'S2', values: [1] }] });
-        expect(wide.table).toEqual({ categories: ['a', 'b'], series: payload.series.slice(0, 2) });
-        expect(wide.seriesTotal).toBe(3);
+        expect(chartableData(payload, 1, 2)).toEqual({ data: { categories: ['a'], series: [{ name: 'S1', values: [1] }, { name: 'S2', values: [1] }] }, total: 2, seriesTotal: 3 });
+        expect(chartableData(payload, 5, 2).data).toEqual({ categories: ['a', 'b'], series: payload.series.slice(0, 2) });
     });
 
     it('builds no data table for a payload without series, whatever the type', () => {

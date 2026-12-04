@@ -28,6 +28,20 @@ const CHART_SIZE = 280;
 
 const stop = (event: Event): void => event.stopPropagation();
 
+const filled = new WeakMap<RangeChartLocale, RangeChartLocale>();
+
+/** The dictionary with English for every empty string: each one names something (the dialog, the figure, the table, a series). */
+function nonEmpty(t: RangeChartLocale): RangeChartLocale {
+    let result = filled.get(t);
+    if (!result) {
+        const en = RANGE_CHART_LOCALES.en;
+        result = { ...t };
+        for (const key of Object.keys(en) as (keyof RangeChartLocale)[]) if (result[key] === '') result[key] = en[key];
+        filled.set(t, result);
+    }
+    return result;
+}
+
 /** A series' name, or the numbered fallback for one without (a column with an empty header). */
 const seriesName = (t: RangeChartLocale, series: readonly { name: string }[], index: number): string =>
     series[index]?.name || interpolate(t.seriesFallback, { n: index + 1 });
@@ -91,6 +105,8 @@ export class GeDataTableRangeChart extends UiElement {
     private view: ({ payload: unknown } & ReturnType<typeof chartableData>) | null = null;
     /** The animation frame a resize waits for before measuring (see `updated`). */
     private fitFrame = 0;
+    /** Whether focus was on a switch or the series picker when the update began: one a new range removes hands focus on. */
+    private focusInControls = false;
     /** Watches the page's `lang`, which the strings follow when no `locale` names a dictionary. */
     private langObserver: MutationObserver | null = null;
     /** Watches the chart area and its content box, to make it scroll only when the content does not fit (see `fitScroll`). */
@@ -112,10 +128,10 @@ export class GeDataTableRangeChart extends UiElement {
         super.connectedCallback();
         this.dataset.slot = 'data-table-range-chart';
         this.listen();
-        const html = this.ownerDocument?.documentElement;
-        if (html && typeof MutationObserver === 'function') {
+        const page = this.ownerDocument?.documentElement;
+        if (page && typeof MutationObserver === 'function') {
             this.langObserver = new MutationObserver(() => this.requestUpdate());
-            this.langObserver.observe(html, { attributes: true, attributeFilter: ['lang'] });
+            this.langObserver.observe(page, { attributes: true, attributeFilter: ['lang'] });
         }
         // a strings change while away, and the chart area's observer (dropped at disconnect) is set up again in `updated`
         if (this.hasUpdated) this.requestUpdate();
@@ -137,12 +153,16 @@ export class GeDataTableRangeChart extends UiElement {
         // index is then the one drawn, so a pick of the shown series (the picker fires nothing for its current value) is not lost later.
         // An index set out of range against the payload is stored as the first too, for the same reason. Only while open: a closed
         // dialog's payload is the last range, and an index set ahead of the next one is kept for it.
+        this.focusInControls = Boolean(this.shadowRoot?.activeElement?.closest('[data-slot="range-chart-controls"]'));
         const data = this.chartView.data;
         if (this.open && data && (changed.has('payload') || changed.has('seriesIndex') || changed.has('open'))) this.seriesIndex = seriesIndexOf(data, this.seriesIndex);
         if (changed.has('for') && this.isConnected) this.listen();
     }
 
     protected override updated(): void {
+        // a new range without several series removes the Stacked switch and the picker: focus would drop out of the modal dialog
+        if (this.focusInControls && !this.shadowRoot?.activeElement) this.shadowRoot?.querySelector<HTMLElement>('[data-slot="range-chart-switcher"] [aria-pressed="true"]')?.focus();
+        this.focusInControls = false;
         // The chart area and its content box live as long as the dialog is open: observed once per opening. The observer reports
         // both sizes at the start and at every change (a viewport resize, the pie's note, a chart drawing taller), so a render that
         // changes neither measures nothing.
@@ -222,9 +242,9 @@ export class GeDataTableRangeChart extends UiElement {
         this.dispatchEvent(new CustomEvent<boolean>('open-change', { detail: next, bubbles: true, composed: true }));
     }
 
-    /** The dialog's title: `heading`, else the locale's, else English (an empty title would leave the dialog unnamed and headerless). */
+    /** The dialog's title: `heading`, else the locale's (English when that is empty: see `nonEmpty`). */
     private headingOf(t: RangeChartLocale): string {
-        return this.heading || t.title || RANGE_CHART_LOCALES.en.title;
+        return this.heading || t.title;
     }
 
     private get chartView(): ReturnType<typeof chartableData> {
@@ -234,7 +254,8 @@ export class GeDataTableRangeChart extends UiElement {
 
     private get text(): RangeChartLocale {
         // the page's language, as the table takes it (a shadow root has no `lang` to inherit); a server render has no document
-        return pickLocale(RANGE_CHART_LOCALES, this.locale as string | RangeChartLocale, this.ownerDocument?.documentElement?.lang ?? '');
+        const picked = pickLocale(RANGE_CHART_LOCALES, this.locale as string | RangeChartLocale, this.ownerDocument?.documentElement?.lang ?? '');
+        return nonEmpty(picked);
     }
 
     /** The dialog's own `open-change` becomes this element's; the series picker's (it bubbles through the dialog) is kept inside. */
@@ -268,7 +289,7 @@ export class GeDataTableRangeChart extends UiElement {
     }
 
     private body(t: RangeChartLocale): TemplateResult {
-        const { data, table, total, seriesTotal } = this.chartView;
+        const { data, total, seriesTotal } = this.chartView;
         const type = effectiveChartType(data, this.chartType);
         const index = seriesIndexOf(data, this.seriesIndex);
         const multiple = hasMultipleSeries(data);
@@ -277,7 +298,7 @@ export class GeDataTableRangeChart extends UiElement {
         const shownSeries = data?.series.length ?? 0;
         const count = (n: number): string => formatChartValue(n, { decimals: 0 });
         return html`<div class="body" part="body" data-slot="range-chart">
-            <div class="controls">
+            <div class="controls" data-slot="range-chart-controls">
                 <div class="switcher" role="group" aria-label=${t.chartType} data-slot="range-chart-switcher">
                     ${RANGE_CHART_TYPES.filter((option) => option !== 'stacked' || multiple).map(
                         (option) => html`<ge-button
@@ -295,7 +316,7 @@ export class GeDataTableRangeChart extends UiElement {
             <div class="scroll" data-slot="range-chart-scroll">
                 <div class="content">
                     <div class="canvas" role="figure" aria-label=${this.chartLabel(t, data, type, index)} data-slot="range-chart-canvas">
-                        ${this.chart(t, data, type, index, pie)} ${this.dataTable(t, table, type, index)}
+                        ${this.chart(t, data, type, index, pie)} ${this.dataTable(t, data, type, index, shown < total ? interpolate(t.cappedNote, { shown: count(shown), total: count(total) }) : '')}
                     </div>
                     ${shown < total ? html`<p class="note" data-slot="range-chart-capped">${interpolate(t.cappedNote, { shown: count(shown), total: count(total) })}</p>` : nothing}
                     ${shownSeries < seriesTotal
@@ -342,12 +363,16 @@ export class GeDataTableRangeChart extends UiElement {
         return interpolate(named ? t.chartLabel : t.chartLabelNoSeries, { title: this.headingOf(t), type: t[type], series: named });
     }
 
-    /** The hidden table, from every category of the charted series: it caps its own rows and its caption counts them all. */
-    private dataTable(t: RangeChartLocale, source: RangeChartData | null, type: RangeChartType, index: number): TemplateResult | typeof nothing {
-        const table = dataTableOf(source, type, index);
+    /**
+     * The hidden table of what the chart draws (at most its first rows); `capped`, the visible note when the range is larger than what
+     * is charted, ends its caption, so the table's count is not taken for the range's.
+     */
+    private dataTable(t: RangeChartLocale, data: RangeChartData | null, type: RangeChartType, index: number, capped: string): TemplateResult | typeof nothing {
+        const table = dataTableOf(data, type, index);
         if (table.rows.length === 0) return nothing;
         const count = (n: number): string => formatChartValue(n, { decimals: 0 });
-        const caption = table.rows.length < table.total ? interpolate(t.dataTableCapped, { shown: count(table.rows.length), total: count(table.total) }) : t.dataTable;
+        const own = table.rows.length < table.total ? interpolate(t.dataTableCapped, { shown: count(table.rows.length), total: count(table.total) }) : t.dataTable;
+        const caption = capped ? `${own}. ${capped}` : own;
         // the wrapper is what is clipped: a table box does not shrink below its content
         return html`<div class="sr-only"><table data-slot="range-chart-data">
             <caption>${caption}</caption>

@@ -742,8 +742,8 @@ describe('review 5 fixes', () => {
         expect(bar(el).data).toHaveLength(100);
         expect(bar(el).data[99]!.name).toBe('r99');
         expect(root(el).querySelector('[data-slot="range-chart-capped"]')!.textContent).toBe('Showing the first 100 of 150 rows.');
-        // the hidden table counts the whole range, as the note does
-        expect(root(el).querySelector('[data-slot="range-chart-data"] caption')!.textContent).toBe('Chart data, first 50 of 150 rows');
+        // the hidden table is what the chart draws, and its caption ends with the note's count of the whole range
+        expect(root(el).querySelector('[data-slot="range-chart-data"] caption')!.textContent).toBe('Chart data, first 50 of 100 rows. Showing the first 100 of 150 rows.');
         el.payload = MULTI;
         await settle(el);
         expect(root(el).querySelector('[data-slot="range-chart-capped"]')).toBeNull();
@@ -852,6 +852,35 @@ describe('review 6 fixes', () => {
         const big: RangeChartData = { categories: Array.from({ length: 1500 }, (_, i) => `r${i}`), series: [{ name: 'S', values: [] }] };
         const el = await chart(big);
         expect(root(el).querySelector('[data-slot="range-chart-capped"]')!.textContent).toBe('Showing the first 100 of 1,500 rows.');
-        expect(root(el).querySelector('[data-slot="range-chart-data"] caption')!.textContent).toBe('Chart data, first 50 of 1,500 rows');
+        expect(root(el).querySelector('[data-slot="range-chart-data"] caption')!.textContent).toBe('Chart data, first 50 of 100 rows. Showing the first 100 of 1,500 rows.');
+    });
+});
+
+describe('review 7 fixes', () => {
+    const rows = (el: GeDataTableRangeChart) =>
+        [...root(el).querySelector<HTMLTableElement>('[data-slot="range-chart-data"]')!.tBodies[0]!.rows].map((r) => r.cells[0]!.textContent);
+
+    it('lists in the pie\'s table only slices the pie draws, within the charted categories', async () => {
+        const values = Array.from({ length: 150 }, (_, i) => (i < 80 ? -1 : 1));
+        const el = await chart({ categories: values.map((_, i) => `r${i}`), series: [{ name: 'S', values }] }, 'open chart-type="pie"');
+        expect(rows(el)).toEqual(Array.from({ length: 20 }, (_, i) => `r${80 + i}`));
+        expect(root(el).querySelector('[data-slot="range-chart-data"] caption')!.textContent).toBe('Chart data. Showing the first 100 of 150 rows.');
+    });
+
+    it('moves focus to the pressed switch when a new range removes the focused control', async () => {
+        const el = await chart(MULTI);
+        switchFor(el, 'stacked').focus();
+        expect(deepActive()).toBe(switchFor(el, 'stacked'));
+        el.payload = SINGLE;
+        await settle(el);
+        expect(deepActive()).toBe(switchFor(el, 'bar'));
+    });
+
+    it('names the figure, the table and a series in English where a locale leaves the string empty', async () => {
+        const el = await chart({ categories: ['a'], series: [{ name: '', values: [1] }, { name: 'Q2', values: [2] }] });
+        el.locale = { chartLabel: '', dataTable: '', seriesFallback: '' };
+        await settle(el);
+        expect(figure(el).getAttribute('aria-label')).toBe('Chart, Bar chart: Series 1');
+        expect(root(el).querySelector('[data-slot="range-chart-data"] caption')!.textContent).toBe('Chart data');
     });
 });

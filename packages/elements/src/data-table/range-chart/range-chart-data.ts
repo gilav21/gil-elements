@@ -35,24 +35,22 @@ export function isRangeChartData(value: unknown): value is RangeChartData {
 }
 
 /**
- * What the dialog shows of a payload, when it has the payload's shape (anything else is null, which draws nothing): `data`, what is
- * charted, is its first `seriesCap` series over its first `cap` categories; `table`, what the hidden data table reads (it caps its own
- * rows and counts them all), keeps every category; `total` and `seriesTotal` are the payload's own counts. Unchanged parts are the
- * payload's own arrays.
+ * What the dialog charts of a payload, when it has the payload's shape (anything else is null, which draws nothing): its first
+ * `seriesCap` series over its first `cap` categories, the payload itself when that is all of it; and the payload's own counts.
  */
 export function chartableData(
     payload: unknown,
     cap = CHART_CATEGORY_CAP,
     seriesCap = CHART_SERIES_CAP,
-): { data: RangeChartData | null; table: RangeChartData | null; total: number; seriesTotal: number } {
-    if (!isRangeChartData(payload)) return { data: null, table: null, total: 0, seriesTotal: 0 };
+): { data: RangeChartData | null; total: number; seriesTotal: number } {
+    if (!isRangeChartData(payload)) return { data: null, total: 0, seriesTotal: 0 };
     const total = payload.categories.length;
     const seriesTotal = payload.series.length;
     const rows = Math.max(0, cap);
     const series = seriesTotal > Math.max(0, seriesCap) ? payload.series.slice(0, Math.max(0, seriesCap)) : payload.series;
-    const table = series === payload.series ? payload : { categories: payload.categories, series };
-    const data = total > rows ? { categories: payload.categories.slice(0, rows), series: series.map((s) => ({ name: s.name, values: s.values.slice(0, rows) })) } : table;
-    return { data, table, total, seriesTotal };
+    if (total <= rows && series === payload.series) return { data: payload, total, seriesTotal };
+    const categories = total > rows ? payload.categories.slice(0, rows) : payload.categories;
+    return { data: { categories, series: series.map((s) => ({ name: s.name, values: s.values.slice(0, rows) })) }, total, seriesTotal };
 }
 
 /** A value the charts can draw: a missing or non-finite one (`NaN`, `Infinity`, a stray string) is 0, as Angular's `?? 0` for a missing one. */
