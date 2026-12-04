@@ -4,7 +4,7 @@
  */
 import { resolveAddonLocale } from '../../../shared/addon-locale.js';
 import { CSV_BOM, toCsv } from '../../../shared/csv.js';
-import { generateXlsx, isExcelDate, type XlsxCell } from '../../../shared/xlsx.js';
+import { generateXlsx, isExcelDate, XLSX_MAX_COLUMNS, XLSX_MAX_ROWS, type XlsxCell } from '../../../shared/xlsx.js';
 import type { DataTableAddon, DataTableAddonHost } from '../../data-table-addon-kit.js';
 import type { QueryService } from '../../data-table-providers.js';
 import type { ColumnDef, DataTableExportQuery } from '../../data-table.types.js';
@@ -12,8 +12,9 @@ import { EXPORT_LOCALES, type ExportLocale } from './export-locale.js';
 
 /**
  * Server-side rows: given the current query (filters and sort, no paging), returns every matching row (Angular `ExportDataProvider`). For
- * `scope: 'all'` the query carries no filter (empty `globalFilter` and `columnFilters`, `advancedFilter` null), only the sort. `signal` is the
- * request's, so a fetch can stop with it; an abort (or the table's teardown) rejects the export at once whether or not the provider honours it.
+ * `scope: 'all'` the query carries no filter (empty `globalFilter` and `columnFilters`, `advancedFilter` null), only the sort. `signal` aborts
+ * when the request's signal does or the table is torn down, so a fetch can stop with it; either rejects the export at once whether or not
+ * the provider honours it.
  */
 export type ExportDataProvider<T> = (query: DataTableExportQuery, signal?: AbortSignal) => Promise<readonly T[]> | readonly T[];
 
@@ -22,7 +23,8 @@ export type ExportFormat = 'csv' | 'xlsx';
 /** One export call. */
 export interface ExportRequest<T = unknown> {
     /**
-     * Which rows, when neither `rows` nor a provider gives them: `'filtered'` (default, Angular) the filtered and sorted rows of every page;
+     * Which rows, unless `rows` gives them; a provider (call or option) supplies the rows of `'filtered'` and `'all'` only, never of
+     * `'selected'` or `'page'`. `'filtered'` (default, Angular) the filtered and sorted rows of every page;
      * `'all'` the unfiltered `data`; `'selected'` the filtered and sorted rows that are selected (a selected row a filter hides is not exported);
      * `'page'` the data rows of the page as drawn. Tree and grouped tables export flat rows (no indentation, no group rows; a grouped table in
      * sort order, as Angular, not group by group); in a tree table
@@ -44,7 +46,8 @@ export interface ExportRequest<T = unknown> {
     boldHeader?: boolean;
     /**
      * XLSX: numbers, booleans and dates as typed cells (ISO date strings as dates) for columns without a `cell()` formatter. Default false
-     * (parity: every cell is text).
+     * (parity: every cell is text). A date is written at the exporting machine's local wall-clock time (Excel dates carry no time zone); one
+     * Excel cannot show (before 1900-03-01, after 9999-12-31) or a local time that does not exist (a DST gap) keeps its text.
      */
     typedCells?: boolean;
     /** Aborting it stops the export: busy clears, nothing downloads, the promise rejects with the signal's reason. */
@@ -133,7 +136,7 @@ const yieldTask =(): Promise<void> => new Promise((resolve) => setTimeout(resolv
 
 /** A date-only ISO string as a local date; a full ISO date-time through `Date`. Anything else is not a date. */
 function isoDate(value: string): Date | null {
-    const parts = /^(\d{4})-(\d{2})-(\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/.exec(value);
+    const parts = /^(\d{4})-(\d{2})-(\d{2})(T(\d{2}):(\d{2})(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/.exec(value);
     if (!parts) return null;
     const [year, month, day] = [Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])];
     // setUTCFullYear / setFullYear, not the Date constructor: that one reads years 0-99 as 1900-1999.
@@ -141,6 +144,8 @@ function isoDate(value: string): Date | null {
     calendar.setUTCFullYear(year, month, day);
     if (calendar.getUTCMonth() !== month || calendar.getUTCDate() !== day) return null; // a rolled-over day (2023-02-30), with or without a time
     let date = new Date(value);
+    // A local date-time in a DST gap (02:30 on a spring-forward day) moves an hour: keep the text instead.
+    if (parts[4] && !parts[9] && (date.getHours() !== Number(parts[5]) || date.getMinutes() !== Number(parts[6]))) return null;
     if (!parts[4]) {
         date = new Date(0);
         date.setFullYear(year, month, day);
@@ -162,23 +167,35 @@ function abortReason(signal: AbortSignal | undefined): unknown {
     return signal?.reason ?? new DOMException('The export was aborted.', 'AbortError');
 }
 
-/** `value`, or a rejection with the abort reason of the first of `signals` to abort, as soon as it does (the listeners are removed either way). */
-function untilAborted<R>(value: R | Promise<R>, signals: readonly (AbortSignal | undefined)[]): Promise<R> {
-    const live = signals.filter((s): s is AbortSignal => s !== undefined);
-    const done = live.find((s) => s.aborted);
-    if (done) return Promise.reject(abortReason(done));
-    if (live.length === 0) return Promise.resolve(value);
-    const listeners: [AbortSignal, () => void][] = [];
-    const aborted = new Promise<never>((_, reject) => {
-        for (const signal of live) {
-            const onAbort = (): void => reject(abortReason(signal));
-            listeners.push([signal, onAbort]);
-            signal.addEventListener('abort', onAbort, { once: true });
+/**
+ * One signal that aborts, with the same reason, as soon as any of `signals` does; `release` removes its listeners (a long-lived request
+ * signal keeps none after the export).
+ */
+function linkSignals(signals: readonly (AbortSignal | undefined)[]): { signal: AbortSignal; release: () => void } {
+    const controller = new AbortController();
+    const releases: (() => void)[] = [];
+    for (const signal of signals) {
+        if (!signal || controller.signal.aborted) continue;
+        if (signal.aborted) {
+            controller.abort(abortReason(signal));
+            continue;
         }
+        const onAbort = (): void => controller.abort(abortReason(signal));
+        signal.addEventListener('abort', onAbort, { once: true });
+        releases.push(() => signal.removeEventListener('abort', onAbort));
+    }
+    return { signal: controller.signal, release: () => releases.forEach((release) => release()) };
+}
+
+/** `value`, or a rejection with the abort reason as soon as `signal` aborts (the listener is removed either way). */
+function untilAborted<R>(value: R | Promise<R>, signal: AbortSignal): Promise<R> {
+    if (signal.aborted) return Promise.reject(abortReason(signal));
+    let onAbort = (): void => undefined;
+    const aborted = new Promise<never>((_, reject) => {
+        onAbort = () => reject(abortReason(signal));
+        signal.addEventListener('abort', onAbort, { once: true });
     });
-    return Promise.race([Promise.resolve(value), aborted]).finally(() => {
-        for (const [signal, onAbort] of listeners) signal.removeEventListener('abort', onAbort);
-    });
+    return Promise.race([Promise.resolve(value), aborted]).finally(() => signal.removeEventListener('abort', onAbort));
 }
 
 /** The export flow of one table: rows, grid, file. */
@@ -195,7 +212,7 @@ class TableExporter<T> {
     readonly api: ExportApi<T> = {
         exportToCsv: (filename, request) => this.download('csv', filename, request),
         exportToExcel: (filename, request) => this.download('xlsx', filename, request),
-        toCsv: (request) => this.busy(async () => toCsv((await this.grid(request ?? {}, false)) as string[][])),
+        toCsv: (request) => this.busy(async () => toCsv((await this.grid(request ?? {}, 'csv')) as string[][])),
         toXlsx: (request) => this.busy(async () => this.xlsx(request ?? {})),
     };
 
@@ -231,7 +248,7 @@ class TableExporter<T> {
         const name = exportFilename(filename || this.options.filename, format);
         try {
             await this.busy(async () => {
-                const grid = await this.grid(request, format === 'xlsx' && request.typedCells === true);
+                const grid = await this.grid(request, format);
                 this.check(request.signal);
                 const rows = grid.length - (request.includeHeaders === false ? 0 : 1);
                 if (rows === 0 || (grid[0]?.length ?? 0) === 0) {
@@ -254,7 +271,7 @@ class TableExporter<T> {
     }
 
     private async xlsx(request: ExportRequest<T>): Promise<Uint8Array> {
-        const grid = await this.grid(request, request.typedCells === true);
+        const grid = await this.grid(request, 'xlsx');
         this.check(request.signal);
         return this.workbook(grid, request);
     }
@@ -283,7 +300,14 @@ class TableExporter<T> {
         if (provider) {
             // 'all' is the unfiltered data: the provider gets the sort and no filter.
             const exportQuery = request.scope === 'all' ? { ...query.exportQuery(), globalFilter: '', columnFilters: {}, advancedFilter: null } : query.exportQuery();
-            return untilAborted(signal ? provider(exportQuery, signal) : provider(exportQuery), [signal, this.disposal.signal]);
+            // The provider gets one signal for the request's abort and the table's teardown, so its fetch can stop on either.
+            const link = linkSignals([signal, this.disposal.signal]);
+            try {
+                if (link.signal.aborted) throw abortReason(link.signal);
+                return await untilAborted(provider(exportQuery, link.signal), link.signal);
+            } finally {
+                link.release();
+            }
         }
         this.warnServerMode();
         switch (request.scope) {
@@ -310,14 +334,23 @@ class TableExporter<T> {
         return tree.length > 0 ? tree : query.sortedData();
     }
 
-    /** Header plus the rows' cells, built `EXPORT_CHUNK_ROWS` rows at a time; `typed` swaps raw values in where the column has no `cell()`. */
-    private async grid(request: ExportRequest<T>, typed: boolean): Promise<XlsxCell[][]> {
+    /**
+     * Header plus the rows' cells, built `EXPORT_CHUNK_ROWS` rows at a time; XLSX with `typedCells` swaps raw values in where the column has
+     * no `cell()`. An XLSX grid bigger than Excel opens is refused before any cell is built.
+     */
+    private async grid(request: ExportRequest<T>, format: ExportFormat): Promise<XlsxCell[][]> {
+        const typed = format === 'xlsx' && request.typedCells === true;
         this.check(request.signal);
         const rows = await this.rows(request);
         this.check(request.signal);
         const query = this.query();
         const options = { onlyVisible: request.columns !== 'all' };
         const columns = query.exportColumns(options); // one snapshot: a column hidden or moved during a yield does not change the file
+        if (format === 'xlsx') {
+            const lines = rows.length + (request.includeHeaders === false ? 0 : 1);
+            if (lines > XLSX_MAX_ROWS) throw new RangeError(`[ge-data-table] export: ${lines} rows exceed Excel's limit of ${XLSX_MAX_ROWS}.`);
+            if (columns.length > XLSX_MAX_COLUMNS) throw new RangeError(`[ge-data-table] export: ${columns.length} columns exceed Excel's limit of ${XLSX_MAX_COLUMNS}.`);
+        }
         const grid: XlsxCell[][] = request.includeHeaders === false ? [] : query.exportData({ ...options, includeHeaders: true }, [], columns);
         for (let start = 0; start < rows.length; start += EXPORT_CHUNK_ROWS) {
             if (start > 0) {

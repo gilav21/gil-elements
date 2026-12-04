@@ -5,6 +5,7 @@ import { stubDownload, type DownloadStub } from '../../data-table-addon-fixtures
 import type { DataTableAddonHost } from '../../data-table-addon-kit.js';
 import type { QueryService, SelectionService } from '../../data-table-providers.js';
 import type { ColumnDef, DataTableExportOptions, DataTableExportQuery } from '../../data-table.types.js';
+import { XLSX_MAX_ROWS } from '../../../shared/xlsx.js';
 import { EXPORT_CHUNK_ROWS, exportAddon, exportFilename, REVOKE_DELAY_MS, typedCell, type ExportApi, type ExportOptions } from './export.js';
 import type { ExportLocale } from './export-locale.js';
 
@@ -186,7 +187,7 @@ describe('export addon: Angular parity', () => {
         const provider = vi.fn(async (_query: DataTableExportQuery) => [{ id: '99', name: 'Provided', score: 0 }]);
         const t = setup({ provider });
         await t.api.exportToCsv();
-        expect(provider).toHaveBeenCalledWith(QUERY);
+        expect(provider.mock.calls[0]?.[0]).toEqual(QUERY);
         const csv = await text(blobs[0]);
         expect(csv).toBe('﻿ID,Name,Score\r\n99,Provided,0');
         expect(csv).not.toContain('Alice');
@@ -198,7 +199,7 @@ describe('export addon: Angular parity', () => {
         const t = setup({ provider: fromOptions });
         await t.api.exportToExcel('server-all', { provider: perCall });
         expect(perCall).toHaveBeenCalledTimes(1);
-        expect(perCall.mock.calls[0]).toEqual([QUERY]);
+        expect((perCall.mock.calls[0] as unknown[])[0]).toEqual(QUERY);
         expect(fromOptions).not.toHaveBeenCalled();
     });
 
@@ -326,10 +327,24 @@ describe('export addon: rows, columns and data', () => {
             expect(new Date(2018, 10, 4).getHours()).toBe(1); // the zone took effect
             expect(typedCell('2018-11-04')).toBeUndefined();
             expect((typedCell('2018-11-05') as Date).getHours()).toBe(0);
+            process.env.TZ = 'America/New_York'; // 02:00-03:00 did not exist on 2023-03-12 (review 6)
+            expect(typedCell('2023-03-12T02:30')).toBeUndefined();
+            expect((typedCell('2023-03-12T03:30') as Date).getHours()).toBe(3);
+            expect(typedCell('2023-03-12T02:30Z')).toBeInstanceOf(Date); // an instant with an offset is no wall-clock text
         } finally {
             if (tz === undefined) delete process.env.TZ;
             else process.env.TZ = tz;
         }
+    });
+
+    it('refuses an XLSX bigger than Excel opens before building any cell (review 6)', async () => {
+        const t = setup();
+        const tooMany = { length: XLSX_MAX_ROWS, slice: () => [] } as unknown as Row[]; // + the header row = one too many
+        await expect(t.api.toXlsx({ rows: tooMany })).rejects.toBeInstanceOf(RangeError);
+        await expect(t.api.exportToExcel('big', { rows: tooMany })).rejects.toBeInstanceOf(RangeError);
+        expect(t.calls).toEqual([]);
+        expect(t.events.map(([name]) => name)).toEqual(['export-error']);
+        expect(t.busy).toEqual(['Exporting…', null, 'Exporting…', null]);
     });
 
     it('bolds no row without a header, and none with boldHeader: false', async () => {
@@ -425,7 +440,9 @@ describe('export addon: download, signals and lifecycle', () => {
         expect(t.busy).toEqual(['Exporting…']);
         controller.abort('stop');
         await expect(pending).rejects.toBe('stop');
-        expect(seen).toEqual([controller.signal]);
+        expect(seen).toHaveLength(1);
+        expect(seen[0]?.aborted).toBe(true); // the provider's signal follows the request's
+        expect(seen[0]?.reason).toBe('stop');
         expect(t.busy).toEqual(['Exporting…', null]);
         expect(stub.downloads).toEqual([]);
     });
@@ -499,12 +516,15 @@ describe('export addon: download, signals and lifecycle', () => {
         expect(provider.mock.calls.map((call) => call[0])).toEqual([{ ...QUERY, globalFilter: '', columnFilters: {}, advancedFilter: null }, QUERY]);
     });
 
-    it('rejects an export waiting on a provider that never settles when the table is torn down (export review 4)', async () => {
-        const t = setup({ provider: () => new Promise<Row[]>(() => undefined) });
-        const pending = t.api.exportToCsv();
+    it('rejects an export waiting on a provider that never settles when the table is torn down, and aborts the signal it gave (export review 4 and 6)', async () => {
+        const seen: (AbortSignal | undefined)[] = [];
+        const t = setup({ provider: (_query, signal) => (seen.push(signal), new Promise<Row[]>(() => undefined)) });
+        const pending = t.api.exportToCsv(); // no request signal: the provider still gets one
         await Promise.resolve();
+        expect(seen[0]?.aborted).toBe(false);
         t.teardown();
         await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+        expect(seen[0]?.aborted).toBe(true);
         expect(t.busy).toEqual(['Exporting…', null]);
         expect(stub.downloads).toEqual([]);
         expect(t.events).toEqual([]);
