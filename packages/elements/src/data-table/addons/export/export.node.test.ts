@@ -633,6 +633,18 @@ describe('export addon: download, signals and lifecycle', () => {
         expect(vi.getTimerCount()).toBe(0); // the watch stopped
     });
 
+    it('rejects a call on the API of a torn-down addon, saying to get it again, whether or not the table stays (review 14)', async () => {
+        for (const root of [{}, { isConnected: true }]) {
+            const t = setup(undefined, 'en', root);
+            t.teardown();
+            for (const call of [() => t.api.exportToCsv(), () => t.api.exportToExcel(), () => t.api.toCsv(), () => t.api.toXlsx()]) {
+                await expect(call()).rejects.toThrow(/torn-down addon; get `table.addon\("export"\)` again/);
+            }
+            expect(t.busy).toEqual([]);
+            expect(stub.downloads).toEqual([]);
+        }
+    });
+
     it('reports a provider that returns no array (a page object) as an export error, not as nothing to export (review 9)', async () => {
         const t = setup({ provider: async () => ({ rows: [], total: 0 }) as unknown as Row[] });
         await expect(t.api.exportToCsv()).rejects.toBeInstanceOf(TypeError);

@@ -244,6 +244,15 @@ describe('generateXlsx (node, independent reader)', () => {
         expect(ss).toContain('<t xml:space="preserve">c_x000D_d</t>');
     });
 
+    it("writes a number beyond Excel's largest as text, Excel's largest itself as a number (review 14)", () => {
+        const xlsx = generateXlsx([['h'], [1e308, -1e308, 9.99999999999999e307]]);
+        const sheet = sheetOf(xlsx);
+        expect(sheet).toContain('<c r="A2" t="s">');
+        expect(sheet).toContain('<c r="B2" t="s">');
+        expect(sheet).toContain('<c r="C2" t="n"><v>9.99999999999999e+307</v></c>');
+        expect(stringsOf(xlsx)).toContain('<t>1e+308</t>');
+    });
+
     it('refuses a workbook past the 4 GiB a ZIP32 holds instead of wrapping its sizes (review 13)', () => {
         const huge = { length: 2 ** 32 } as unknown as Uint8Array; // what a part of that size reports, without allocating it
         const encode = vi.spyOn(TextEncoder.prototype, 'encode').mockReturnValue(huge as Uint8Array<ArrayBuffer>);

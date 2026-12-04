@@ -205,6 +205,16 @@ describe('QueryService wave 7 additions', () => {
         }
     });
 
+    it('keeps the grid strings when a cell() from untyped code returns something else (export review 14)', () => {
+        const columns = [
+            { accessorKey: 'name', header: 'Name', cell: (r: Row) => r.name.length },
+            { accessorKey: 'team', header: 'Team', cell: () => null },
+        ] as unknown as ColumnDef<Row>[];
+        const table = setup({ columns }).query.exportData({ onlyVisible: false }, DATA.slice(0, 1));
+        expect(table[1]?.every((cell) => typeof cell === 'string')).toBe(true);
+        expect(table[1]).toEqual([String(DATA[0]?.name.length), '']);
+    });
+
     it('calls cell() on the column itself, not on a copy (export review 4)', () => {
         const seen: unknown[] = [];
         const column: ColumnDef<Row> = {

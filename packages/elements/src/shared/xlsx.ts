@@ -224,6 +224,9 @@ function sharedStringsXml(strings: readonly string[], references: number): Uint8
 /** Excel's 1900 calendar: 1900-03-01 is serial 61; earlier dates are off by Excel's phantom 1900-02-29. */
 const FIRST_SAFE_DATE = Date.UTC(1900, 2, 1);
 
+/** Excel's largest number. */
+export const EXCEL_MAX_NUMBER = 9.99999999999999e307;
+
 /** Excel's last date, 9999-12-31: a later serial shows as `####`. */
 const LAST_DATE_YEAR = 9999;
 
@@ -267,7 +270,10 @@ function textCell(ref: string, value: string, style: string, strings: SharedStri
 function cellXml(ref: string, value: XlsxCell, bold: boolean, strings: SharedStrings): string {
   const style = bold ? ` s="${STYLE_BOLD}"` : '';
   if (typeof value === 'number') {
-    return Number.isFinite(value) ? `<c r="${ref}" t="n"${style}><v>${Object.is(value, -0) ? 0 : value}</v></c>` : textCell(ref, String(value), style, strings);
+    // Beyond Excel's largest number (or not finite) as text: Excel repairs a file holding one.
+    return Number.isFinite(value) && Math.abs(value) <= EXCEL_MAX_NUMBER
+      ? `<c r="${ref}" t="n"${style}><v>${Object.is(value, -0) ? 0 : value}</v></c>`
+      : textCell(ref, String(value), style, strings);
   }
   if (typeof value === 'boolean') return `<c r="${ref}" t="b"${style}><v>${value ? 1 : 0}</v></c>`;
   if (value instanceof Date) {

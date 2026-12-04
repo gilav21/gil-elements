@@ -4,7 +4,7 @@
  */
 import { resolveAddonLocale } from '../../../shared/addon-locale.js';
 import { CSV_BOM, toCsv } from '../../../shared/csv.js';
-import { generateXlsx, isExcelDate, XLSX_MAX_COLUMNS, XLSX_MAX_ROWS, type XlsxCell } from '../../../shared/xlsx.js';
+import { EXCEL_MAX_NUMBER, generateXlsx, isExcelDate, XLSX_MAX_COLUMNS, XLSX_MAX_ROWS, type XlsxCell } from '../../../shared/xlsx.js';
 import type { DataTableAddon, DataTableAddonHost } from '../../data-table-addon-kit.js';
 import type { QueryService } from '../../data-table-providers.js';
 import type { ColumnDef, DataTableExportQuery } from '../../data-table.types.js';
@@ -25,7 +25,7 @@ export interface ExportRequest<T = unknown> {
     /**
      * Which rows, unless `rows` gives them; a provider (call or option) supplies the rows of `'filtered'` and `'all'` only, never of
      * `'selected'` or `'page'`. `'filtered'` (default, Angular) the filtered and sorted rows of every page;
-     * `'all'` the unfiltered `data`; `'selected'` the filtered and sorted rows that are selected (a selected row a filter hides is not exported;
+     * `'all'` the unfiltered `data` in data order (a provider still gets the sort: a server has no data order of its own); `'selected'` the filtered and sorted rows that are selected (a selected row a filter hides is not exported;
      * in server mode only the loaded rows can be: a selected row of another page is not);
      * `'page'` the data rows of the page as drawn. Tree and grouped tables export flat rows (no indentation, no group rows; a grouped table in
      * sort order, as Angular, not group by group); in a tree table
@@ -185,9 +185,6 @@ function significantDigits(n: number): number {
     return mantissa.replace('.', '').replace(/^0+/, '').replace(/0+$/, '').length;
 }
 
-/** Excel's largest number; a bigger one makes it repair the file. */
-const EXCEL_MAX_NUMBER = 9.99999999999999e307;
-
 /**
  * The typed cell of a raw value, or undefined to keep the exported text: also for a date Excel cannot show (before 1900-03-01, after
  * 9999), a number above Excel's largest, and an integer of more than 15 digits (an id: Excel keeps 15 significant digits and would
@@ -268,11 +265,28 @@ class TableExporter<T> {
     ) {}
 
     readonly api: ExportApi<T> = {
-        exportToCsv: (filename, request) => this.download('csv', filename, request),
-        exportToExcel: (filename, request) => this.download('xlsx', filename, request),
-        toCsv: (request) => this.busy(async () => toCsv((await this.grid(asRequest(request), 'csv')) as string[][])),
-        toXlsx: (request) => this.busy(async () => this.xlsx(asRequest(request))),
+        exportToCsv: async (filename, request) => {
+            this.live();
+            return this.download('csv', filename, request);
+        },
+        exportToExcel: async (filename, request) => {
+            this.live();
+            return this.download('xlsx', filename, request);
+        },
+        toCsv: async (request) => {
+            this.live();
+            return this.busy(async () => toCsv((await this.grid(asRequest(request), 'csv')) as string[][]));
+        },
+        toXlsx: async (request) => {
+            this.live();
+            return this.busy(async () => this.xlsx(asRequest(request)));
+        },
     };
+
+    /** A call on the API of a torn-down addon (kept from before a restart, or a removal) starts nothing: it rejects, saying why. */
+    private live(): void {
+        if (this.retired) throw new Error('[ge-data-table] export: this export API belongs to a torn-down addon; get `table.addon("export")` again.');
+    }
 
     /**
      * Running exports end once the table is gone: checked after the current task (a DOM move disconnects and reconnects in one), at each

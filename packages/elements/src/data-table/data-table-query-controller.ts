@@ -442,7 +442,8 @@ export class QueryController<T> {
     /** A column's `cell()` that throws gives an empty cell (the export carries on), with one warning per table and column. */
     private exportCell(column: ColumnDef<T>, row: T): string {
         try {
-            return column.cell?.(row) ?? ''; // called on the column itself (no per-cell copy), as before
+            const text: unknown = column.cell?.(row); // called on the column itself (no per-cell copy), as before
+            return typeof text === 'string' ? text : stringifyValue(text); // a non-string from untyped code stays a string grid
         } catch (error) {
             warnOncePer(this, `export-cell:${String(column.accessorKey)}`, `[ge-data-table] the cell() of column "${String(column.accessorKey)}" threw; exported as an empty cell:`, error);
             return '';
