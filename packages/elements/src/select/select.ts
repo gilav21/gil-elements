@@ -31,6 +31,8 @@ export interface SelectHost {
     readonly content: HTMLElement | null;
     /** The `ge-select` element, for its `aria-label` and `aria-labelledby`. */
     readonly host: HTMLElement;
+    /** The select's `locale`, which the trigger's loading spinner speaks. */
+    readonly locale: string | CommonLocale | undefined;
     isSelected(key: string): boolean;
     /** Commits the row with this key, as a user pick. */
     select(key: string): void;

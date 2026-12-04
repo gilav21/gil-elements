@@ -102,7 +102,7 @@ export class GeSelectTrigger extends UiElement {
         >
             <slot></slot>
             ${this.loading
-                ? html`<ge-spinner size="xs" custom-size="16"></ge-spinner>`
+                ? html`<ge-spinner size="xs" custom-size="16" locale=${resolveCommonLocale(this.select?.locale).code || nothing}></ge-spinner>`
                 : html`<svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>`}
         </button>`;
     }

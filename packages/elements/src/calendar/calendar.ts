@@ -326,7 +326,7 @@ export class GeCalendar extends UiElement {
     private renderMonth(t: ResolvedCalendarLocale) {
         const names = t.monthNames;
         if (!this.showMonthSelect) return html`<span>${names[this.monthIndex]}</span>`;
-        return html`<ge-select position="popper" value=${String(this.monthIndex)} @value-change=${this.onMonth}>
+        return html`<ge-select position="popper" aria-label=${t.monthLabel} value=${String(this.monthIndex)} @value-change=${this.onMonth}>
             <ge-select-trigger class="month-trigger" aria-label=${t.monthLabel}><ge-select-value placeholder=${names[this.monthIndex]} display-value=${names[this.monthIndex]}></ge-select-value></ge-select-trigger>
             <ge-select-content>${names.map((name, index) => html`<ge-select-item value=${String(index)}>${name}</ge-select-item>`)}</ge-select-content>
         </ge-select>`;
@@ -334,7 +334,7 @@ export class GeCalendar extends UiElement {
 
     private renderYear(t: ResolvedCalendarLocale) {
         if (!this.showYearSelect) return html`<span>${this.year}</span>`;
-        return html`<ge-select position="popper" value=${String(this.year)} @value-change=${this.onYear}>
+        return html`<ge-select position="popper" aria-label=${t.yearLabel} value=${String(this.year)} @value-change=${this.onYear}>
             <ge-select-trigger class="year-trigger" aria-label=${t.yearLabel}><ge-select-value placeholder=${String(this.year)}></ge-select-value></ge-select-trigger>
             <ge-select-content class="year-list">${this.years.map((year) => html`<ge-select-item value=${String(year)}>${year}</ge-select-item>`)}</ge-select-content>
         </ge-select>`;

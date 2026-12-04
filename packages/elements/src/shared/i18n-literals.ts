@@ -14,7 +14,7 @@
  * - the text of an element whose class list holds `sr-only`;
  * - a constructor default for a naming member, `this.closeLabel = 'Close'` (a member named `…label`, `…Label`,
  *   `…Description`, `…Text` or `alt`), or of `placeholder`, which names a field that has no label;
- * - a literal fallback after one, `this.ariaLabel ?? 'Rating'`, `getAttribute('aria-label') ?? 'Search'`.
+ * - a literal fallback after one, `this.ariaLabel ?? 'Rating'`, `img.altText || 'image'`, `getAttribute('aria-label') ?? 'Search'`.
  *
  * Known limits, each a literal the gate cannot tell from a key without following code it does not parse: a literal handed
  * to a helper that renders it (`getChartSummary('Bar chart', n)`), and one built in a member whose name says nothing about
@@ -54,11 +54,11 @@ const SET_ATTRIBUTE = new RegExp(String.raw`setAttribute\(\s*['"](${ATTRIBUTE_NA
 /** An element whose class list holds `sr-only`: its tag name, up to the end of the class attribute. */
 const SR_ONLY = /<([a-z][\w-]*)\b[^<>]*?\sclass="[^"]*\bsr-only\b[^"]*"/g;
 const VOID_ELEMENT = /^(?:area|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i;
-const NAME = String.raw`\w*(?:[lL]abel|Description|Text)|alt`;
+const NAME = String.raw`\w*(?:[lL]abel|Description|Text)|alt\w*`;
 /** A constructor default of a naming member, or of `placeholder` (a field's name when it has no label). */
 const NAME_DEFAULT = new RegExp(String.raw`\bthis\.(${NAME}|placeholder)\s*=\s*(['"\x60])`, 'g');
-/** A `??` whose left side reads a naming member or attribute, up to the literal after it. */
-const NAME_FALLBACK = new RegExp(String.raw`(?:\.(?:${NAME}|placeholder)\b|getAttribute\(\s*['"](?:${ATTRIBUTE_NAMES})['"]\s*\))[^;\n]*?\?\?\s*(?=['"\x60])`, 'g');
+/** A `??` or `||` whose left side reads a naming member or attribute, up to the literal after it. */
+const NAME_FALLBACK = new RegExp(String.raw`(?:\.(?:${NAME}|placeholder)\b|getAttribute\(\s*['"](?:${ATTRIBUTE_NAMES})['"]\s*\))[^;\n]*?(?:\?\?|\|\|)\s*(?=['"\x60])`, 'g');
 
 const lineAt = (source: string, index: number): number => source.slice(0, index).split('\n').length;
 

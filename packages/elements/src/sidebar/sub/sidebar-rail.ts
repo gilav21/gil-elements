@@ -2,6 +2,7 @@ import { html, unsafeCSS } from 'lit';
 import { GeSidebarPart } from './sidebar-part.js';
 import css from './sidebar-rail.css?inline';
 import { resolveSidebarLocale, type SidebarLocale } from '../sidebar.locales.js';
+import { LOCALE_PART, parentLocale } from '../../shared/parent-locale.js';
 
 /**
  * A thin hit target on the sidebar's outer edge that collapses and expands the rail; a line appears on hover or
@@ -16,6 +17,7 @@ import { resolveSidebarLocale, type SidebarLocale } from '../sidebar.locales.js'
  */
 export class GeSidebarRail extends GeSidebarPart {
     static override readonly styles = [GeSidebarPart.styles, unsafeCSS(css)];
+    static readonly [LOCALE_PART] = 'sidebar';
     static override readonly properties = {
         locale: {},
         label: {},
@@ -35,7 +37,7 @@ export class GeSidebarRail extends GeSidebarPart {
 
     protected override render() {
         const collapsed = this.provider?.isCollapsed ?? false;
-        const t = resolveSidebarLocale(this.locale);
+        const t = resolveSidebarLocale(this.locale ?? parentLocale<string | SidebarLocale>(this, 'sidebar'));
         const label = this.label || (collapsed ? t.expandSidebar : t.collapseSidebar);
         return html`<button
             part="base"

@@ -5,6 +5,7 @@ import { ModalFocus, trapTab } from '../shared/overlay.js';
 import { SIDEBAR_REGISTER, type SidebarCollapseMode, type SidebarHost, type SidebarSide, type SidebarVariant } from './sidebar.types.js';
 import css from './sidebar.css?inline';
 import { resolveSidebarLocale, type SidebarLocale } from './sidebar.locales.js';
+import { LOCALE_HOST, refreshParts } from '../shared/parent-locale.js';
 
 /** `collapsible` is on unless the attribute says `false`, because a bare boolean attribute cannot default to true. */
 const defaultTrue = { fromAttribute: (attribute: string | null): boolean => attribute !== 'false' };
@@ -24,6 +25,7 @@ const defaultTrue = { fromAttribute: (attribute: string | null): boolean => attr
  */
 export class GeSidebar extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
+    static readonly [LOCALE_HOST] = 'sidebar';
     static override readonly properties = {
         locale: {},
         side: { reflect: true },
@@ -68,7 +70,9 @@ export class GeSidebar extends UiElement {
         if (changed.has('collapsible')) this.provider?.setCollapsible(this.collapsible);
     }
 
-    protected override updated(): void {
+    protected override updated(changed: PropertyValues<this>): void {
+        // A rail without a locale of its own reads this one.
+        if (changed.has('locale')) refreshParts(this, 'sidebar');
         const provider = this.provider;
         const open = !!provider && provider.isMobile && provider.isOpen;
         if (open === this.drawerOpen) return;

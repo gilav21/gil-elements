@@ -329,6 +329,23 @@ describe('default accessible names follow the page language', () => {
         expect(slide.getAttribute('aria-roledescription')).toBe(CAROUSEL_LOCALES['de']!.slide);
     });
 
+    it("names the calendar's month and year selects, listbox included, and speaks the owner's language in nested parts", async () => {
+        document.documentElement.lang = 'en';
+        const page = await mount(`<ge-calendar locale="he" show-month-select show-year-select></ge-calendar>
+            <ge-select locale="de"><ge-select-trigger loading></ge-select-trigger></ge-select>
+            <ge-sidebar-provider><ge-sidebar locale="he"><ge-sidebar-rail></ge-sidebar-rail></ge-sidebar></ge-sidebar-provider>`);
+        await settle(page);
+        const selects = [...page.querySelector('ge-calendar')!.shadowRoot!.querySelectorAll('ge-select')];
+        expect(selects.map((s) => s.getAttribute('aria-label'))).toEqual([he(CALENDAR_LOCALES).monthLabel, he(CALENDAR_LOCALES).yearLabel]);
+        for (const select of selects) expect(select.querySelector('ge-select-content')!.getAttribute('aria-label')).toBe(select.getAttribute('aria-label'));
+        expect(names(page.querySelector('ge-select')!)).toContain(SPINNER_LOCALES['de']!.loading);
+        expect(names(page.querySelector('ge-sidebar-rail')!)).toContain(he(SIDEBAR_LOCALES).collapseSidebar);
+
+        page.querySelector<HTMLElement & { locale: unknown }>('ge-sidebar')!.locale = 'de';
+        await settle(page);
+        expect(names(page.querySelector('ge-sidebar-rail')!)).toContain(SIDEBAR_LOCALES['de']!.collapseSidebar);
+    });
+
     it('lets a locale attribute or a custom dictionary win over the page language', async () => {
         const page = await mount('<ge-spinner locale="de"></ge-spinner><ge-chart-brush id="custom"></ge-chart-brush>');
         const brush = page.querySelector<HTMLElement & { locale: unknown }>('#custom')!;

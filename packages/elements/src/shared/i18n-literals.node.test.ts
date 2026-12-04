@@ -29,7 +29,7 @@ const CHART_GAP =
     'A chart summary or point label built in English, as shadcn-angular still builds it (getChartSummary and the per-point labels its gate cannot see). It belongs to one pass over every chart summary.';
 const ANGULAR_GAP = 'Still an English literal in shadcn-angular at the mirrored commit; it moves to a dictionary when Angular localizes it.';
 const GIL_ONLY = 'A name shadcn-angular does not give at all (its control is unnamed), so there is no Angular dictionary key to mirror yet.';
-const OTHER_OWNER = 'File-viewer parser output; that element is being changed in another pull request. Follow-up: an `embeddedImage`/`pageImage` key in FILE_VIEWER_LOCALES.';
+const OTHER_OWNER = 'File-viewer parser output; that element is being changed in another pull request. Follow-up: `embeddedImage`/`pageImage`/`image` keys in FILE_VIEWER_LOCALES.';
 const DATA_TABLE =
     'Data-table is being changed in other pull requests. Follow-up: read the calendar labels from the resolved CALENDAR_LOCALES dictionary, which now fills every label from English, instead of `?? literal`.';
 
@@ -75,6 +75,7 @@ const KNOWN_GAPS: readonly I18nAllowance[] = [
         ['file-viewer/parsers/pdf-parser.ts', 'Page image'],
         ['file-viewer/parsers/pdf-readable/pdf-readable.ts', 'Page image'],
         ['file-viewer/parsers/pdf-readable/readable-emit.ts', 'Embedded image'],
+        ['file-viewer/parsers/docx-to-editor-html.ts', 'image'],
     ].map(([file, text]) => ({ file: file!, text: text!, reason: OTHER_OWNER })),
     ...[
         ['data-table/data-table-filter-panels.ts', 'Today'],
@@ -147,6 +148,10 @@ describe('the detector', () => {
         expect(texts("const name = this.ariaLabel ?? 'Time'; return this.getAttribute('aria-label') ?? 'Search'; this.count ?? 'none';")).toEqual([
             'fallback: Time',
             'fallback: Search',
+        ]);
+        expect(texts("const alt = img.altText || 'image'; const name = this.closeLabel || 'Close'; const n = count || 'none';")).toEqual([
+            'fallback: image',
+            'fallback: Close',
         ]);
     });
 
