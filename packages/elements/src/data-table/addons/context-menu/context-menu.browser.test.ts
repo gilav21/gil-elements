@@ -855,3 +855,37 @@ describe('teardown', () => {
         expect(labelsOf(builtMenu('row')!)).toEqual(['Second']);
     });
 });
+
+describe('review 3 (PR #79)', () => {
+    const gesture = (el: Element): boolean => el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true, clientX: 30, clientY: 30 }));
+
+    it('a row open still held for its focus scroll does not replace a header open made in the same frame', async () => {
+        const menu = ownMenu();
+        leftovers.push(menu);
+        const table = await mount({ menu, rowsOnly: false });
+        const rows = events(table, 'row-context-menu');
+        const heads = events(table, 'header-context-menu');
+        expect(gesture(cellAt(table, 2, 'name')!)).toBe(false); // moves the grid focus: the row's open waits a frame
+        expect(gesture(headCell(table, 'age'))).toBe(false);
+        await frames(3);
+        expect([rows.length, heads.length]).toEqual([1, 1]);
+        expect(menu.open).toBe(true);
+        expect((menu as unknown as { data: unknown }).data).toBe(heads[0]!.detail.column);
+    });
+
+    it('a row open still held for its focus scroll does not reopen the row menu over a column menu opened in the same frame', async () => {
+        const table = await mount({ rowActions: ROW_ITEMS, columnMenu: true });
+        expect(gesture(cellAt(table, 2, 'name')!)).toBe(false);
+        headButton(table, 'name').click();
+        await frames(3);
+        expect(builtMenu('column')!.open).toBe(true);
+        expect(builtMenu('row')!.open).toBe(false);
+    });
+
+    it('a locale override left undefined keeps the table\'s label', async () => {
+        const table = await mount({ columnMenu: true, locale: { sortAscending: undefined, sortDescending: 'Down' } });
+        await userEvent.click(headButton(table, 'name'));
+        await frames(2);
+        expect(labelsOf(builtMenu('column')!).slice(0, 2)).toEqual(['Sort Ascending', 'Down']);
+    });
+});

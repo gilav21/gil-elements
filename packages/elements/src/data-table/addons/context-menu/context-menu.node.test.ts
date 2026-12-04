@@ -9,7 +9,8 @@ import type { CellRange, ColumnDef, SortDirection } from '../../data-table.types
 import { contextMenuAddon } from './context-menu.js';
 import { buildColumnMenuItems, type ColumnMenuServices, type ContextMenuLabels } from './context-menu-items.js';
 import { isCellInRange, normalizeCellRange } from '../../data-table-range.js';
-import { anchorLeft, buttonAnchor, CELL_SELECTOR, COLUMN, inCellRange, isMenuKey, keyboardAnchor, rangeTakesHold, ROW_INDEX, ROW_SELECTOR } from './context-menu-gesture.js';
+import { anchorLeft, buttonAnchor, CELL_SELECTOR, COLUMN, inCellRange, isMenuKey, keyboardAnchor, rangeTakesHold, ROW_INDEX, ROW_SELECTOR, TABLE_OWNED_COLUMNS } from './context-menu-gesture.js';
+import { SPECIAL_COLUMN_KEYS } from '../../data-table.utils.js';
 
 type Row = { id: string; name: string };
 
@@ -310,5 +311,9 @@ describe('the DOM protocol', () => {
         expect(COLUMN).toBe(DOM_PROTOCOL.column);
         expect(ROW_SELECTOR).toBe(`[${DOM_PROTOCOL.rowIndex}]:not([${DOM_PROTOCOL.column}])`);
         expect(CELL_SELECTOR).toBe(`[${DOM_PROTOCOL.column}][${DOM_PROTOCOL.rowIndex}]`);
+    });
+
+    it('knows the same table-owned columns as the core (repeated: the addon may not import data-table.utils.ts for real)', () => {
+        expect([...TABLE_OWNED_COLUMNS].sort()).toEqual([...SPECIAL_COLUMN_KEYS].sort());
     });
 });

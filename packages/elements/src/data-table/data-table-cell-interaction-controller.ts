@@ -46,7 +46,6 @@ interface Press {
     /** The element that had DOM focus when the press began: a touch press during which focus moved OUT of the table (a long press opened a menu) is not a tap. */
     readonly activeAtDown: Element | null;
 }
-/** Whether the point is in the box, or within `slop` px of it. */
 /** `el` is a menu or inside one (`role="menu"` / `"menuitem"`), across shadow roots. */
 function inMenu(el: Element | null): boolean {
     for (let at: Element | null = el; at; at = at.parentElement ?? ((at.getRootNode() as Partial<ShadowRoot>).host ?? null)) {
@@ -56,6 +55,7 @@ function inMenu(el: Element | null): boolean {
     return false;
 }
 
+/** Whether the point is in the box, or within `slop` px of it. */
 const inside = (box: DOMRect, x: number, y: number, slop = 0): boolean => x >= box.left - slop && x <= box.right + slop && y >= box.top - slop && y <= box.bottom + slop;
 
 const CELL = '[data-slot="table-cell"]';

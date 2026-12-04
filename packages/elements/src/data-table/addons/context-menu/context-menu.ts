@@ -43,7 +43,10 @@ export interface ContextMenuOptions<T = unknown> {
     rowActions?: RowActionsFn<T>;
     /** Adds a ⋮ button to every data column's header that opens the column menu (sort, pin, hide, show all). */
     columnMenu?: boolean;
-    /** Custom mode: your `ge-context-menu`, or a selector resolved against the table's root node each time a gesture opens it. */
+    /**
+     * Custom mode: your `ge-context-menu`, or a selector resolved against the table's root node each time a gesture opens it. While it
+     * resolves to no menu (no match yet, an invalid selector) there is no bound menu: with `rowActions` the gestures open the built row menu.
+     */
     menu?: ContextMenuHost | string | null;
     /** Hands every context gesture on the table back to the browser; the ⋮ buttons are unaffected. */
     disabled?: boolean;
@@ -89,7 +92,8 @@ type BuiltMenu = ContextMenuHost & { items: ContextMenuItem[] };
 
 export const contextMenuAddon = defineAddon<ContextMenuOptions, unknown>('context-menu', ({ host, options, life }) => {
     const root = host.root;
-    const labels = (): ContextMenuLabels => ({ ...host.resolvedLocale, ...options.locale });
+    // An override left undefined (built conditionally) keeps the table's label.
+    const labels = (): ContextMenuLabels => ({ ...host.resolvedLocale, ...definedOnly(options.locale) });
     const rtl = (): boolean => getComputedStyle(root).direction === 'rtl';
 
     // ---- the built menus: one per kind, created at the first open, appended to <body> (lit owns the table's children) ----------------
@@ -145,8 +149,13 @@ export const contextMenuAddon = defineAddon<ContextMenuOptions, unknown>('contex
     /** Opens `menu` at `anchor` and closes the addon's other open menus; right-to-left, its right edge goes there, which needs the panel's width (known after a frame). */
     let frame = 0;
     life.add(() => frame && cancelAnimationFrame(frame));
+    /** A row gesture's open held for the scroll its focus move may cause (`afterScroll`); any later open supersedes it. */
+    let pending = 0;
+    life.add(() => pending && cancelAnimationFrame(pending));
     const showAt = (menu: ContextMenuHost, anchor: MenuAnchor, data: unknown): void => {
         cancelAnimationFrame(frame);
+        cancelAnimationFrame(pending);
+        pending = 0;
         for (const other of [built.row, built.column, boundMenu()]) if (other && other !== menu && other.open) other.close();
         menu.show(anchor.x, anchor.y, data);
         if (!anchor.alignEnd) return;
@@ -291,8 +300,6 @@ export const contextMenuAddon = defineAddon<ContextMenuOptions, unknown>('contex
      * Runs `open` once the scroll a focus move may have caused is reported: a context menu closes on scroll, and a cell revealed by the focus
      * scrolls the grid. Scroll events are dispatched in the next frame's rendering steps, before its animation-frame callbacks.
      */
-    let pending = 0;
-    life.add(() => pending && cancelAnimationFrame(pending));
     const afterScroll = (open: () => void): void => {
         cancelAnimationFrame(pending);
         pending = requestAnimationFrame(() => {
@@ -368,6 +375,10 @@ export const contextMenuAddon = defineAddon<ContextMenuOptions, unknown>('contex
 function buttonOf(event: Event): Element | null {
     const target = event.currentTarget instanceof Element ? event.currentTarget : event.target;
     return target instanceof Element ? target.closest('button') : null;
+}
+
+function definedOnly<T extends object>(overrides: T | undefined): Partial<T> {
+    return Object.fromEntries(Object.entries(overrides ?? {}).filter(([, value]) => value !== undefined)) as Partial<T>;
 }
 
 const pointOfEvent = (event: Event): { x: number; y: number } => ({ x: (event as MouseEvent).clientX ?? 0, y: (event as MouseEvent).clientY ?? 0 });
