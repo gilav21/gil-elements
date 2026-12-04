@@ -28,17 +28,22 @@ const CHART_SIZE = 280;
 
 const stop = (event: Event): void => event.stopPropagation();
 
-const filled = new WeakMap<RangeChartLocale, RangeChartLocale>();
+/** A count as the charts write numbers (grouped digits). */
+const count = (n: number): string => formatChartValue(n, { decimals: 0 });
 
-/** The dictionary with English for every empty string: each one names something (the dialog, the figure, the table, a series). */
+const filled = new WeakMap<RangeChartLocale, { en: RangeChartLocale; result: RangeChartLocale }>();
+
+/**
+ * The dictionary with English for every empty string, as each names something (the dialog, the figure, the table, a series); `code`
+ * stays as given (an unnamed dictionary is not English). Kept per dictionary and English object, as `pickLocale` keeps its own.
+ */
 function nonEmpty(t: RangeChartLocale): RangeChartLocale {
-    let result = filled.get(t);
-    if (!result) {
-        const en = RANGE_CHART_LOCALES.en;
-        result = { ...t };
-        for (const key of Object.keys(en) as (keyof RangeChartLocale)[]) if (result[key] === '') result[key] = en[key];
-        filled.set(t, result);
-    }
+    const en = RANGE_CHART_LOCALES.en;
+    const known = filled.get(t);
+    if (known?.en === en) return known.result;
+    const result = { ...t };
+    for (const key of Object.keys(en) as (keyof RangeChartLocale)[]) if (key !== 'code' && result[key] === '') result[key] = en[key];
+    filled.set(t, { en, result });
     return result;
 }
 
@@ -105,8 +110,8 @@ export class GeDataTableRangeChart extends UiElement {
     private view: ({ payload: unknown } & ReturnType<typeof chartableData>) | null = null;
     /** The animation frame a resize waits for before measuring (see `updated`). */
     private fitFrame = 0;
-    /** Whether focus was on a switch or the series picker when the update began: one a new range removes hands focus on. */
-    private focusInControls = false;
+    /** Whether focus was in the dialog's body (a switch, the picker, a bar or slice) when the update began; see `keepFocus`. */
+    private focusInBody = false;
     /** Watches the page's `lang`, which the strings follow when no `locale` names a dictionary. */
     private langObserver: MutationObserver | null = null;
     /** Watches the chart area and its content box, to make it scroll only when the content does not fit (see `fitScroll`). */
@@ -153,16 +158,15 @@ export class GeDataTableRangeChart extends UiElement {
         // index is then the one drawn, so a pick of the shown series (the picker fires nothing for its current value) is not lost later.
         // An index set out of range against the payload is stored as the first too, for the same reason. Only while open: a closed
         // dialog's payload is the last range, and an index set ahead of the next one is kept for it.
-        this.focusInControls = Boolean(this.shadowRoot?.activeElement?.closest('[data-slot="range-chart-controls"]'));
+        this.focusInBody = Boolean(this.shadowRoot?.activeElement?.closest('[data-slot="range-chart"]'));
         const data = this.chartView.data;
         if (this.open && data && (changed.has('payload') || changed.has('seriesIndex') || changed.has('open'))) this.seriesIndex = seriesIndexOf(data, this.seriesIndex);
         if (changed.has('for') && this.isConnected) this.listen();
     }
 
     protected override updated(): void {
-        // a new range without several series removes the Stacked switch and the picker: focus would drop out of the modal dialog
-        if (this.focusInControls && !this.shadowRoot?.activeElement) this.shadowRoot?.querySelector<HTMLElement>('[data-slot="range-chart-switcher"] [aria-pressed="true"]')?.focus();
-        this.focusInControls = false;
+        if (this.focusInBody) this.keepFocus();
+        this.focusInBody = false;
         // The chart area and its content box live as long as the dialog is open: observed once per opening. The observer reports
         // both sizes at the start and at every change (a viewport resize, the pie's note, a chart drawing taller), so a render that
         // changes neither measures nothing.
@@ -180,6 +184,22 @@ export class GeDataTableRangeChart extends UiElement {
         });
         this.scrollObserver.observe(scroll);
         this.scrollObserver.observe(content);
+    }
+
+    /**
+     * A new range can remove what has focus: the Stacked switch and the picker (one series), a bar or slice (fewer categories, drawn
+     * by the chart once it updates in turn). Focus would then drop to the page behind the modal dialog: it goes to the pressed switch,
+     * now and after the chart's own update, unless it has gone somewhere else meanwhile.
+     */
+    private keepFocus(): void {
+        const restore = (): void => {
+            const active = this.ownerDocument.activeElement;
+            if (!this.open || this.shadowRoot?.activeElement || (active && active !== this.ownerDocument.body)) return;
+            this.shadowRoot?.querySelector<HTMLElement>('[data-slot="range-chart-switcher"] [aria-pressed="true"]')?.focus();
+        };
+        restore();
+        const chart = this.shadowRoot?.querySelector('ge-bar-chart, ge-pie-chart, ge-stacked-bar-chart') as (Element & { updateComplete?: Promise<unknown> }) | null;
+        void chart?.updateComplete?.then(restore);
     }
 
     /**
@@ -296,7 +316,8 @@ export class GeDataTableRangeChart extends UiElement {
         const pie = type === 'pie' ? pieData(data, index) : null;
         const shown = data?.categories.length ?? 0;
         const shownSeries = data?.series.length ?? 0;
-        const count = (n: number): string => formatChartValue(n, { decimals: 0 });
+        const rowsNote = shown < total ? interpolate(t.cappedNote, { shown: count(shown), total: count(total) }) : '';
+        const seriesNote = shownSeries < seriesTotal ? interpolate(t.cappedSeriesNote, { shown: count(shownSeries), total: count(seriesTotal) }) : '';
         return html`<div class="body" part="body" data-slot="range-chart">
             <div class="controls" data-slot="range-chart-controls">
                 <div class="switcher" role="group" aria-label=${t.chartType} data-slot="range-chart-switcher">
@@ -316,12 +337,10 @@ export class GeDataTableRangeChart extends UiElement {
             <div class="scroll" data-slot="range-chart-scroll">
                 <div class="content">
                     <div class="canvas" role="figure" aria-label=${this.chartLabel(t, data, type, index)} data-slot="range-chart-canvas">
-                        ${this.chart(t, data, type, index, pie)} ${this.dataTable(t, data, type, index, shown < total ? interpolate(t.cappedNote, { shown: count(shown), total: count(total) }) : '')}
+                        ${this.chart(t, data, type, index, pie)} ${this.dataTable(t, data, type, index, [rowsNote, seriesNote].filter(Boolean).join(' '))}
                     </div>
-                    ${shown < total ? html`<p class="note" data-slot="range-chart-capped">${interpolate(t.cappedNote, { shown: count(shown), total: count(total) })}</p>` : nothing}
-                    ${shownSeries < seriesTotal
-                        ? html`<p class="note" data-slot="range-chart-capped-series">${interpolate(t.cappedSeriesNote, { shown: count(shownSeries), total: count(seriesTotal) })}</p>`
-                        : nothing}
+                    ${rowsNote ? html`<p class="note" data-slot="range-chart-capped">${rowsNote}</p>` : nothing}
+                    ${seriesNote ? html`<p class="note" data-slot="range-chart-capped-series">${seriesNote}</p>` : nothing}
                     ${pie?.droppedNegatives ? html`<p class="note" data-slot="range-chart-note">${t.negativeNote}</p>` : nothing}
                 </div>
             </div>
@@ -364,13 +383,12 @@ export class GeDataTableRangeChart extends UiElement {
     }
 
     /**
-     * The hidden table of what the chart draws (at most its first rows); `capped`, the visible note when the range is larger than what
-     * is charted, ends its caption, so the table's count is not taken for the range's.
+     * The hidden table of what the chart draws (at most its first rows); `capped`, the visible notes when the range is larger than what
+     * is charted (rows, columns), ends its caption, so the table's counts are not taken for the range's.
      */
     private dataTable(t: RangeChartLocale, data: RangeChartData | null, type: RangeChartType, index: number, capped: string): TemplateResult | typeof nothing {
         const table = dataTableOf(data, type, index);
         if (table.rows.length === 0) return nothing;
-        const count = (n: number): string => formatChartValue(n, { decimals: 0 });
         const own = table.rows.length < table.total ? interpolate(t.dataTableCapped, { shown: count(table.rows.length), total: count(table.total) }) : t.dataTable;
         const caption = capped ? `${own}. ${capped}` : own;
         // the wrapper is what is clipped: a table box does not shrink below its content
@@ -379,7 +397,7 @@ export class GeDataTableRangeChart extends UiElement {
             <thead>
                 <tr>
                     <th scope="col">${t.category}</th>
-                    ${table.columns.map((name, i) => html`<th scope="col">${name || interpolate(t.seriesFallback, { n: (type === 'stacked' ? i : index) + 1 })}</th>`)}
+                    ${table.columns.map((_, i) => html`<th scope="col">${seriesName(t, data?.series ?? [], effectiveChartType(data, type) === 'stacked' ? i : index)}</th>`)}
                 </tr>
             </thead>
             <tbody>

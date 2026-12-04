@@ -884,3 +884,30 @@ describe('review 7 fixes', () => {
         expect(root(el).querySelector('[data-slot="range-chart-data"] caption')!.textContent).toBe('Chart data');
     });
 });
+
+describe('review 8 fixes', () => {
+    it('moves focus to the pressed switch when a new range removes the focused bar', async () => {
+        const el = await chart({ categories: ['a', 'b', 'c'], series: [{ name: 'S', values: [1, 2, 3] }] });
+        const bars = () => [...root(el).querySelector('ge-bar-chart')!.shadowRoot!.querySelectorAll<SVGGElement>('.bar')];
+        bars()[2]!.focus();
+        expect(deepActive()).toBe(bars()[2]);
+        el.payload = { categories: ['a'], series: [{ name: 'S', values: [1] }] };
+        await settle(el);
+        expect(bars()).toHaveLength(1);
+        expect(deepActive()).toBe(switchFor(el, 'bar'));
+    });
+
+    it('ends the table caption with the columns note too', async () => {
+        const wide: RangeChartData = { categories: ['a'], series: Array.from({ length: 25 }, (_, i) => ({ name: `S${i + 1}`, values: [i] })) };
+        const el = await chart(wide, 'open chart-type="stacked"');
+        expect(root(el).querySelector('[data-slot="range-chart-data"] caption')!.textContent).toBe('Chart data. Showing the first 20 of 25 columns.');
+    });
+
+    it('keeps an unnamed dictionary\'s code empty while filling its empty strings', async () => {
+        const el = await chart(MULTI);
+        el.locale = { code: '', title: '' } as never;
+        await settle(el);
+        expect(panel(el)!.getAttribute('aria-label')).toBe('Chart');
+        expect((el as unknown as { text: { code: string } }).text.code).toBe('');
+    });
+});
