@@ -193,24 +193,23 @@ function endsCell(text: string, index: number, delimiter: string): boolean {
  * breaks; a quote anywhere else is literal. A cell whose opening quote never closes at the end of the cell (`"5 inch`,
  * `"quoted" text`) came from no quoting writer: that cell alone is read again verbatim, so the quoted cells around it (an
  * Excel copy that mixes `"Best" seller` with a multi-line cell) keep their line breaks and delimiters. `reread` says whether
- * any cell was (a hint that the text may use another delimiter).
+ * any cell was (a hint that the text may use another delimiter); `bareTab` whether a tab stands outside a quoted cell.
  */
-function parseDelimited(text: string, delimiter: string): { rows: string[][]; reread: boolean } {
+function parseDelimited(text: string, delimiter: string): { rows: string[][]; reread: boolean; bareTab: boolean } {
     const rows: string[][] = [];
     let rereads = 0;
+    let bareTab = false;
     let row: string[] = [];
     let cell = '';
     let quoted = false;
     let atStart = true;
     let opened = -1; // where the open quoted cell's quote is
-    let literal = -1; // a quote at this index is a plain character (its quoted reading failed)
     let unclosed = false; // a quote ran to the end of the text unclosed: no later opening quote can close either, read them all verbatim
     const reread = (): number => {
-        literal = opened;
         rereads++;
         quoted = false;
         cell = '';
-        return opened - 1; // the loop's i++ lands on the quote again
+        return opened - 1; // the loop's i++ lands on the quote again, which `atStart` (false since it opened) now reads as a plain character
     };
     for (let i = 0; i < text.length; i++) {
         const ch = text.charAt(i);
@@ -221,7 +220,7 @@ function parseDelimited(text: string, delimiter: string): { rows: string[][]; re
                 i++;
             } else if (endsCell(text, i + 1, delimiter)) quoted = false;
             else i = reread();
-        } else if (ch === '"' && atStart && i !== literal && !unclosed) {
+        } else if (ch === '"' && atStart && !unclosed) {
             quoted = true;
             atStart = false;
             opened = i;
@@ -237,6 +236,7 @@ function parseDelimited(text: string, delimiter: string): { rows: string[][]; re
             cell = '';
             atStart = true;
         } else {
+            if (ch === '\t') bareTab = true;
             cell += ch;
             atStart = false;
         }
@@ -247,7 +247,7 @@ function parseDelimited(text: string, delimiter: string): { rows: string[][]; re
     }
     row.push(cell);
     rows.push(row);
-    return { rows, reread: rereads > 0 };
+    return { rows, reread: rereads > 0, bareTab };
 }
 
 /**
@@ -265,8 +265,9 @@ export function parseClipboardGrid(text: string): string[][] {
     const csv = parseDelimited(body, ',');
     const width = csv.rows[0]?.length ?? 0;
     const csvFits = csv.rows.length > 1 && width > 1 && csv.rows.every((row) => row.length === width);
-    // Tab columns that needed a quote read verbatim may be CSV with tabs inside its quoted cells (`"a\tb",c`): CSV wins when it reads cleanly.
-    if (tabColumns) return csvFits && !csv.reread ? csv.rows : tabbed.rows;
+    // Tab columns that needed a quote read verbatim may be CSV with tabs inside its quoted cells (`"a\tb",c`): CSV wins when it reads cleanly and
+    // every tab is inside a quoted cell (a tab outside one means the tabs are the columns: `"Best", he said<TAB>A`).
+    if (tabColumns) return csvFits && !csv.reread && !csv.bareTab ? csv.rows : tabbed.rows;
     return csvFits ? csv.rows : tabbed.rows;
 }
 

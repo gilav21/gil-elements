@@ -259,6 +259,12 @@ describe('data-table keydown scope (Angular #279)', () => {
             await vi.waitFor(() => expect(clipboard.writes).toHaveLength(1));
             expect(clipboard.writes[0]).toContain('Bob');
             expect(clipboard.writes[0]).not.toContain('Ann');
+            // nothing selected: the focused cell is copied, as from anywhere else
+            table.rowSelection = {};
+            await settle(table);
+            press(selectAllBox(table), { key: 'c', ctrlKey: true });
+            await vi.waitFor(() => expect(clipboard.writes).toHaveLength(2));
+            expect(clipboard.writes[1]).toBe('Ann');
         } finally {
             clipboard.restore();
         }

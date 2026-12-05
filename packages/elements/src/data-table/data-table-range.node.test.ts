@@ -150,6 +150,8 @@ describe('parseClipboardGrid', () => {
         expect(parseClipboardGrid('"a\tb",c\n"d\te",f')).toEqual([['a\tb', 'c'], ['d\te', 'f']]);
         // a tab copy with a stray quote and commas in its cells stays tab-separated
         expect(parseClipboardGrid('"5 inch\tA, b\n12\tB, c')).toEqual([['"5 inch', 'A, b'], ['12', 'B, c']]);
+        // a tab copy whose first cell quotes a word before a comma: the tabs outside any quote are the columns
+        expect(parseClipboardGrid('"Best", he said\tA\n12, x\tB')).toEqual([['"Best", he said', 'A'], ['12, x', 'B']]);
     });
     it('does not split a sentence or an uneven list at commas, but reads consistent rows as CSV', () => {
         expect(parseClipboardGrid('Hello, world')).toEqual([['Hello, world']]);

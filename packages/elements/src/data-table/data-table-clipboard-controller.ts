@@ -253,7 +253,8 @@ export class ClipboardController<T> {
      * anywhere else Angular's precedence (cmp 4571): the range, else the focused cell, else the selected rows.
      */
     private copyGridFor(selectAll: boolean): string[][] | null {
-        return selectAll ? selectedGrid(this.source()) : keyboardCopyGrid(this.source());
+        // With nothing selected (select-all just cleared), the usual precedence: the range or the focused cell.
+        return (selectAll ? selectedGrid(this.source()) : null) ?? keyboardCopyGrid(this.source());
     }
 
     /** The copy of `copyGridFor`, consumed only when the API can write it. */
