@@ -84,6 +84,21 @@ describe('coerceDraft (fixes B4: Angular hands strings to the validator and the 
         expect(optionIndexOf([{ value: 2 }], '2')).toBe(0);
         expect(optionIndexOf(options, 'x')).toBe(-1);
     });
+
+    it('matches object options by identity only, never by their shared "[object Object]" text (Angular #281)', () => {
+        const red = { id: 1 };
+        const options = [{ value: red }, { value: { id: 2 } }];
+        expect(optionIndexOf(options, { id: 3 })).toBe(-1);
+        expect(optionIndexOf(options, red)).toBe(0);
+        expect(optionIndexOf([{ value: '[object Object]' }], { id: 3 })).toBe(-1);
+        expect(optionIndexOf([{ value: null }, { value: 'null' }], null)).toBe(0);
+    });
+
+    it('matches a date option by its instant, so a cell reloaded as a new Date still shows its option', () => {
+        const options = [{ value: new Date('2024-01-01') }, { value: new Date('2024-04-01') }];
+        expect(optionIndexOf(options, new Date('2024-04-01'))).toBe(1);
+        expect(optionIndexOf(options, new Date('2024-07-01'))).toBe(-1);
+    });
 });
 
 describe('decideCommit (Angular spec 1129-1266)', () => {
