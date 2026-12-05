@@ -61,6 +61,17 @@ describe('pivot addon on a real table', () => {
         expect(some.rows).toEqual([{ region: 'NA', 'pivot:A': 1 }]);
     });
 
+    it('reads a computed row key through its accessorFn, not row[key], hidden or not (Angular #280, B12)', async () => {
+        const columns: ColumnDef<Sale>[] = [...COLUMNS, { accessorKey: 'label', header: 'Label', accessorFn: (row) => `${row.region}-${row.product}` }];
+        const source = await mountTable<Sale>({ columns, data: SALES }, { addons: 'pivot' });
+        const api = source.addon<PivotApi<Sale>>('pivot')!;
+        const config = { rows: ['label'], column: 'region', value: 'sales', aggregate: 'sum' } as const;
+        expect(api.getPivot(config).rows.map((row) => row['label'])).toEqual(['NA-A', 'NA-B', 'EU-A']);
+        source.columnVisibility = { label: false };
+        await settle(source);
+        expect(api.getPivot(config).rows.map((row) => row['label'])).toEqual(['NA-A', 'NA-B', 'EU-A']);
+    });
+
     it('pivots every node of a tree table, children included (final review)', async () => {
         type Node = Sale & { children?: Sale[] };
         const kids = (region: string, from: number): Sale[] =>

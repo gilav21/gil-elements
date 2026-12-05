@@ -50,6 +50,13 @@ describe('tree nodes', () => {
         expect(expandAllNodes(TREE, getId, getChildren, 1)).toEqual({ a: true, a1: false, b: true });
     });
 
+    it('expandAll(toDepth) keeps the deeper nodes closed even when every level is open by default (Angular #274)', () => {
+        const flags = expandAllNodes(TREE, getId, getChildren, 1);
+        expect(nodeExpanded(flags, 'a', 0, -1)).toBe(true);
+        expect(nodeExpanded(flags, 'a1', 1, -1)).toBe(false);
+        expect(flags['a1']).toBe(false);
+    });
+
     it('collapseAll pins false on every parent', () => {
         expect(collapseAllNodes(TREE, getId, getChildren)).toEqual({ a: false, a1: false, b: false });
     });

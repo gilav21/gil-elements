@@ -13,6 +13,7 @@ import './empty/define.js';
 import './kbd/define.js';
 import './label/define.js';
 import './page-header/define.js';
+import './rich-text-view/define.js';
 import './separator/define.js';
 import './skeleton/define.js';
 import './spinner/define.js';
@@ -33,6 +34,7 @@ describe('elements on the server', () => {
         ['ge-card-header', html`<ge-card-header bordered></ge-card-header>`, 'name="action"'],
         ['ge-empty', html`<ge-empty><ge-empty-title>None</ge-empty-title></ge-empty>`, '<slot'],
         ['ge-page-header', html`<ge-page-header heading="Invoices" .headingLevel=${2}></ge-page-header>`, '<h2'],
+        ['ge-rich-text-view', html`<ge-rich-text-view mode="html" size="lg" value="<p>Hi</p>"></ge-rich-text-view>`, 'name="content"'],
     ])('%s renders into a declarative shadow root', async (tag, template, expected) => {
         const out = await collectResult(render(template));
 

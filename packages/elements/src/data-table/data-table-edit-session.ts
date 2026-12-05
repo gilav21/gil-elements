@@ -97,7 +97,7 @@ export interface OpenEditor<T> {
     column: EnhancedColumnDef<T>;
     kind: EditKind;
     /** The cell value at open: what "unchanged" is measured against, and the shape a date editor writes back in. */
-    readonly original: unknown;
+    original: unknown;
     /** The draft, as the validator and the setter receive it. */
     draft: unknown;
     /**
@@ -348,7 +348,7 @@ export class EditSession<T> implements CellSession {
         const rows = query.renderedRows();
         let index = rows.indexOf(row);
         if (index === -1 && row != null) index = indexOfRowId(rows, String(host.config.getRowId(row)), (r) => host.config.getRowId(r));
-        return index !== -1 && this.startAt(index, columnKey);
+        return index !== -1 && this.startAt(index, columnKey, true);
     }
 
     /**
@@ -367,13 +367,15 @@ export class EditSession<T> implements CellSession {
 
     /**
      * Opens the editor on the cell at a drawn index (Angular `startEditing`, cmp 4778): only on an `editable` data column of an enabled row.
-     * The draft is the cell value; the input takes the focus after the render. The same record and column already open: nothing to do (true).
+     * The draft is the cell value; the input takes the focus after the render. The same record and column already open: true, and nothing changes unless `reseed` (below).
      * COMMIT FIRST: an editor open on another cell is LEFT before this one opens (`leaveForAnother`: a text, number or select editor and a
      * consumer's component or renderer commit their draft, a checkbox or date editor cancels). A rejected commit keeps that editor open with its
      * error, and this one does not open (false). Its write may re-sort, re-filter or lock rows, so the asked RECORD is then found again by id and
      * checked again (still drawn, still enabled). Angular replaces the open editor and drops its draft: a deviation.
+     * `reseed` (the public `startEditing`, Angular #287): asked for the cell already open, the editor starts over from the cell value (draft,
+     * text, error); a gesture on the open editor (a double click or double tap in its field) leaves the typed text alone.
      */
-    private startAt(rowIndex: number, columnKey: string): boolean {
+    private startAt(rowIndex: number, columnKey: string, reseed = false): boolean {
         if (!this.attached || isSpecialColumnKey(columnKey)) return false;
         const { host } = this;
         const column = this.columnOf(columnKey);
@@ -392,7 +394,13 @@ export class EditSession<T> implements CellSession {
             // The commit may have changed the asked record too (a setter that locks a row): it is checked again.
             if (row === undefined || this.isDisabled(row)) return false;
         } else if (current) {
-            return true; // that cell's editor is already open
+            // That cell's editor is already open: re-asked through the API, it shows the cell value again (what Enter would then commit).
+            if (reseed) {
+                const value = query.cellValue(row, columnKey, column);
+                current.original = value;
+                this.setValue(current, value, true);
+            }
+            return true;
         }
         const value = query.cellValue(row, columnKey, column);
         const open: OpenEditor<T> = {

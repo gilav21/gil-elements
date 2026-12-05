@@ -94,6 +94,20 @@ describe('matchesCondition', () => {
         expect(matchesCondition(null, 'isEmpty', undefined)).toBe(true);
         expect(matchesCondition('x', 'isNotEmpty', undefined)).toBe(true);
     });
+    it('an empty cell is no number: it never satisfies a numeric comparison (Angular #271)', () => {
+        for (const empty of [null, undefined, '', '  ']) {
+            expect(matchesCondition(empty, 'lt', 5)).toBe(false);
+            expect(matchesCondition(empty, 'lte', 0)).toBe(false);
+            expect(matchesCondition(empty, 'gte', 0)).toBe(false);
+            expect(matchesCondition(empty, 'equals', 0)).toBe(false);
+            expect(matchesCondition(empty, 'isEmpty', undefined)).toBe(true);
+        }
+    });
+    it('matches a Date cell by its ISO text, not by a quoted JSON string (Angular #271)', () => {
+        const cell = new Date('2024-03-05T00:00:00Z');
+        expect(matchesCondition(cell, 'startsWith', '2024-03')).toBe(true);
+        expect(matchesCondition(cell, 'equals', '2024-03-05T00:00:00.000Z')).toBe(true);
+    });
     it('matches everything for an unknown or inherited operator name', () => {
         expect(matchesCondition('x', 'bogus' as never, 'y')).toBe(true);
         expect(matchesCondition('x', 'constructor' as never, 'y')).toBe(true);

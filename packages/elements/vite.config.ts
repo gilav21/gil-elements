@@ -359,6 +359,8 @@ export default defineConfig({
                 'data-table/addons/export/define': 'src/data-table/addons/export/define.ts',
                 'data-table/addons/context-menu/index': 'src/data-table/addons/context-menu/index.ts',
                 'data-table/addons/context-menu/define': 'src/data-table/addons/context-menu/define.ts',
+                'rich-text-view/index': 'src/rich-text-view/index.ts',
+                'rich-text-view/define': 'src/rich-text-view/define.ts',
             },
             formats: ['es'],
         },

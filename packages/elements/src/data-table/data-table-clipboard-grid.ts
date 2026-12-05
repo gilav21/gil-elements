@@ -128,6 +128,25 @@ export function onGrid(root: Element, event: Event): boolean {
 }
 
 /**
+ * A key typed on THIS table's select-all header cell (its checkbox keeps the focus after a click). Ctrl/Cmd+C copies the selected rows from there
+ * (Angular #279, W5-B1): the row checkboxes are cells already, and the header's select-all is the other control a selection is made with.
+ */
+export function onSelectAll(root: Element, event: Event): boolean {
+    const target = event.target as Element | null;
+    return !!target && ownsTarget(root, target) && !isTextFieldKey(root, event) && ownClosest(root, target, '[data-slot="table-head"][data-column-id="_selection"]') !== null;
+}
+
+/**
+ * The focus is on THIS table's select-all header cell. A native `copy` is decided from the focus, not its target: the browser aims a copy from a
+ * control that is no text field (with nothing selected) at the body.
+ */
+export function selectAllFocused(root: Element): boolean {
+    const tree = root.getRootNode?.() as Document | ShadowRoot | undefined;
+    const active = tree?.activeElement ?? null; // a focused inner element of the checkbox shows as the checkbox here
+    return active !== null && ownsTarget(root, active) && ownClosest(root, active, '[data-slot="table-head"][data-column-id="_selection"]') !== null;
+}
+
+/**
  * A native `copy` / `paste` event is this table's: it landed on one of its cells, or it landed OUTSIDE the table (the browser's menu, a target the page
  * chose) while the focus is on an element of THIS table (not of a table nested in it). An event inside the table but not on its cells (a header, a
  * nested table) is not.
