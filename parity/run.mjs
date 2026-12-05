@@ -354,6 +354,7 @@ async function renderJob(browser, theme, group, side) {
                     rows: (item) => cell('height:50px;box-sizing:border-box;display:flex;align-items:center;padding-inline:.75rem;border-bottom:1px solid var(--border)', `Row ${item.id}`),
                     cells: (item) => cell('height:100%;width:100px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-right:1px solid var(--border)', item.id),
                     grid: (item) => cell('height:40px;width:80px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:1px solid var(--border)', item.id),
+                    canvas: (item) => cell('height:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--card-foreground);font-size:12px', item.id),
                 };
                 for (const target of document.querySelectorAll('[data-render]')) target.renderItem = renderers[target.dataset.render];
                 // `data-goto` is a step index: the tour, already running, jumps there.

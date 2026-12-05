@@ -1,0 +1,73 @@
+/*
+ * shadcn-angular infinite-canvas: a `canvas-root relative h-full w-full overflow-hidden bg-background select-none outline-none
+ * focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2` section, an absolutely placed edge canvas, and a
+ * zero-sized transform wrapper. Angular's host is `display: contents` and the root takes its height from the parent (`h-full`);
+ * here the host is the block and the region fills it.
+ */
+:host {
+    display: block;
+    position: relative;
+    height: 100%;
+}
+.root {
+    /* Grid dots are decoration; keep them well below the content's contrast. */
+    --_grid: var(--canvas-grid-color, color-mix(in oklab, var(--muted-foreground) 35%, transparent));
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--background);
+    user-select: none;
+    -webkit-user-select: none;
+    outline: none;
+    /* The browser must not steal pinch or scroll: the engine owns both. */
+    touch-action: none;
+    overscroll-behavior: contain;
+    cursor: default;
+    /*
+     * The dot grid is a background on the region, not DOM or canvas: panning it costs two style writes per frame and no layout.
+     * Size and position are written from the viewport transform in script.
+     */
+    background-image: radial-gradient(circle, var(--_grid) 1px, transparent 1px);
+    background-repeat: repeat;
+}
+.root:focus-visible {
+    /* Angular sets `ring-offset-2` with no offset colour, so the gap is Tailwind's default white in both themes. */
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ring);
+}
+.root[data-grid='false'] {
+    background-image: none;
+}
+.root[data-panning='true'] {
+    cursor: grabbing;
+}
+.root[data-pan-ready='true']:not([data-panning='true']) {
+    cursor: grab;
+}
+.edges {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+/*
+ * The transform wrapper is deliberately ZERO-SIZED. An infinite plane needs a transform origin, not a big element: a large
+ * composited layer is what blows up GPU memory. Children sit at world coordinates and may be negative.
+ */
+.viewport {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
+    will-change: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+    .root {
+        scroll-behavior: auto;
+    }
+}

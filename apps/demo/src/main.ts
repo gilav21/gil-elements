@@ -128,6 +128,7 @@ import '@gilav21/elements/stagger-children/define';
 import '@gilav21/elements/scroll-progress/define';
 import '@gilav21/elements/meteors/define';
 import '@gilav21/elements/comparison-slider/define';
+import '@gilav21/elements/infinite-canvas/define';
 import '@gilav21/elements/masonry/define';
 import '@gilav21/elements/virtual-scroll/define';
 import '@gilav21/elements/bento-grid/define';

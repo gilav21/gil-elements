@@ -128,6 +128,7 @@ import '../packages/elements/src/meteors/define.js';
 import '../packages/elements/src/comparison-slider/define.js';
 import '../packages/elements/src/masonry/define.js';
 import '../packages/elements/src/virtual-scroll/define.js';
+import '../packages/elements/src/infinite-canvas/define.js';
 import '../packages/elements/src/bento-grid/define.js';
 import '../packages/elements/src/currency-input/define.js';
 import '../packages/elements/src/duration-input/define.js';

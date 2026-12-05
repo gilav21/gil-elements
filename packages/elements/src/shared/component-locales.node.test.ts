@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lookupLocale } from './locale-id.js';
 import { FILE_VIEWER_LOCALES, resolveFileViewerLocale } from '../file-viewer/file-viewer.locales.js';
+import { INFINITE_CANVAS_LOCALES, resolveInfiniteCanvasLocale } from '../infinite-canvas/infinite-canvas.locales.js';
 import { PAGE_BUILDER_LOCALES, resolvePageBuilderLocale } from '../page-builder/page-builder.locales.js';
 import { PROPERTY_EDITOR_LOCALES, resolvePropertyEditorLocale } from '../page-builder/sub/property-editor.locales.js';
 
@@ -9,6 +10,7 @@ const TABLES: [string, Record<string, Dictionary | undefined> & { en: Dictionary
     ['file-viewer', FILE_VIEWER_LOCALES as never, 17],
     ['page-builder', PAGE_BUILDER_LOCALES as never, 40],
     ['property-editor', PROPERTY_EDITOR_LOCALES as never, 14],
+    ['infinite-canvas', INFINITE_CANVAS_LOCALES as never, 2],
 ];
 const IDS = ['en', 'he', 'ar', 'de', 'fr', 'es', 'ja', 'zh', 'ru', 'pt'];
 const placeholders = (text: unknown) => [...String(text).matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
@@ -43,6 +45,7 @@ describe('the resolvers', () => {
         expect(resolveFileViewerLocale('nope')).toBe(FILE_VIEWER_LOCALES.en);
         expect(resolvePageBuilderLocale(undefined)).toBe(PAGE_BUILDER_LOCALES.en);
         expect(resolvePropertyEditorLocale('he')).toBe(PROPERTY_EDITOR_LOCALES.he);
+        expect(resolveInfiniteCanvasLocale('ar')).toBe(INFINITE_CANVAS_LOCALES.ar);
     });
 
     it('fill a partial dictionary from English, and hand a complete one back as it is', () => {

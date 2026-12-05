@@ -1366,6 +1366,16 @@
       "development": "./src/comparison-slider/define.ts",
       "default": "./dist/comparison-slider/define.js"
     },
+    "./infinite-canvas": {
+      "types": "./dist/infinite-canvas/index.d.ts",
+      "development": "./src/infinite-canvas/index.ts",
+      "default": "./dist/infinite-canvas/index.js"
+    },
+    "./infinite-canvas/define": {
+      "types": "./dist/infinite-canvas/define.d.ts",
+      "development": "./src/infinite-canvas/define.ts",
+      "default": "./dist/infinite-canvas/define.js"
+    },
     "./masonry": {
       "types": "./dist/masonry/index.d.ts",
       "development": "./src/masonry/index.ts",
