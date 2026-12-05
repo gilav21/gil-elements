@@ -75,13 +75,13 @@ ge-rich-text-view > [data-slot='rich-text-view'] {
         padding: 0.125rem 0.375rem;
         border-radius: 0.25rem;
         background: var(--muted);
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
         font-size: 0.875rem;
         line-height: calc(1.25 / 0.875);
     }
     & pre {
         margin: 0;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
         font-size: 1em;
         padding: 0.75rem;
         border-radius: var(--radius);
