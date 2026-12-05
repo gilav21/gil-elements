@@ -1,4 +1,4 @@
-import { clipboardEventForGrid, type CopyScope, type CopySource, copyGrid, editorOpen, gridCells, keyboardCopyGrid, onGrid, onSelectAll, pasteStart, selectsGridText } from './data-table-clipboard-grid.js';
+import { clipboardEventForGrid, type CopyScope, type CopySource, copyGrid, editorOpen, gridCells, keyboardCopyGrid, onGrid, onSelectAll, pasteStart, selectedGrid, selectsGridText } from './data-table-clipboard-grid.js';
 import { type DataTableCoreHost, isTextFieldKey, ownElements, requireProvider, shortcutLetter } from './data-table-host.js';
 import { lazyPart } from './data-table-lazy.js';
 import { interpolate } from './data-table.locales.js';
@@ -207,8 +207,9 @@ export class ClipboardController<T> {
     private onNativeCopy(event: ClipboardEvent): void {
         const { host } = this;
         if (event.defaultPrevented || !host.config.enableCopy || !event.clipboardData || isTextFieldKey(host.root, event)) return;
-        if (!clipboardEventForGrid(host.root, event) || this.copiesSelectedText()) return;
-        const grid = keyboardCopyGrid(this.source());
+        const selectAll = onSelectAll(host.root, event); // the select-all checkbox has the focus (a native copy on it targets it)
+        if (!(selectAll || clipboardEventForGrid(host.root, event)) || this.copiesSelectedText()) return;
+        const grid = this.copyGridFor(selectAll);
         if (!grid) return;
         event.clipboardData.setData('text/plain', toClipboardText(grid));
         event.preventDefault();
@@ -247,11 +248,19 @@ export class ClipboardController<T> {
         return false;
     }
 
-    /** Angular's precedence (cmp 4571): the range, else the focused cell, else the selected rows. Consumed only when the API can write it. */
+    /**
+     * What a copy key or event copies: from the select-all checkbox, the selected rows (what the user just selected there, whatever cell kept the focus);
+     * anywhere else Angular's precedence (cmp 4571): the range, else the focused cell, else the selected rows.
+     */
+    private copyGridFor(selectAll: boolean): string[][] | null {
+        return selectAll ? selectedGrid(this.source()) : keyboardCopyGrid(this.source());
+    }
+
+    /** The copy of `copyGridFor`, consumed only when the API can write it. */
     private keyCopy(event: KeyboardEvent): boolean {
         if (!this.host.config.enableCopy || !canWrite()) return false; // no API: the browser's own `copy` event follows and is answered there
         if (this.copiesSelectedText()) return false; // text selected over the focused cell or the range: the browser copies that text
-        const grid = keyboardCopyGrid(this.source());
+        const grid = this.copyGridFor(onSelectAll(this.host.root, event));
         if (!grid) return false;
         event.preventDefault();
         void this.write(grid);

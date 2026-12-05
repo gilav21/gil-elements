@@ -190,15 +190,25 @@ function endsCell(text: string, index: number, delimiter: string): boolean {
 
 /**
  * Splits delimited text into rows of cells. A cell that STARTS with a quote may hold the delimiter, doubled quotes and line
- * breaks; a quote anywhere else is literal. `null` when a quote opens and never closes at the end of its cell (`"5 inch`,
- * `"quoted" text`): that text came from no quoting writer, and honouring the quote would swallow the rest of the paste.
+ * breaks; a quote anywhere else is literal. A cell whose opening quote never closes at the end of the cell (`"5 inch`,
+ * `"quoted" text`) came from no quoting writer: that cell alone is read again verbatim, so the quoted cells around it (an
+ * Excel copy that mixes `"Best" seller` with a multi-line cell) keep their line breaks and delimiters.
  */
-function parseDelimited(text: string, delimiter: string): string[][] | null {
+function parseDelimited(text: string, delimiter: string): string[][] {
     const rows: string[][] = [];
     let row: string[] = [];
     let cell = '';
     let quoted = false;
     let atStart = true;
+    let opened = -1; // where the open quoted cell's quote is
+    let literal = -1; // a quote at this index is a plain character (its quoted reading failed)
+    let unclosed = false; // a quote ran to the end of the text unclosed: no later opening quote can close either, read them all verbatim
+    const reread = (): number => {
+        literal = opened;
+        quoted = false;
+        cell = '';
+        return opened - 1; // the loop's i++ lands on the quote again
+    };
     for (let i = 0; i < text.length; i++) {
         const ch = text.charAt(i);
         if (quoted) {
@@ -207,10 +217,11 @@ function parseDelimited(text: string, delimiter: string): string[][] | null {
                 cell += '"';
                 i++;
             } else if (endsCell(text, i + 1, delimiter)) quoted = false;
-            else return null;
-        } else if (ch === '"' && atStart) {
+            else i = reread();
+        } else if (ch === '"' && atStart && i !== literal && !unclosed) {
             quoted = true;
             atStart = false;
+            opened = i;
         } else if (ch === delimiter) {
             row.push(cell);
             cell = '';
@@ -226,15 +237,15 @@ function parseDelimited(text: string, delimiter: string): string[][] | null {
             cell += ch;
             atStart = false;
         }
+        if (quoted && i === text.length - 1) {
+            unclosed = true;
+            i = reread();
+        }
     }
-    if (quoted) return null;
     row.push(cell);
     rows.push(row);
     return rows;
 }
-
-/** Delimited text read verbatim: every quote is a plain character. */
-const splitPlain = (text: string, delimiter: string): string[][] => text.split(/\r\n|\n|\r/).map((line) => line.split(delimiter));
 
 /**
  * Parses clipboard text into a grid of cell strings: tab-separated when that gives more than one column (Excel, Sheets, the
@@ -244,10 +255,10 @@ const splitPlain = (text: string, delimiter: string): string[][] => text.split(/
 export function parseClipboardGrid(text: string): string[][] {
     if (text === '') return [];
     const body = text.replace(/(\r\n|\n|\r)$/, '');
-    const tabbed = parseDelimited(body, '\t') ?? splitPlain(body, '\t');
+    const tabbed = parseDelimited(body, '\t');
     if (tabbed.some((row) => row.length > 1)) return tabbed;
     // Commas only make columns when several lines agree on how many: a sentence or a list with commas is one cell per line.
-    const csv = parseDelimited(body, ',') ?? splitPlain(body, ',');
+    const csv = parseDelimited(body, ',');
     const width = csv[0]?.length ?? 0;
     return csv.length > 1 && width > 1 && csv.every((row) => row.length === width) ? csv : tabbed;
 }

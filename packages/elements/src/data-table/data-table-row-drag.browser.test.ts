@@ -496,14 +496,13 @@ describe('row drag: tree', () => {
             syntheticDrag(cellOf(rowEl(table, 0)), 'dragstart');
             await settle(table);
             const box = viewport.getBoundingClientRect();
-            const end = performance.now() + 300;
-            while (performance.now() < end) {
+            // Keeps dragging over the refused row until the viewport has scrolled (a loaded runner may take longer than a few frames).
+            await vi.waitFor(() => {
                 const target = document.elementFromPoint(box.left + 40, box.bottom - 8)!;
                 const over = syntheticDrag(target, 'dragover', { x: box.left + 40, y: box.bottom - 8 }); // a child of a: refused
                 expect(over.defaultPrevented).toBe(false);
-                await new Promise((r) => setTimeout(r, 30));
-            }
-            expect(viewport.scrollTop).toBeGreaterThan(0);
+                expect(viewport.scrollTop).toBeGreaterThan(0);
+            }, { timeout: 3000, interval: 30 });
             syntheticDrag(viewport, 'dragend');
         });
     });

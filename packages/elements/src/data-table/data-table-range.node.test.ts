@@ -139,7 +139,12 @@ describe('parseClipboardGrid', () => {
         expect(parseClipboardGrid('"5 inch\tA\n12\tB')).toEqual([['"5 inch', 'A'], ['12', 'B']]);
         expect(parseClipboardGrid('"quoted" text\tA')).toEqual([['"quoted" text', 'A']]);
         expect(parseClipboardGrid('"unterminated\nrest')).toEqual([['"unterminated'], ['rest']]);
-        expect(parseClipboardGrid('"a"\r\n"b')).toEqual([['"a"'], ['"b']]);
+        expect(parseClipboardGrid('"a"\r\n"b')).toEqual([['a'], ['"b']]);
+    });
+    it('reads only the cell with the stray quote verbatim: the quoted cells around it keep their line breaks (an Excel copy)', () => {
+        expect(parseClipboardGrid('"line1\nline2"\tX\n"Best" seller\tY')).toEqual([['line1\nline2', 'X'], ['"Best" seller', 'Y']]);
+        expect(parseClipboardGrid('"Best" seller\tY\n"line1\nline2"\tX')).toEqual([['"Best" seller', 'Y'], ['line1\nline2', 'X']]);
+        expect(parseClipboardGrid('"5 inch\tA\n"x\ty"\tB')).toEqual([['"5 inch', 'A'], ['x\ty', 'B']]);
     });
     it('does not split a sentence or an uneven list at commas, but reads consistent rows as CSV', () => {
         expect(parseClipboardGrid('Hello, world')).toEqual([['Hello, world']]);

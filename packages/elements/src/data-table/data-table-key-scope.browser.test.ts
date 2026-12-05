@@ -247,4 +247,39 @@ describe('data-table keydown scope (Angular #279)', () => {
         }
     });
 
+    const selectAllBox = (table: Table): HTMLElement => q(table, '[data-slot="table-head"][data-column-id="_selection"] ge-checkbox');
+
+    it('Ctrl+C on the select-all checkbox copies the selected rows even while a data cell keeps the focused-cell mark', async () => {
+        const table = await mount(); // row 0's Name cell (Ann) is the focused cell
+        const clipboard = fakeClipboard();
+        try {
+            table.rowSelection = { '2': true };
+            await settle(table);
+            press(selectAllBox(table), { key: 'c', ctrlKey: true });
+            await vi.waitFor(() => expect(clipboard.writes).toHaveLength(1));
+            expect(clipboard.writes[0]).toContain('Bob');
+            expect(clipboard.writes[0]).not.toContain('Ann');
+        } finally {
+            clipboard.restore();
+        }
+    });
+
+    it('without the Async Clipboard API, the browser copy on the select-all checkbox carries the selected rows', async () => {
+        const table = await mount();
+        const clipboard = fakeClipboard({ missing: true });
+        try {
+            table.rowSelection = { '2': true };
+            await settle(table);
+            const box = selectAllBox(table);
+            expect(press(box, { key: 'c', ctrlKey: true }).defaultPrevented).toBe(false); // no API: the key is left to the browser
+            const data = new DataTransfer();
+            const copy = new ClipboardEvent('copy', { bubbles: true, cancelable: true, composed: true, clipboardData: data });
+            box.dispatchEvent(copy);
+            expect(copy.defaultPrevented).toBe(true);
+            expect(data.getData('text/plain')).toContain('Bob');
+            expect(data.getData('text/plain')).not.toContain('Ann');
+        } finally {
+            clipboard.restore();
+        }
+    });
 });
