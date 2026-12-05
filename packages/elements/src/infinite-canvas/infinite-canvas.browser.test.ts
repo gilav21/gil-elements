@@ -168,6 +168,23 @@ describe('ge-infinite-canvas (phase 1: transform, pointer, keyboard)', () => {
             expect(canvas.mode).toBe('panning');
         });
 
+        it('starts a pinch from where a finger dragging an item is now, not where it pressed', async () => {
+            pressItem(100, 100);
+            const card = canvas.querySelector<HTMLElement>('[data-slot="canvas-item"]')!;
+            card.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true, pointerId: 1, clientX: 250, clientY: 100 }));
+
+            pointer('pointerdown', { clientX: 350, clientY: 100, pointerId: 2 });
+            expect(canvas.mode).toBe('pinching');
+            const before = { ...canvas.viewport };
+
+            // Finger 1 moves 1px further: a near-still pinch, not a jump by the 150px it travelled before finger 2 landed.
+            card.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true, pointerId: 1, clientX: 251, clientY: 100 }));
+            await nextFrame();
+
+            expect(canvas.viewport.zoom).toBeCloseTo(before.zoom * (99 / 100), 5);
+            expect(Math.abs(canvas.viewport.x - before.x)).toBeLessThan(5);
+        });
+
         it('forgets an item press when the canvas loses focus', () => {
             pressItem(100, 100);
             expect(canvas.mode).toBe('idle');

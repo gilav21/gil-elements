@@ -374,8 +374,12 @@ export class GeInfiniteCanvas<T extends CanvasItem = CanvasItem> extends UiEleme
         this.beginInteraction();
     };
 
+    /**
+     * Every move is fed, idle too: a finger resting on an item is tracked in `idle`, and its position must be current when a
+     * second finger turns the two into a pinch (else the pinch starts from the press point and jumps on the first move).
+     * While idle the machine only records the position and answers false.
+     */
     private readonly onPointerMove = (event: PointerEvent): void => {
-        if (this.machine.mode === 'idle') return;
         if (this.machine.pointerMove({ pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY })) this.requestFrame();
     };
 
