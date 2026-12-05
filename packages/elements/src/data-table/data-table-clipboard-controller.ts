@@ -1,4 +1,4 @@
-import { clipboardEventForGrid, type CopyScope, type CopySource, copyGrid, editorOpen, gridCells, keyboardCopyGrid, onGrid, pasteStart, selectsGridText } from './data-table-clipboard-grid.js';
+import { clipboardEventForGrid, type CopyScope, type CopySource, copyGrid, editorOpen, gridCells, keyboardCopyGrid, onGrid, onSelectAll, pasteStart, selectsGridText } from './data-table-clipboard-grid.js';
 import { type DataTableCoreHost, isTextFieldKey, ownElements, requireProvider, shortcutLetter } from './data-table-host.js';
 import { lazyPart } from './data-table-lazy.js';
 import { interpolate } from './data-table.locales.js';
@@ -225,9 +225,9 @@ export class ClipboardController<T> {
     private onKey(event: KeyboardEvent): boolean {
         if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey)) return false;
         const key = shortcutLetter(event); // the physical key on a non-Latin layout
-        if ((key !== 'c' && key !== 'v') || !onGrid(this.host.root, event)) return false;
-        if (key === 'v') return this.keyPaste();
-        return this.keyCopy(event);
+        if (key === 'c') return (onGrid(this.host.root, event) || onSelectAll(this.host.root, event)) && this.keyCopy(event);
+        if (key !== 'v' || !onGrid(this.host.root, event)) return false;
+        return this.keyPaste();
     }
 
     /**

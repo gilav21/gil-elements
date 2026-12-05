@@ -117,8 +117,12 @@ const PLAIN_DECIMAL = /^[+-]?\d+(\.\d+)?$/;
 /** The index of the option that holds `value` (the select draws it selected), -1 for none. Strict first, then by string, as a native select compares. */
 export function optionIndexOf(options: readonly { readonly value: unknown }[], value: unknown): number {
     const strict = options.findIndex((o) => Object.is(o.value, value));
-    return strict !== -1 ? strict : options.findIndex((o) => String(o.value) === String(value));
+    if (strict !== -1 || !isScalar(value)) return strict;
+    // Only scalars match by their string form (data from JSON stores 1 as '1'); every object reads "[object Object]" (Angular #281).
+    return options.findIndex((o) => isScalar(o.value) && String(o.value) === String(value));
 }
+
+const isScalar = (value: unknown): value is string | number | boolean | bigint => ['string', 'number', 'boolean', 'bigint'].includes(typeof value);
 
 /** The draft equals the stored value: `Object.is`, and two dates of the same instant are equal (a picker hands a new `Date`). */
 export function sameEditValue(a: unknown, b: unknown): boolean {

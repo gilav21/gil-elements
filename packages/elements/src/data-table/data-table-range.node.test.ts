@@ -134,7 +134,12 @@ describe('parseClipboardGrid', () => {
         expect(parseClipboardGrid('"a\nb"\tc\n1\t2')).toEqual([['a\nb', 'c'], ['1', '2']]);
         expect(parseClipboardGrid('"say ""hi"""\t"x\ty"\r\n1\t2\r\n')).toEqual([['say "hi"', 'x\ty'], ['1', '2']]);
         expect(parseClipboardGrid('5" pipe\tb')).toEqual([['5" pipe', 'b']]);
-        expect(parseClipboardGrid('"unterminated\nrest')).toEqual([['unterminated\nrest']]);
+    });
+    it('keeps text from a non-quoting source verbatim when a leading quote never closes (Angular #271)', () => {
+        expect(parseClipboardGrid('"5 inch\tA\n12\tB')).toEqual([['"5 inch', 'A'], ['12', 'B']]);
+        expect(parseClipboardGrid('"quoted" text\tA')).toEqual([['"quoted" text', 'A']]);
+        expect(parseClipboardGrid('"unterminated\nrest')).toEqual([['"unterminated'], ['rest']]);
+        expect(parseClipboardGrid('"a"\r\n"b')).toEqual([['"a"'], ['"b']]);
     });
     it('does not split a sentence or an uneven list at commas, but reads consistent rows as CSV', () => {
         expect(parseClipboardGrid('Hello, world')).toEqual([['Hello, world']]);

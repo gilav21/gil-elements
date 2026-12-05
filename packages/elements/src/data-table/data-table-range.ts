@@ -182,8 +182,18 @@ export function rangeChartPayload(cols: readonly RangeColumn[]): RangeChartPaylo
 
 // ---- paste ---------------------------------------------------------------------------------------------------
 
-/** Splits delimited text into rows of cells. A cell that starts with a quote may hold the delimiter, doubled quotes and line breaks. */
-function parseDelimited(text: string, delimiter: string): string[][] {
+/** A closing quote must end its cell (the text, the delimiter or a line break follows); anything else means the field was never quoted. */
+function endsCell(text: string, index: number, delimiter: string): boolean {
+    const next = text.charAt(index);
+    return next === '' || next === delimiter || next === '\n' || next === '\r';
+}
+
+/**
+ * Splits delimited text into rows of cells. A cell that STARTS with a quote may hold the delimiter, doubled quotes and line
+ * breaks; a quote anywhere else is literal. `null` when a quote opens and never closes at the end of its cell (`"5 inch`,
+ * `"quoted" text`): that text came from no quoting writer, and honouring the quote would swallow the rest of the paste.
+ */
+function parseDelimited(text: string, delimiter: string): string[][] | null {
     const rows: string[][] = [];
     let row: string[] = [];
     let cell = '';
@@ -196,7 +206,8 @@ function parseDelimited(text: string, delimiter: string): string[][] {
             else if (text.charAt(i + 1) === '"') {
                 cell += '"';
                 i++;
-            } else quoted = false;
+            } else if (endsCell(text, i + 1, delimiter)) quoted = false;
+            else return null;
         } else if (ch === '"' && atStart) {
             quoted = true;
             atStart = false;
@@ -216,22 +227,27 @@ function parseDelimited(text: string, delimiter: string): string[][] {
             atStart = false;
         }
     }
+    if (quoted) return null;
     row.push(cell);
     rows.push(row);
     return rows;
 }
 
+/** Delimited text read verbatim: every quote is a plain character. */
+const splitPlain = (text: string, delimiter: string): string[][] => text.split(/\r\n|\n|\r/).map((line) => line.split(delimiter));
+
 /**
  * Parses clipboard text into a grid of cell strings: tab-separated when that gives more than one column (Excel, Sheets, the
- * table's own copy), else comma-separated when several lines agree on the column count, else one cell per line. Quoted cells may span lines and hold the delimiter. One trailing line break is dropped.
+ * table's own copy), else comma-separated when several lines agree on the column count, else one cell per line. Quoted cells may span lines and hold the delimiter;
+ * a quote that never closes at the end of its cell is literal text. One trailing line break is dropped.
  */
 export function parseClipboardGrid(text: string): string[][] {
     if (text === '') return [];
     const body = text.replace(/(\r\n|\n|\r)$/, '');
-    const tabbed = parseDelimited(body, '\t');
+    const tabbed = parseDelimited(body, '\t') ?? splitPlain(body, '\t');
     if (tabbed.some((row) => row.length > 1)) return tabbed;
     // Commas only make columns when several lines agree on how many: a sentence or a list with commas is one cell per line.
-    const csv = parseDelimited(body, ',');
+    const csv = parseDelimited(body, ',') ?? splitPlain(body, ',');
     const width = csv[0]?.length ?? 0;
     return csv.length > 1 && width > 1 && csv.every((row) => row.length === width) ? csv : tabbed;
 }

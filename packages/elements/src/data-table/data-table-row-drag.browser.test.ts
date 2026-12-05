@@ -434,6 +434,80 @@ describe('row drag: tree', () => {
         expect(table.reorderData(data, { row: a, targetRow: a.children![0]!.children![0]!, position: 'on', previousId: null, nextId: null, fromIndex: 0, toIndex: 2 })).toBe(data);
     });
 
+    describe('dragging a tree node over its own subtree (Angular #278)', () => {
+        it('refuses a descendant after a valid row, and the drop then goes nowhere, not to the row hovered before it', async () => {
+            const table = await mountTree();
+            const seen = record(table);
+            expect(await dragOver(table, 0, 5, 0.5)).toBe(true); // b is a valid target for a
+            const over = syntheticDrag(cellOf(rowEl(table, 1)), 'dragover', at(rowEl(table, 1), 0.5)); // a1 is inside a
+            await settle(table);
+            expect(over.defaultPrevented).toBe(false);
+            expect(edge(table)).toBeNull();
+            await drop(table, 1, 0.5);
+            expect(seen.reorders).toHaveLength(0);
+            expect(kids(table)).toEqual(['a', 'b', 'c']);
+        });
+
+        it('a vetoed row does not leave the previously hovered row as the drop target', async () => {
+            const table = await mountTree({ rowDragAllowDrop: (_d: TreeNode, target: TreeNode) => target.id !== 'a2' });
+            const seen = record(table);
+            expect(await dragOver(table, 5, 1, 0.9)).toBe(true); // b below a1: allowed
+            const over = syntheticDrag(cellOf(rowEl(table, 4)), 'dragover', at(rowEl(table, 4), 0.9)); // a2: vetoed
+            await settle(table);
+            expect(over.defaultPrevented).toBe(false);
+            expect(edge(table)).toBeNull();
+            await drop(table, 4, 0.9);
+            expect(seen.reorders).toHaveLength(0);
+        });
+
+        it('refuses dropping a node "on" itself after a valid row', async () => {
+            const table = await mountTree();
+            const seen = record(table);
+            expect(await dragOver(table, 0, 5, 0.5)).toBe(true);
+            const over = syntheticDrag(cellOf(rowEl(table, 0)), 'dragover', at(rowEl(table, 0), 0.5));
+            await settle(table);
+            expect(over.defaultPrevented).toBe(false);
+            await drop(table, 0, 0.5);
+            expect(seen.reorders).toHaveLength(0);
+        });
+
+        it('does not retarget to a descendant when the pointer is below the last row', async () => {
+            // Drawn: b 0, a 1, a1 2, a1x 3, a1y 4, a2 5: the last row is inside the dragged a.
+            const data = [node('b'), node('a', [node('a1', [node('a1x'), node('a1y')]), node('a2')])];
+            const table = await mountDrag({ data, enableSubRows: true, subRowDefaultExpanded: true, rowDragMode: 'tree' }, { width: 600, height: 600 });
+            const seen = record(table);
+            expect(await dragOver(table, 1, 0, 0.5)).toBe(true); // a valid target first
+            const last = rowEl(table, 5).getBoundingClientRect();
+            const viewport = q(table, VIEWPORT);
+            syntheticDrag(viewport, 'dragover', { x: last.left + 20, y: last.bottom + 20 });
+            await settle(table);
+            expect(edge(table)).toBeNull();
+            syntheticDrag(viewport, 'drop', { x: last.left + 20, y: last.bottom + 20 });
+            syntheticDrag(viewport, 'dragend');
+            await settle(table);
+            expect(seen.reorders).toHaveLength(0);
+            expect(kids(table)).toEqual(['b', 'a']);
+        });
+
+        it('keeps auto-scrolling while the pointer is over a refused row', async () => {
+            const many = Array.from({ length: 40 }, (_, i) => node(`a${i}`));
+            const table = await mountDrag({ data: [node('a', many), node('b')], enableSubRows: true, subRowDefaultExpanded: true, rowDragMode: 'tree' }, { width: 600, height: 300 });
+            const viewport = q(table, VIEWPORT);
+            syntheticDrag(cellOf(rowEl(table, 0)), 'dragstart');
+            await settle(table);
+            const box = viewport.getBoundingClientRect();
+            const end = performance.now() + 300;
+            while (performance.now() < end) {
+                const target = document.elementFromPoint(box.left + 40, box.bottom - 8)!;
+                const over = syntheticDrag(target, 'dragover', { x: box.left + 40, y: box.bottom - 8 }); // a child of a: refused
+                expect(over.defaultPrevented).toBe(false);
+                await new Promise((r) => setTimeout(r, 30));
+            }
+            expect(viewport.scrollTop).toBeGreaterThan(0);
+            syntheticDrag(viewport, 'dragend');
+        });
+    });
+
     it('a flat drag in a tree table is refused across depths and never nests', async () => {
         const table = await mountTree({ rowDragMode: 'flat' });
         const seen = record(table);

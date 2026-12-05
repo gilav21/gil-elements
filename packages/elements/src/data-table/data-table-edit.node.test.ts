@@ -84,6 +84,15 @@ describe('coerceDraft (fixes B4: Angular hands strings to the validator and the 
         expect(optionIndexOf([{ value: 2 }], '2')).toBe(0);
         expect(optionIndexOf(options, 'x')).toBe(-1);
     });
+
+    it('matches object options by identity only, never by their shared "[object Object]" text (Angular #281)', () => {
+        const red = { id: 1 };
+        const options = [{ value: red }, { value: { id: 2 } }];
+        expect(optionIndexOf(options, { id: 3 })).toBe(-1);
+        expect(optionIndexOf(options, red)).toBe(0);
+        expect(optionIndexOf([{ value: '[object Object]' }], { id: 3 })).toBe(-1);
+        expect(optionIndexOf([{ value: null }, { value: 'null' }], null)).toBe(0);
+    });
 });
 
 describe('decideCommit (Angular spec 1129-1266)', () => {
