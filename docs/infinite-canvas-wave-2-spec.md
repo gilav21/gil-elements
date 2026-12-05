@@ -97,17 +97,29 @@ files (wave 4 on) are named otherwise: `node-editor.ts`, `node-editor-<part>.ts`
    does not listen, so a tap before a cancelled gesture paired with the tap after it. Candidate bug 28.
 6. **`deserializeGraph` reads `"type": null` as untyped** (`type` becomes `undefined`, the title falls back to the id). Angular
    keeps the `null`; with deviation 1 such a node would otherwise lose its id title.
+7. **`serializeGraph` keeps a structural graph whole**: an untyped node's `ports` and `accent` are written and read back, and
+   `subtitle`, `bodyHeight` and `locked` for every node. Angular writes none of them, so a structural graph came back with no
+   ports and every wire dropped (`portAnchor` finds no port). Candidate bug 29. Callers serialise the authored nodes (the
+   editor's `nodes`), not the materialised ones, or a typed node's label is saved as an authored title.
+8. **`deserializeGraph` checks every entry**: each node is an object with a string or finite numeric `id` (unique), finite `x` and
+   `y`, and correctly typed optional fields and ports; each connection has a string `id` (unique) and `[node, port]` ends. Any
+   failure is a `GraphFormatError` naming the entry. Angular checked only the envelope (bug 25).
+9. **`indexGraph` keys ids with their kind**, so node `1` and node `'1'` do not share an `occupied` / `pairs` entry and the indexed
+   `canConnect` answers as the scan does. Bug 27.
+10. **`withMaterializedTypes` remembers a state-dependent node per (node, ports array)**: with the authored list, an unchanged state
+    gives back the same node and the same array. Angular rebuilt it every pass, so one `portsFor` type made the rendered list new
+    on every change and the canvas re-mounted it. Candidate bug 30.
 
 ## 5. Test map
 
 | Angular spec (`it` count) | Lit test | Notes |
 |---|---|---|
 | `graph.spec` (29) | `node-editor/node-editor.graph.node.test.ts` | verbatim |
-| `validate.spec` (27) | `node-editor/node-editor.validate.node.test.ts` | verbatim |
+| `validate.spec` (27) | `node-editor/node-editor.validate.node.test.ts` | verbatim, + 1 (deviation 9) |
 | `history.spec` (21) | `node-editor/node-editor.history.node.test.ts` | verbatim |
 | `layout.spec` (24) | `node-editor/node-editor.layout.node.test.ts` | verbatim |
-| `materialize.spec` (16) | `node-editor/node-editor.materialize.node.test.ts` | verbatim |
-| `serialize.spec` (17) | `node-editor/node-editor.serialize.node.test.ts` | verbatim, + 5 for deviations 1-3 and 6 |
+| `materialize.spec` (16) | `node-editor/node-editor.materialize.node.test.ts` | verbatim, + 1 (deviation 10) |
+| `serialize.spec` (17) | `node-editor/node-editor.serialize.node.test.ts` | verbatim, + 18 for deviations 1-3 and 6-8 |
 | `lib/touch.spec` `onDoubleTap` (9) | `shared/touch.browser.test.ts` | same cases, + 3 (deviations 4 and 5, a drag that returns) |
 | (none) | `shared/read-signal.node.test.ts` | 20 cases (diamonds, release during a notification) |
 | (none) | `infinite-canvas/infinite-canvas-boundary.node.test.ts` | rules on synthetic sources, each model file, canvas and editor sources |
@@ -116,7 +128,7 @@ files (wave 4 on) are named otherwise: `node-editor.ts`, `node-editor-<part>.ts`
 
 | Entry | Measured (gzip) | Budget |
 |---|---|---|
-| `infinite-canvas/node-editor/index.js` | 6,523 B | 6,850 B |
+| `infinite-canvas/node-editor/index.js` | 7,338 B | 7,710 B |
 
-The entry is the model (4.9 kB) plus the shared `touch` chunk (1.6 kB) that `defaultMetrics()` pulls in through `isTouchDevice`.
+The entry is the model (5.7 kB, of which ~0.8 kB is the per-entry validation of deviation 8) plus the shared `touch` chunk (1.6 kB) that `defaultMetrics()` pulls in through `isTouchDevice`.
 No other entry changed size.

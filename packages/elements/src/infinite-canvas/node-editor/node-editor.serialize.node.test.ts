@@ -173,3 +173,57 @@ describe('deviations from Angular', () => {
         expect(findUnserializableState(new Map([['n', { list }]]))).toEqual({ nodeId: 'n', reason: 'state.list[0].back is circular' });
     });
 });
+
+describe('a structural graph survives the round trip (deviation: Angular drops ports)', () => {
+    const PORTS_A = [{ id: 'o', direction: 'out' as const, label: 'O' }];
+    const PORTS_B = [{ id: 'i', direction: 'in' as const, label: 'I', multiple: true }];
+    const STRUCTURAL: EditorNode[] = [
+        { id: 'a', x: 0, y: 0, width: 180, height: 0, title: 'A', subtitle: 'sub', accent: '#f00', ports: PORTS_A, locked: true },
+        { id: 'b', x: 300, y: 0, width: 180, height: 0, title: 'B', ports: PORTS_B, bodyHeight: 40 },
+    ];
+    const WIRE: NodeConnection[] = [{ id: 'w', source: 'a', sourcePort: 'o', target: 'b', targetPort: 'i' }];
+
+    it('keeps the ports, accent, subtitle, body height and lock of an untyped node', () => {
+        const back = deserializeGraph(JSON.parse(JSON.stringify(serializeGraph(STRUCTURAL, WIRE))));
+        expect(back.nodes[0]).toMatchObject({ ports: PORTS_A, accent: '#f00', subtitle: 'sub', locked: true });
+        expect(back.nodes[1]).toMatchObject({ ports: PORTS_B, bodyHeight: 40 });
+        expect(back.connections).toEqual(WIRE);
+    });
+
+    it('writes no ports or accent for a typed node: its definition owns them', () => {
+        const typed: EditorNode = { id: 't', type: 'x', x: 0, y: 0, width: 180, height: 0, ports: PORTS_A, accent: '#0f0' };
+        const written = serializeGraph([typed], []).nodes[0]!;
+        expect(written).not.toHaveProperty('ports');
+        expect(written).not.toHaveProperty('accent');
+    });
+});
+
+describe('each entry is validated, not only the envelope (deviation: Angular throws TypeErrors or passes bad geometry)', () => {
+    const doc = (nodes: unknown[], connections: unknown[] = []) => ({ version: 1, nodes, connections });
+
+    it.each([
+        ['a null node', doc([null]), /node 0 is not an object/],
+        ['a node without an id', doc([{ x: 0, y: 0 }]), /node 0 has no string or numeric `id`/],
+        ['a node without coordinates', doc([{ id: 'a' }]), /node 0 needs numeric `x` and `y`/],
+        ['a node with a string x', doc([{ id: 'a', x: 'oops', y: 0 }]), /numeric `x` and `y`/],
+        ['a repeated node id', doc([{ id: 'a', x: 0, y: 0 }, { id: 'a', x: 1, y: 1 }]), /node 1 repeats the id “a”/],
+        ['a zero width', doc([{ id: 'a', x: 0, y: 0, width: 0 }]), /`width`/],
+        ['malformed ports', doc([{ id: 'a', x: 0, y: 0, ports: [{ id: 'p' }] }]), /`ports`/],
+        ['a connection without from', doc([{ id: 'a', x: 0, y: 0 }], [{ id: 'c', to: ['a', 'p'] }]), /connection 0 needs/],
+        ['a connection that is null', doc([], [null]), /connection 0 needs/],
+        [
+            'a repeated connection id',
+            doc([{ id: 'a', x: 0, y: 0 }], [{ id: 'c', from: ['a', 'o'], to: ['a', 'i'] }, { id: 'c', from: ['a', 'o'], to: ['a', 'j'] }]),
+            /connection 1 repeats the id “c”/,
+        ],
+    ])('rejects %s with a GraphFormatError naming it', (_name, input, message) => {
+        expect(() => deserializeGraph(input)).toThrow(GraphFormatError);
+        expect(() => deserializeGraph(input)).toThrow(message);
+    });
+
+    it('still accepts numeric ids, a null type and every optional field left out', () => {
+        const back = deserializeGraph(doc([{ id: 1, type: null, x: 0, y: 0 }, { id: 2, x: 5, y: 5 }], [{ id: 'c', from: [1, 'o'], to: [2, 'i'] }]));
+        expect(back.nodes.map((n) => n.id)).toEqual([1, 2]);
+        expect(back.connections[0]).toMatchObject({ source: 1, target: 2 });
+    });
+});

@@ -154,7 +154,7 @@ removed in `disconnectedCallback`. Empty space is decided on `composedPath()` (s
 |---|---|---|
 | `infinite-canvas/define.js` | 11,781 B | 12,380 B |
 | `infinite-canvas/index.js` | 12,015 B | 12,620 B |
-| `infinite-canvas/node-editor/index.js` (wave 2, model only) | 6,523 B | 6,850 B |
+| `infinite-canvas/node-editor/index.js` (wave 2, model only) | 7,338 B | 7,710 B |
 
 Estimates for later waves (gzip, define bundles including the canvas): node editor ~30 kB (canvas 12 + model 5 + runtime 8
 + element 6), each addon 2-8 kB, stdlib ~4 kB, each node-editor locale module < 2 kB.
@@ -229,7 +229,7 @@ Core canvas (found while porting wave 1):
 11. Doc slips: the `hitTest` doc comment sits above `moveItems`; `CanvasPointerOptions.zoomSensitivity`'s doc has a broken
     sentence ("The default A 100px notch...").
 
-Node editor and addons: Appendix A, section A.5 (15 likely and 8 less certain from planning; 24-28 found while porting wave 2).
+Node editor and addons: Appendix A, section A.5 (15 likely and 8 less certain from planning; 24-31 found while porting wave 2).
 
 ---
 
@@ -775,7 +775,7 @@ Found while porting wave 2 (bugs 1-3 above are fixed in the Lit model, `docs/inf
 25. `node-editor.serialize.ts:101-155` — `deserializeGraph` "validates rather than trusting", but only the envelope: a node
     that is not an object, or a connection without `from`/`to` arrays, throws a `TypeError` ("cannot read properties of
     undefined") instead of a `GraphFormatError` naming the part, and non-numeric `x`/`y` and duplicate node ids pass
-    through to the editor. Kept as Angular in wave 2.
+    through to the editor. Fixed in Lit (wave 2 deviation 8).
 26. Doc comments stacked above the wrong member, like 15: `layout.ts:162` (above the `DerivedHeight` doc, not
     `withDerivedHeights`), `graph.ts:77-83` (above `CachedCanvasEdge`, not `toCanvasEdges`), `materialize.ts:17-25`
     (above `MATERIALISED`, not `withMaterializedTypes`), `runtime.types.ts:195` (above `RunStatus`, not
@@ -783,9 +783,18 @@ Found while porting wave 2 (bugs 1-3 above are fixed in the Lit model, `docs/inf
 27. `node-editor.validate.ts:65-75` — `indexGraph` keys `occupied` and `pairs` with template strings, so node ids `1` and `'1'`
     (both valid `NodeId`s) share a key, while the index-free scan compares with `===`. With an index `canConnect` can answer
     `occupied` / `duplicate` where the scan answers `ok`: the very drift between call paths the module exists to prevent.
-    Kept as Angular in wave 2 (mixed numeric and string ids that collide are rare).
+    Fixed in Lit (wave 2 deviation 9).
 28. `lib/touch.ts:274-276` — `onDoubleTap` does not listen for `touchcancel`, so a tap before a cancelled gesture (scroll or
     edge-swipe takeover) pairs with the tap after it. Fixed in Lit (wave 2 deviation 5).
+29. `node-editor.serialize.ts:61-90` — `serializeGraph` never writes `ports` (its doc says "not written when the node has a
+    `type`"), nor `subtitle`, `accent`, `bodyHeight`, `locked`: a structural graph comes back with no ports, so `portAnchor`
+    finds none and every wire disappears, and `canConnect` answers `unknown-port`. Fixed in Lit (wave 2 deviation 7).
+30. `node-editor.materialize.ts:83`, `:132` — a node whose type has `portsFor` is never cached and, from the authored list (no
+    `ports`), is rebuilt on every call, so the "must return the same array for the same state" rule does not stop the churn: the
+    rendered list is a new array on every pass while one subgraph node exists. Fixed in Lit (wave 2 deviation 10).
+31. `node-editor.history.ts:183-191` — `apply('rewire')` skips an `added` connection whose id already exists, but `invert` still
+    lists it under `removed`, so undoing such a rewire deletes a connection the rewire never added. Kept as Angular (the editor
+    derives connection ids from endpoints, so it needs a custom-id graph to happen).
 
 ---
 

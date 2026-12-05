@@ -9,7 +9,7 @@
  * than being added in a hurry the first time the shape changes.
  */
 import { NODE_DEFAULT_WIDTH } from './node-editor.layout.js';
-import type { EditorNode, NodeConnection, NodeId } from './node-editor.types.js';
+import type { EditorNode, NodeConnection, NodeId, NodePort } from './node-editor.types.js';
 
 export const GRAPH_FORMAT_VERSION = 1;
 
@@ -21,6 +21,13 @@ export interface SerializedNode {
     readonly y: number;
     readonly width?: number;
     readonly title?: string;
+    readonly subtitle?: string;
+    /** Only for an untyped node: a typed node's ports come from its definition. */
+    readonly ports?: readonly NodePort[];
+    /** Only for an untyped node, like `ports`. */
+    readonly accent?: string;
+    readonly bodyHeight?: number;
+    readonly locked?: boolean;
     /** Per-node state. Must be JSON-safe — see {@link findUnserializableState}. */
     readonly state?: unknown;
 }
@@ -62,8 +69,14 @@ const DEFAULT_WIDTH = NODE_DEFAULT_WIDTH;
  *
  * `height` is never written: it is derived from the port count, and storing a
  * value that disagrees with the rendered card would put every port anchor in
- * the wrong place on load. Ports are not written either when the node has a
- * `type` — the definition owns them.
+ * the wrong place on load. Ports and accent are written only for a node with
+ * no `type`: a typed node's come from its definition. (Angular never writes
+ * them, so a structural graph lost every port, and with them every wire, on a
+ * round trip.) `subtitle`, `bodyHeight` and `locked` are written when set.
+ *
+ * Pass the AUTHORED nodes (the editor's `nodes`), not the rendered ones: a
+ * materialised typed node carries its type's label as `title`, which would be
+ * saved as an authored override.
  */
 export function serializeGraph(
     nodes: readonly EditorNode[],
@@ -74,13 +87,19 @@ export function serializeGraph(
         version: GRAPH_FORMAT_VERSION,
         nodes: nodes.map(node => {
             const state = states.get(node.id);
+            const untyped = node.type === undefined;
             return {
                 id: node.id,
-                ...(node.type === undefined ? {} : { type: node.type }),
+                ...(untyped ? {} : { type: node.type }),
                 x: node.x,
                 y: node.y,
                 width: node.width,
                 title: node.title,
+                ...(node.subtitle === undefined ? {} : { subtitle: node.subtitle }),
+                ...(untyped && node.ports !== undefined ? { ports: node.ports.map(port => ({ ...port })) } : {}),
+                ...(untyped && node.accent !== undefined ? { accent: node.accent } : {}),
+                ...(node.bodyHeight === undefined ? {} : { bodyHeight: node.bodyHeight }),
+                ...(node.locked === undefined ? {} : { locked: node.locked }),
                 ...(state === undefined ? {} : { state }),
             };
         }),
@@ -124,9 +143,17 @@ export function deserializeGraph(input: unknown): DeserializedGraph {
         throw new GraphFormatError('graph document must have `nodes` and `connections` arrays.');
     }
 
+    // Each entry is checked too, not only the envelope: Angular trusted them, so a
+    // null node or a connection without `from` threw a bare TypeError, and a node
+    // without coordinates reached the canvas as NaN geometry.
     const states = new Map<NodeId, unknown>();
-    const nodes: EditorNode[] = graph.nodes.map(node => {
+    const known = new Set<NodeId>();
+    const nodes: EditorNode[] = (graph.nodes as unknown[]).map((entry, index) => {
+        const node = readNode(entry, index);
+        if (known.has(node.id)) throw new GraphFormatError(`node ${index} repeats the id “${node.id}”.`);
+        known.add(node.id);
         if (node.state !== undefined) states.set(node.id, node.state);
+        const untyped = node.type == null;
         return {
             id: node.id,
             // `null` (JSON from other tools) means untyped, as `undefined` does.
@@ -139,12 +166,20 @@ export function deserializeGraph(input: unknown): DeserializedGraph {
             // A typed node with no authored title takes its type's label when it is
             // materialised; falling back to the id here would pin the id as an
             // authored title (Angular: an "Add" node came back titled `std-add-1`).
-            title: node.title ?? (node.type == null ? String(node.id) : undefined),
+            title: node.title ?? (untyped ? String(node.id) : undefined),
+            ...(node.subtitle === undefined ? {} : { subtitle: node.subtitle }),
+            ...(untyped && node.ports !== undefined ? { ports: node.ports } : {}),
+            ...(untyped && node.accent !== undefined ? { accent: node.accent } : {}),
+            ...(node.bodyHeight === undefined ? {} : { bodyHeight: node.bodyHeight }),
+            ...(node.locked === undefined ? {} : { locked: node.locked }),
         };
     });
 
-    const known = new Set(nodes.map(n => n.id));
-    const connections: NodeConnection[] = graph.connections.map(c => {
+    const ids = new Set<string>();
+    const connections: NodeConnection[] = (graph.connections as unknown[]).map((entry, index) => {
+        const c = readConnection(entry, index);
+        if (ids.has(c.id)) throw new GraphFormatError(`connection ${index} repeats the id “${c.id}”.`);
+        ids.add(c.id);
         if (!known.has(c.from[0]) || !known.has(c.to[0])) {
             throw new GraphFormatError(
                 `connection “${c.id}” refers to a node that is not in the document.`,
@@ -160,6 +195,49 @@ export function deserializeGraph(input: unknown): DeserializedGraph {
     });
 
     return { nodes, connections, states };
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isNodeId = (value: unknown): value is NodeId => typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));
+const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const optional = (value: unknown, check: (value: unknown) => boolean): boolean => value === undefined || check(value);
+const isString = (value: unknown): boolean => typeof value === 'string';
+
+function isPort(value: unknown): value is NodePort {
+    return (
+        isRecord(value) &&
+        typeof value['id'] === 'string' &&
+        (value['direction'] === 'in' || value['direction'] === 'out') &&
+        typeof value['label'] === 'string'
+    );
+}
+
+/** One stored node, checked field by field; throws naming the node and the field. */
+function readNode(entry: unknown, index: number): SerializedNode {
+    const fail = (what: string): never => {
+        throw new GraphFormatError(`node ${index} ${what}.`);
+    };
+    if (!isRecord(entry)) return fail('is not an object');
+    if (!isNodeId(entry['id'])) fail('has no string or numeric `id`');
+    if (!isFiniteNumber(entry['x']) || !isFiniteNumber(entry['y'])) fail('needs numeric `x` and `y`');
+    if (entry['type'] !== null && !optional(entry['type'], isString)) fail('has a `type` that is not a string');
+    if (!optional(entry['width'], (w) => isFiniteNumber(w) && w > 0)) fail('has a `width` that is not a positive number');
+    if (!optional(entry['title'], isString) || !optional(entry['subtitle'], isString) || !optional(entry['accent'], isString)) {
+        fail('has a `title`, `subtitle` or `accent` that is not a string');
+    }
+    if (!optional(entry['bodyHeight'], (h) => isFiniteNumber(h) && h >= 0)) fail('has a `bodyHeight` that is not a number');
+    if (!optional(entry['locked'], (l) => typeof l === 'boolean')) fail('has a `locked` that is not a boolean');
+    if (!optional(entry['ports'], (p) => Array.isArray(p) && p.every(isPort))) fail('has `ports` that are not `{ id, direction, label }` ports');
+    return entry as unknown as SerializedNode;
+}
+
+/** One stored connection, checked; throws naming the connection. */
+function readConnection(entry: unknown, index: number): SerializedConnection {
+    const isEnd = (end: unknown): boolean => Array.isArray(end) && end.length === 2 && isNodeId(end[0]) && typeof end[1] === 'string';
+    if (!isRecord(entry) || typeof entry['id'] !== 'string' || !isEnd(entry['from']) || !isEnd(entry['to'])) {
+        throw new GraphFormatError(`connection ${index} needs a string \`id\` and \`from\` / \`to\` pairs of [node, port].`);
+    }
+    return entry as unknown as SerializedConnection;
 }
 
 /**

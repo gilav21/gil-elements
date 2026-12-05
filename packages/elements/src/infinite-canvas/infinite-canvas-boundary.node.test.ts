@@ -50,7 +50,8 @@ function addonImportProblems(name: string, source: string): string[] {
             if (!/^(lit|@gilav21\/elements-base)(\/|$)/.test(specifier)) problems.push(`${specifier}: a package`);
             continue;
         }
-        const target = targetOf(name, specifier);
+        // A path that leaves this folder and comes back in (`../infinite-canvas/define.js`) is judged as the in-folder path.
+        const target = targetOf(name, specifier).replace(/^\.\.\/infinite-canvas\//, '');
         if (target.startsWith(own)) continue;
         if (target.startsWith('addons/')) problems.push(`${specifier}: another addon`);
         else if (target.startsWith('../shared/')) continue;
@@ -122,6 +123,9 @@ describe('the addons', () => {
             `import { x } from 'some-package';`,
             `const lazy = () => import('../../infinite-canvas.js');`,
             `import { y } from '../../../context-menu/context-menu-content.js';`,
+            `import { GeInfiniteCanvas as Again } from '../../../infinite-canvas/infinite-canvas.js';`,
+            `import '../../../infinite-canvas/define.js';`,
+            `import { SpatialHash as Hash } from '../../../infinite-canvas/infinite-canvas.spatial-hash.js';`,
         ].join('\n');
         expect(addonImportProblems('addons/minimap/minimap.ts', source)).toEqual([
             '../../infinite-canvas.js: the canvas or the node editor beyond its DOM-free modules (import type only)',
@@ -134,6 +138,9 @@ describe('the addons', () => {
             '../groups/groups.utils.js: another addon',
             'some-package: a package',
             "../../../context-menu/context-menu-content.js: not an element's define or class file",
+            // out of the folder and back in is still the canvas element
+            '../../../infinite-canvas/infinite-canvas.js: the canvas or the node editor beyond its DOM-free modules (import type only)',
+            '../../../infinite-canvas/define.js: the canvas or the node editor beyond its DOM-free modules (import type only)',
             // dynamic imports are read after the statements
             '../../infinite-canvas.js: the canvas or the node editor beyond its DOM-free modules (import type only)',
         ]);
@@ -175,6 +182,10 @@ describe('the node-editor model', () => {
             `throw new Error('not in the document.');`,
             `const x = document.createElement('div');`,
         ].join('\n');
+        // A model file cannot reach an element by leaving the folder and coming back either.
+        expect(modelImportProblems('node-editor/node-editor.graph.ts', `import { GeInfiniteCanvas } from '../../infinite-canvas/infinite-canvas.js';`)).toEqual([
+            '../../infinite-canvas/infinite-canvas.js: not a model file, a DOM-free canvas module or shared',
+        ]);
         // Optional chaining and the other globals are DOM access too.
         for (const access of [`const dark = globalThis.window?.matchMedia('(x)');`, `requestAnimationFrame(tick);`, `const h = location.hash;`]) {
             expect(modelImportProblems('node-editor/node-editor.graph.ts', access)).toEqual(['touches the DOM']);

@@ -125,6 +125,22 @@ describe('withMaterializedTypes', () => {
             expect(withMaterializedTypes(first, definitions, stateOf)).toBe(first);
         });
 
+        // Deviation: Angular rebuilt the node on every pass when handed the AUTHORED list, which never carries `ports`.
+        it('returns the same node and array for the authored list while the state is unchanged', () => {
+            const states = new Map<string, unknown>([['a', { ports: ['url'] }]]);
+            const stateOf = (id: unknown): unknown => states.get(String(id));
+            const authored = [node('a', 'dynamic'), node('b', 'static-ish')];
+
+            const first = withMaterializedTypes(authored, definitions, stateOf);
+            const second = withMaterializedTypes(authored, definitions, stateOf);
+
+            expect(second[0]).toBe(first[0]);
+            states.set('a', { ports: ['url', 'body'] });
+            const third = withMaterializedTypes(authored, definitions, stateOf);
+            expect(third[0]).not.toBe(first[0]);
+            expect(third[0]!.ports?.map(p => p.id)).toEqual(['url', 'body']);
+        });
+
         it('grows a port when the state gains one', () => {
             const states = new Map<string, unknown>([['a', { ports: ['url'] }]]);
             const stateOf = (id: unknown): unknown => states.get(String(id));

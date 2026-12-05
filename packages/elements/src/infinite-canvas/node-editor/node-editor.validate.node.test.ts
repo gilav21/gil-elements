@@ -278,3 +278,24 @@ describe('an indexed graph answers exactly as an unindexed one', () => {
         );
     });
 });
+
+// Deviation: Angular's index keyed the bare id, so `1` and `'1'` collided there and not in the scan.
+describe('an indexed graph tells numeric and string ids apart', () => {
+    const inPort: NodePort = { id: 'x', direction: 'in', label: 'x' };
+    const outPort: NodePort = { id: 'o', direction: 'out', label: 'o' };
+    const nodes: EditorNode[] = [
+        { id: 1, x: 0, y: 0, width: 180, height: 0, ports: [inPort] },
+        { id: '1', x: 0, y: 0, width: 180, height: 0, ports: [inPort] },
+        { id: 's', x: 0, y: 0, width: 180, height: 0, ports: [outPort] },
+    ];
+    const connections: NodeConnection[] = [{ id: 'c', source: 's', sourcePort: 'o', target: 1, targetPort: 'x' }];
+
+    it('does not call the string node occupied or a duplicate because of the numeric one', () => {
+        const graph: GraphView = { nodes, connections };
+        const indexed: GraphView = { ...graph, index: indexGraph(nodes, connections) };
+        const into = { node: '1', port: 'x' };
+        expect(canConnect(graph, { node: 's', port: 'o' }, into)).toMatchObject({ ok: true });
+        expect(canConnect(indexed, { node: 's', port: 'o' }, into)).toMatchObject({ ok: true });
+        expect(canConnect(indexed, { node: 's', port: 'o' }, { node: 1, port: 'x' })).toMatchObject({ ok: false });
+    });
+});

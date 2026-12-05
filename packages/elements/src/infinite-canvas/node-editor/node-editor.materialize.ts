@@ -75,12 +75,16 @@ export function withMaterializedTypes(
 
     for (let i = 0; i < nodes.length; i++) {
         const node = nodes[i]!;
-        const remembered = cache.get(node);
-        let resolved = remembered;
+        let resolved: EditorNode | undefined;
 
-        if (!resolved) {
-            resolved = materializeNode(node, definitions, stateOf);
-            if (!isStateDependent(node, definitions)) cache.set(node, resolved);
+        if (isStateDependent(node, definitions)) {
+            resolved = materializeStateDependent(node, definitions, stateOf);
+        } else {
+            resolved = cache.get(node);
+            if (!resolved) {
+                resolved = materializeNode(node, definitions, stateOf);
+                cache.set(node, resolved);
+            }
         }
 
         if (resolved === node) {
@@ -93,6 +97,61 @@ export function withMaterializedTypes(
     }
 
     return next ?? nodes;
+}
+
+/**
+ * What each state-dependent node last materialised to, and from which ports array.
+ *
+ * Its ports are a function of state, so the result cannot be remembered per node
+ * alone. But `portsFor` must return the same array for the same state, so the
+ * result can be remembered per (node, ports array): an unchanged state hands
+ * back the same node object. Angular rebuilt such a node on every pass when
+ * handed the authored list (which never carries `ports`), so a list with one
+ * subgraph node was a new array every time and the canvas re-mounted it.
+ */
+const STATE_DEPENDENT = new WeakMap<
+    ReadonlyMap<string, NodeTypeDefinition>,
+    WeakMap<EditorNode, { ports: readonly NodePort[]; node: EditorNode }>
+>();
+
+function materializeStateDependent(
+    node: EditorNode,
+    definitions: ReadonlyMap<string, NodeTypeDefinition>,
+    stateOf?: (id: NodeId, type: string) => unknown,
+): EditorNode {
+    let cache = STATE_DEPENDENT.get(definitions);
+    if (!cache) {
+        cache = new WeakMap();
+        STATE_DEPENDENT.set(definitions, cache);
+    }
+    const ports = portsOfType(node, definitions, stateOf);
+    const remembered = cache.get(node);
+    if (remembered?.ports === ports) return remembered.node;
+    const resolved = materializeNode(node, definitions, stateOf, ports);
+    cache.set(node, { ports, node: resolved });
+    return resolved;
+}
+
+/** The ports a typed node's definition gives it now (`[]` for an untyped or unknown node). */
+function portsOfType(
+    node: EditorNode,
+    definitions: ReadonlyMap<string, NodeTypeDefinition>,
+    stateOf?: (id: NodeId, type: string) => unknown,
+): readonly NodePort[] {
+    const definition = node.type === undefined ? undefined : definitions.get(node.type);
+    if (!definition || node.type === undefined) return [];
+    // Widened deliberately: a NodePortDefinition IS a NodePort with extra
+    // runtime fields, and the identity check below needs both sides to be the
+    // same declared type or it is statically always-false.
+    //
+    // `stateOf` is read ONLY for a type that declares `portsFor`. It reaches a
+    // signal, so reading it for every node would make the rendered list depend
+    // on every node's state — a keystroke in a text node would recompute the
+    // lot. Confining the read to the types that need it keeps that cost where
+    // it was asked for.
+    return definition.portsFor
+        ? (definition.portsFor(stateOf?.(node.id, node.type)) as readonly NodePort[])
+        : (definition.ports as readonly NodePort[]);
 }
 
 /** Whether this node's ports are a function of its state rather than its type. */
@@ -108,23 +167,13 @@ function materializeNode(
     node: EditorNode,
     definitions: ReadonlyMap<string, NodeTypeDefinition>,
     stateOf?: (id: NodeId, type: string) => unknown,
+    knownPorts?: readonly NodePort[],
 ): EditorNode {
     if (node.type === undefined) return node;
     const definition = definitions.get(node.type);
     if (!definition) return node;
 
-    // Widened deliberately: a NodePortDefinition IS a NodePort with extra
-    // runtime fields, and the identity check below needs both sides to be the
-    // same declared type or it is statically always-false.
-    //
-    // `stateOf` is read ONLY for a type that declares `portsFor`. It reaches a
-    // signal, so reading it for every node would make the rendered list depend
-    // on every node's state — a keystroke in a text node would recompute the
-    // lot. Confining the read to the types that need it keeps that cost where
-    // it was asked for.
-    const ports = definition.portsFor
-        ? (definition.portsFor(stateOf?.(node.id, node.type)) as readonly NodePort[])
-        : (definition.ports as readonly NodePort[]);
+    const ports = knownPorts ?? portsOfType(node, definitions, stateOf);
     const title = node.title === undefined || node.title === '' ? definition.label : node.title;
     const accent = node.accent ?? definition.accent;
 

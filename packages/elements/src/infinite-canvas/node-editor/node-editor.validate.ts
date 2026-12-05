@@ -27,6 +27,13 @@ import type {
 const SEP = '\u001f';
 
 /**
+ * A node id as a key part, with its kind: `1` and `'1'` are different `NodeId`s, and the index-free scan below tells them
+ * apart with `===`, so the index must too. (Angular keyed the bare id, so with an index `canConnect` could answer `occupied`
+ * or `duplicate` for node `'1'` because of node `1`.)
+ */
+const idKey = (id: NodeId): string => `${typeof id === 'number' ? '#' : '$'}${id}`;
+
+/**
  * The graph, arranged for asking the same question thousands of times.
  *
  * `canConnect` answered every question with a scan: a `.find` over every node
@@ -62,10 +69,10 @@ export function indexGraph(
     const outgoing = new Map<NodeId, NodeId[]>();
 
     for (const connection of connections) {
-        occupied.add(`${connection.target}${SEP}${connection.targetPort}`);
+        occupied.add(`${idKey(connection.target)}${SEP}${connection.targetPort}`);
         pairs.add(
-            `${connection.source}${SEP}${connection.sourcePort}${SEP}` +
-                `${connection.target}${SEP}${connection.targetPort}`,
+            `${idKey(connection.source)}${SEP}${connection.sourcePort}${SEP}` +
+                `${idKey(connection.target)}${SEP}${connection.targetPort}`,
         );
         const peers = outgoing.get(connection.source);
         if (peers) peers.push(connection.target);
@@ -132,7 +139,7 @@ function isDuplicate(
     index?: GraphIndex,
 ): boolean {
     if (index) {
-        return index.pairs.has(`${out.node}${SEP}${out.port}${SEP}${into.node}${SEP}${into.port}`);
+        return index.pairs.has(`${idKey(out.node)}${SEP}${out.port}${SEP}${idKey(into.node)}${SEP}${into.port}`);
     }
     return connections.some(
         connection =>
@@ -150,7 +157,7 @@ function isOccupied(
     index?: GraphIndex,
 ): boolean {
     if (inPort.multiple) return false;
-    if (index) return index.occupied.has(`${into.node}${SEP}${into.port}`);
+    if (index) return index.occupied.has(`${idKey(into.node)}${SEP}${into.port}`);
     return connections.some(
         connection => connection.target === into.node && connection.targetPort === into.port,
     );
