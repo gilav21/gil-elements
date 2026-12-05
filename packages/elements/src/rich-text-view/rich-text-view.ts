@@ -5,7 +5,7 @@ import { adoptRichTextContentStyles } from '../rich-text-editor/rich-text-conten
 import type { RichTextAllowElement, RichTextMode, RichTextSize } from '../rich-text-editor/rich-text-editor.js';
 import { resolveRichTextLocale, type RichTextLocale } from '../rich-text-editor/rich-text-locales.js';
 import { RichTextMarkdown } from '../rich-text-editor/rich-text-markdown.js';
-import { labelBlockedImages, reportResourceDecisions } from '../rich-text-editor/rich-text-resource-policy.js';
+import { labelBlockedImages, reportResourceDecisions, type RichTextAllow } from '../rich-text-editor/rich-text-resource-policy.js';
 import { RichTextSanitizer, type SanitizerAttributeRule } from '../rich-text-editor/rich-text-sanitizer.js';
 import css from './rich-text-view.css?inline';
 
@@ -72,8 +72,16 @@ export class GeRichTextView extends UiElement {
         this.allowedLinkSchemes = [];
         // Read at the moment each sanitize pass runs. A list the view sets wins whole over a wrapper's, never merged,
         // so a strict view cannot be widened by a looser ancestor.
-        this.sanitizer.setRemoteHostPolicy(() => this.allowedImageHosts.length > 0 ? this.allowedImageHosts : (this.allowHost?.allow.imageHosts ?? []));
-        this.sanitizer.setLinkSchemePolicy(() => this.allowedLinkSchemes.length > 0 ? this.allowedLinkSchemes : (this.allowHost?.allow.linkSchemes ?? []));
+        this.sanitizer.setRemoteHostPolicy(() => this.allowedImageHosts.length > 0 ? this.allowedImageHosts : (this.wrapperAllow?.imageHosts ?? []));
+        this.sanitizer.setLinkSchemePolicy(() => this.allowedLinkSchemes.length > 0 ? this.allowedLinkSchemes : (this.wrapperAllow?.linkSchemes ?? []));
+    }
+
+    /**
+     * The wrapper's lists. Read defensively: the consumer defines `ge-rich-text-allow`, and until it upgrades the
+     * element has no `allow` yet.
+     */
+    private get wrapperAllow(): RichTextAllow | undefined {
+        return (this.allowHost as { allow?: RichTextAllow } | null)?.allow;
     }
 
     /** The rendered document element, or null before the first render on the client. */
@@ -107,6 +115,8 @@ export class GeRichTextView extends UiElement {
             this.allowHost = wrapper;
             wrapper?.addEventListener('change', this.onAllowChange);
             this.rerender();
+        } else if (this.stale) {
+            this.requestUpdate();
         }
     }
 
@@ -138,7 +148,11 @@ export class GeRichTextView extends UiElement {
             if (this.dir) content.setAttribute('dir', this.dir);
             else content.removeAttribute('dir');
         }
-        if (this.stale || RENDER_INPUTS.some((key) => changed.has(key))) this.renderDocument(content);
+        const due = this.stale || RENDER_INPUTS.some((key) => changed.has(key));
+        // Never render detached: the wrapper policy is not known there, and an <img> in a detached element of a live
+        // document is still fetched. The render runs on reconnect.
+        if (due && !this.isConnected) this.stale = true;
+        else if (due) this.renderDocument(content);
     }
 
     protected override render() {
@@ -161,7 +175,8 @@ export class GeRichTextView extends UiElement {
     private renderDocument(content: HTMLElement): void {
         this.stale = false;
         const value = this.value ?? '';
-        content.innerHTML = this.mode === 'markdown' && value ? this.markdown.toHtml(value) : this.sanitizer.sanitize(value);
+        // Anything but 'html' is Markdown, the default, so a removed or unknown `mode` attribute falls back to it.
+        content.innerHTML = this.mode !== 'html' && value ? this.markdown.toHtml(value) : this.sanitizer.sanitize(value);
         freezeTaskCheckboxes(content);
         // Over the DOM, not the string: the pass is idempotent, so a document that already carries token spans
         // re-highlights rather than nesting a second layer.
@@ -188,9 +203,19 @@ function freezeTaskCheckboxes(root: HTMLElement): void {
         box.tabIndex = -1;
         box.setAttribute('aria-disabled', 'true');
         box.removeAttribute('aria-readonly');
-        const label = item?.textContent?.trim();
+        const label = item ? ownText(item) : '';
         if (label) box.setAttribute('aria-label', label);
     }
+}
+
+/** A task's own text, without the text of the tasks nested under it. */
+function ownText(item: HTMLElement): string {
+    return [...item.childNodes]
+        .filter((node) => !(node instanceof HTMLUListElement || node instanceof HTMLOListElement))
+        .map((node) => node.textContent ?? '')
+        .join('')
+        .replaceAll(/\s+/g, ' ')
+        .trim();
 }
 
 /** Cancels a click on a frozen task checkbox, on mouse, touch and keyboard alike. */

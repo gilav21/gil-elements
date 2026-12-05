@@ -113,6 +113,25 @@ describe('ge-rich-text-view', () => {
         expect(boxes[1]!.checked).toBe(false);
     });
 
+    it('names a parent task checkbox from its own text, not its nested tasks', async () => {
+        const el = await view((v) => (v.value = '- [ ] Ship\n  - [x] Tests\n  - [ ] Docs'));
+        const boxes = [...content(el).querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+        expect(boxes.map((b) => b.getAttribute('aria-label'))).toEqual(['Ship', 'Tests', 'Docs']);
+        expect(boxes.map((b) => b.checked)).toEqual([false, true, false]);
+    });
+
+    it('falls back to markdown when the mode attribute is removed or unknown', async () => {
+        const page = await mount('<ge-rich-text-view mode="html" value="**bold**"></ge-rich-text-view>');
+        const el = page.querySelector<GeRichTextView>('ge-rich-text-view')!;
+        expect(content(el).querySelector('strong')).toBeNull();
+        el.removeAttribute('mode');
+        await el.updateComplete;
+        expect(content(el).querySelector('strong')?.textContent).toBe('bold');
+        el.setAttribute('mode', 'md');
+        await el.updateComplete;
+        expect(content(el).querySelector('strong')?.textContent).toBe('bold');
+    });
+
     it('T-25c dir sets the attribute and the computed direction', async () => {
         const el = await view((v) => {
             v.dir = 'rtl';
@@ -408,6 +427,30 @@ describe('ge-rich-text-view: remote resource policy', () => {
             expect(img.hasAttribute('src'), mode).toBe(false);
             expect(img.getAttribute('data-blocked-src'), mode).toBe(TRACKER);
         }
+    });
+
+    it('does not render while detached, so a value set then is judged under the wrapper policy on reconnect', async () => {
+        const { el, wrapper } = await wrapped();
+        el.remove();
+        el.value = `![t](${TRACKER}?detached)`;
+        await el.updateComplete;
+        expect(el.innerHTML).not.toContain('?detached');
+
+        wrapper.append(el);
+        await el.updateComplete;
+        const img = imgs(el)[0]!;
+        expect(img.hasAttribute('src')).toBe(false);
+        expect(img.getAttribute('data-blocked-src')).toBe(`${TRACKER}?detached`);
+    });
+
+    it('renders under a ge-rich-text-allow wrapper that has no allow yet (not upgraded), with no policy', async () => {
+        const { el, wrapper } = await wrapped();
+        // What a wrapper looks like before the consumer's definition loads.
+        (wrapper as { allow?: unknown }).allow = undefined;
+        wrapper.dispatchEvent(new Event('change'));
+        await el.updateComplete;
+        expect(imgs(el)[0]!.getAttribute('src')).toBe(TRACKER);
+        expect(content(el).querySelector('a[href]')).toBeNull();
     });
 
     it('re-judges when its own host list changes', async () => {
