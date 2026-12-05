@@ -181,7 +181,7 @@
         font-weight: 500;
         white-space: nowrap;
         cursor: pointer;
-        transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+        transition: color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1), background-color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1), border-color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
     }
     ge-data-table [data-slot="data-table-columns-trigger"] {
         gap: 0.5rem;
@@ -284,7 +284,7 @@
         border: 2px solid color-mix(in oklab, var(--muted-foreground) 30%, transparent);
         border-top-color: var(--muted-foreground);
         border-radius: 9999px;
-        animation: ge-dt-spin 1s linear infinite;
+        animation: ge-dt-spin 1s linear infinite /* loading indicator */;
     }
     @keyframes ge-dt-spin {
         to {
@@ -321,7 +321,7 @@
         width: 100%;
         min-width: max-content;
         border-width: 0; /* the borders live on the cells */
-        transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+        transition: background-color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
     }
     @media (hover: hover) {
         ge-data-table [data-slot="table-row"]:hover {
@@ -563,7 +563,7 @@
         font: inherit;
         cursor: pointer;
         opacity: 0;
-        transition: opacity 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+        transition: opacity calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1), color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1), background-color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
     }
     @media (hover: hover) {
         ge-data-table [data-slot="table-head"]:hover [data-slot="data-table-header-action"] {
@@ -596,7 +596,7 @@
         color: inherit;
         font: inherit;
         cursor: pointer;
-        transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+        transition: color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1), background-color calc(150ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
     }
     ge-data-table [data-slot="data-table-icon-button"][data-size="md"] {
         width: 1.75rem; /* the row expander (157, 593): h-7 w-7 */
@@ -630,7 +630,7 @@
         outline-color: color-mix(in oklch, var(--ring) 50%, transparent);
     }
     ge-data-table [data-slot="data-table-icon-button"] > [data-slot="dt-icon"] {
-        transition: rotate 200ms cubic-bezier(0.4, 0, 0.2, 1);
+        transition: rotate calc(200ms * var(--motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
     }
     ge-data-table [data-slot="data-table-icon-button"][data-toggle][aria-expanded="true"] > [data-slot="dt-icon"] {
         rotate: 90deg;
@@ -815,9 +815,6 @@
 
     /* ---------------------------------------------------------- reduced motion */
     @media (prefers-reduced-motion: reduce) {
-        ge-data-table [data-slot="data-table-spinner"] {
-            animation: none;
-        }
         ge-data-table [data-slot="table-row"],
         ge-data-table [data-slot="data-table-icon-button"],
         ge-data-table [data-slot="data-table-icon-button"] > [data-slot="dt-icon"],

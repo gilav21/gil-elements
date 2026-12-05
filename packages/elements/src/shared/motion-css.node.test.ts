@@ -14,8 +14,6 @@ const TOKENS = join(SRC, '..', '..', 'base', 'src', 'tokens.css');
  */
 const LOADING_FILES = new Set(['spinner/spinner.css']);
 const LOADING_ANIMATION = /^\s*(?:spin|overlay-spin|ge-virtual-spin|ge-spin|ge-rte-auto-upload-shimmer)\s/;
-/** Owned by the data-table work in flight; it scales its own durations when it lands. */
-const SKIPPED_DIRS = ['data-table/'];
 
 const DECLARATION = /(?<![\w-])((?:-webkit-)?(?:transition|animation)(?:-duration|-delay)?)\s*:([^;{}]*)/g;
 const TIME = /(?<![\w.-])(\d*\.?\d+)(ms|s)(?![\w-])/g;
@@ -68,7 +66,7 @@ describe('every CSS duration follows --motion', () => {
         const offenders: string[] = [];
         for (const path of [...cssFiles(SRC), TOKENS]) {
             const rel = relative(SRC, path).split(sep).join('/');
-            if (LOADING_FILES.has(rel) || SKIPPED_DIRS.some((dir) => rel.startsWith(dir))) continue;
+            if (LOADING_FILES.has(rel)) continue;
             for (const entry of unscaled(path)) offenders.push(`${rel}: ${entry}`);
         }
         expect(offenders).toEqual([]);
@@ -83,8 +81,7 @@ describe('every CSS duration follows --motion', () => {
     it('never stops a loading spinner under reduced motion', () => {
         for (const path of cssFiles(SRC)) {
             const rel = relative(SRC, path).split(sep).join('/');
-            if (SKIPPED_DIRS.some((dir) => rel.startsWith(dir))) continue;
-            const stops = readFileSync(path, 'utf8').match(/prefers-reduced-motion: reduce\)\s*\{[^@]*?\.(?:spinner|spin|ring)\b[^{]*\{\s*animation: none/g);
+            const stops = readFileSync(path, 'utf8').match(/prefers-reduced-motion: reduce\)\s*\{[^@]*?(?:\.|data-slot="[\w-]*)(?:spinner|spin|ring)\b[^{]*\{\s*animation: none/g);
             expect(stops, rel).toBeNull();
         }
     });

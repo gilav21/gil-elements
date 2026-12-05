@@ -4,7 +4,7 @@
  * is in `define.js`. The static half (filter functions, the header and floating-row questions, filter equality) is `data-table-filters.ts`.
  * No DOM, no lit: node-tested.
  */
-import type { CalendarLocale } from '../shared/calendar-locales.js';
+import type { ResolvedCalendarLocale } from '../shared/calendar-locales.js';
 import { EMPTY_GROUP, type FilterBuilderColumn } from './data-table-filters.js';
 import type { DataTableDateRange, FilterCondition, FilterGroup, FilterOperator, FilterRule } from './data-table.types.js';
 
@@ -36,15 +36,18 @@ export interface DateRangePreset {
     readonly range: DataTableDateRange;
 }
 
-/** Today, Last 7 days, Last 30 days and This month (local midnights), labelled from the calendar locale. */
-export function defaultDateRangePresets(locale: Partial<CalendarLocale>, now: Date = new Date()): DateRangePreset[] {
+/**
+ * Today, Last 7 days, Last 30 days and This month (local midnights), labelled from a RESOLVED calendar locale (`resolveCalendarLocale`, every
+ * label filled from English): the caller resolves it, so the builder chunk that shares this module does not carry the calendar dictionaries.
+ */
+export function defaultDateRangePresets(locale: ResolvedCalendarLocale, now: Date = new Date()): DateRangePreset[] {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const back = (days: number): Date => new Date(today.getFullYear(), today.getMonth(), today.getDate() - days);
     return [
-        { label: locale.todayLabel ?? 'Today', range: { start: today, end: today } },
-        { label: locale.last7DaysLabel ?? 'Last 7 days', range: { start: back(6), end: today } },
-        { label: locale.last30DaysLabel ?? 'Last 30 days', range: { start: back(29), end: today } },
-        { label: locale.thisMonthLabel ?? 'This month', range: { start: new Date(today.getFullYear(), today.getMonth(), 1), end: today } },
+        { label: locale.todayLabel, range: { start: today, end: today } },
+        { label: locale.last7DaysLabel, range: { start: back(6), end: today } },
+        { label: locale.last30DaysLabel, range: { start: back(29), end: today } },
+        { label: locale.thisMonthLabel, range: { start: new Date(today.getFullYear(), today.getMonth(), 1), end: today } },
     ];
 }
 

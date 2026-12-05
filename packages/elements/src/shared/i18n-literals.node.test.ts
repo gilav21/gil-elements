@@ -30,8 +30,6 @@ const CHART_GAP =
 const ANGULAR_GAP = 'Still an English literal in shadcn-angular at the mirrored commit; it moves to a dictionary when Angular localizes it.';
 const GIL_ONLY = 'A name shadcn-angular does not give at all (its control is unnamed), so there is no Angular dictionary key to mirror yet.';
 const OTHER_OWNER = 'File-viewer parser output; that element is being changed in another pull request. Follow-up: `embeddedImage`/`pageImage`/`image` keys in FILE_VIEWER_LOCALES.';
-const DATA_TABLE =
-    'Data-table is being changed in other pull requests. Follow-up: read the calendar labels from the resolved CALENDAR_LOCALES dictionary, which now fills every label from English, instead of `?? literal`.';
 
 /**
  * Accessible names that are language and are still English: open work, not exceptions. Remove an entry when its element
@@ -77,15 +75,6 @@ const KNOWN_GAPS: readonly I18nAllowance[] = [
         ['file-viewer/parsers/pdf-readable/readable-emit.ts', 'Embedded image'],
         ['file-viewer/parsers/docx-to-editor-html.ts', 'image'],
     ].map(([file, text]) => ({ file: file!, text: text!, reason: OTHER_OWNER })),
-    ...[
-        ['data-table/data-table-filter-panels.ts', 'Today'],
-        ['data-table/data-table-filter-panels.ts', 'Last 7 days'],
-        ['data-table/data-table-filter-panels.ts', 'Last 30 days'],
-        ['data-table/data-table-filter-panels.ts', 'This month'],
-        ['data-table/sub/data-table-date-filter.ts', 'Today'],
-        ['data-table/sub/data-table-date-filter.ts', 'Clear'],
-        ['data-table/sub/data-table-date-range-filter.ts', 'Clear'],
-    ].map(([file, text]) => ({ file: file!, text: text!, reason: DATA_TABLE })),
 ];
 
 function scan(): I18nViolation[] {

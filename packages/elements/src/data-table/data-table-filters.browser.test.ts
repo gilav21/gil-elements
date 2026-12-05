@@ -202,6 +202,25 @@ describe('F2 the date panel', () => {
         expect(shadow(panel, '[data-slot="date-filter"]').getAttribute('dir')).toBe('rtl');
         await closePopover(table);
     });
+
+    it('labels Today, Clear and the range presets from the calendar dictionary of the table locale, English for a partial one (Angular #296)', async () => {
+        const buttons = (panel: Element) => [...panel.shadowRoot!.querySelectorAll('.actions ge-button')].map((b) => b.textContent?.trim());
+        const de = await mount({ columns: [nameColumn, dateColumn, { ...rangeColumn, accessorKey: 'span', header: 'Span' }], locale: 'de' });
+        expect(buttons(await openPanel(de, 'day', 'ge-data-table-date-filter'))).toEqual(['Heute', 'Löschen']);
+        await closePopover(de);
+        expect(buttons(await openPanel(de, 'span', 'ge-data-table-date-range-filter'))).toEqual(['Heute', 'Letzte 7 Tage', 'Letzte 30 Tage', 'Dieser Monat', 'Löschen']);
+        await closePopover(de);
+
+        const partial = document.createElement('ge-data-table-date-filter') as HTMLElement & { locale: unknown; updateComplete: Promise<boolean> };
+        partial.locale = { code: 'xx', todayLabel: 'Hoy' };
+        document.body.append(partial);
+        try {
+            await partial.updateComplete;
+            expect(buttons(partial)).toEqual(['Hoy', 'Clear']);
+        } finally {
+            partial.remove();
+        }
+    });
 });
 
 describe('F3 the date-range panel', () => {

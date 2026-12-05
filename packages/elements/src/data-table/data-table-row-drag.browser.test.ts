@@ -840,4 +840,33 @@ describe('cell flash', () => {
             expect(style.backgroundImage, key).not.toBe('none');
         }
     });
+
+    it('scales the fade and the timer that ends it by --motion', async () => {
+        const table = (await mountTable<SampleRow>({ data: makeRows(3), enableCellFlash: true, cellFlashDuration: 300 })) as Table;
+        table.style.setProperty('--motion', '4');
+        await update(table, (rows) => (rows[0]!.age = 40));
+        const cell = table.querySelector<HTMLElement>('[data-row-id="r0"] [data-column="age"]')!;
+        expect(getComputedStyle(cell).animationDuration).toBe('1.2s');
+        await new Promise((r) => setTimeout(r, 400)); // past 300 ms, well short of 1200
+        expect(flashOf(table, 'r0', 'age')).toBe('up');
+        await vi.waitFor(() => expect(flashOf(table, 'r0', 'age')).toBeNull(), { timeout: 3000, interval: 20 });
+    });
+
+    it('--motion: 0 set by the page keeps a static tint for the unscaled duration, as reduced motion does', async () => {
+        const table = (await mountTable<SampleRow>({ data: makeRows(3), enableCellFlash: true, cellFlashDuration: 300 })) as Table;
+        table.style.setProperty('--motion', '0');
+        await update(table, (rows) => (rows[0]!.age = 40));
+        const cell = table.querySelector<HTMLElement>('[data-row-id="r0"] [data-column="age"]')!;
+        expect(table.hasAttribute('data-flash-static')).toBe(true);
+        expect(getComputedStyle(cell).animationName).toBe('none');
+        expect(getComputedStyle(cell).backgroundImage).toContain('gradient');
+        await new Promise((r) => setTimeout(r, 100));
+        expect(flashOf(table, 'r0', 'age')).toBe('up');
+        await vi.waitFor(() => expect(flashOf(table, 'r0', 'age')).toBeNull(), { timeout: 1500, interval: 20 });
+        // back to motion: the next flash fades again
+        table.style.removeProperty('--motion');
+        await update(table, (rows) => (rows[0]!.age = 45));
+        expect(table.hasAttribute('data-flash-static')).toBe(false);
+        expect(getComputedStyle(cell).animationName).toMatch(/^ge-dt-flash/);
+    });
 });

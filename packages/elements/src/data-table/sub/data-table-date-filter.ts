@@ -65,8 +65,8 @@ export class GeDataTableDateFilter extends UiElement {
         return html`<div part="base" data-slot="date-filter" dir=${locale.rtl ? 'rtl' : nothing}>
             ${this.heading ? html`<div class="title"><span>${this.heading}</span></div>` : nothing}
             <div class="actions">
-                <ge-button variant="outline" size="sm" @click=${this.today}>${locale.todayLabel ?? 'Today'}</ge-button>
-                <ge-button variant="ghost" size="sm" @click=${this.clear}>${locale.clearLabel ?? 'Clear'}</ge-button>
+                <ge-button variant="outline" size="sm" @click=${this.today}>${locale.todayLabel}</ge-button>
+                <ge-button variant="ghost" size="sm" @click=${this.clear}>${locale.clearLabel}</ge-button>
             </div>
             <ge-calendar mode="single" show-month-select show-year-select .locale=${this.locale} .selected=${this.selected} @selected-change=${this.onSelect}></ge-calendar>
         </div>`;

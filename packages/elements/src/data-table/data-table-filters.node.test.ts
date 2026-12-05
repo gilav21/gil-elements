@@ -32,6 +32,7 @@ import {
     sameStructure,
     sameFilterValue,
 } from './data-table-filters.js';
+import { type CalendarLocale, resolveCalendarLocale } from '../shared/calendar-locales.js';
 import { validateConfig } from './data-table-config-check.js';
 import { filterRows } from './data-table-query.js';
 import type { ColumnDef, FilterCondition, FilterGroup } from './data-table.types.js';
@@ -255,7 +256,7 @@ describe('multiselect selection rules', () => {
 
 describe('date-range presets and completeness', () => {
     it('builds Today, Last 7 days, Last 30 days and This month from local midnight', () => {
-        const presets = defaultDateRangePresets({ todayLabel: 'Heute' }, new Date(2024, 5, 15, 17, 45));
+        const presets = defaultDateRangePresets(resolveCalendarLocale({ code: 'xx', todayLabel: 'Heute' } as CalendarLocale), new Date(2024, 5, 15, 17, 45));
         expect(presets.map((p) => p.label)).toEqual(['Heute', 'Last 7 days', 'Last 30 days', 'This month']);
         expect(presets[0]!.range).toEqual({ start: new Date(2024, 5, 15), end: new Date(2024, 5, 15) });
         expect(presets[1]!.range.start).toEqual(new Date(2024, 5, 9));
