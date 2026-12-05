@@ -46,8 +46,10 @@ const versions = new WeakMap<ReadSignal<unknown>, () => number>();
 /** Runs every listener, then rethrows the first error any of them threw. */
 function notify<T>(listeners: ReadonlySet<(value: T) => void>, value: T): void {
     let failure: { error: unknown } | null = null;
-    // A copy: a listener may subscribe or unsubscribe while this runs.
+    // A copy: a listener may subscribe or unsubscribe while this runs. One released by an earlier listener is skipped: its
+    // unsubscribe has returned, so it must not run again.
     for (const listener of [...listeners]) {
+        if (!listeners.has(listener)) continue;
         try {
             listener(value);
         } catch (error) {
@@ -120,10 +122,14 @@ export function computed<T>(derive: () => T, sources: readonly ReadSignal<unknow
         derived = true;
         version++;
     };
+    // The version the listeners last heard about. Not "the version before this refresh": a read from elsewhere (a sibling
+    // computed, another listener of the same source) may already have refreshed past the change, and they must still hear it.
+    let notified = 0;
     const onSourceChange = (): void => {
-        const before = version;
         refresh();
-        if (version !== before) notify(listeners, value);
+        if (version === notified) return;
+        notified = version;
+        notify(listeners, value);
     };
 
     const result: ReadSignal<T> = {
@@ -137,6 +143,7 @@ export function computed<T>(derive: () => T, sources: readonly ReadSignal<unknow
                 listener,
                 () => {
                     refresh();
+                    notified = version;
                     stopSources = sources.map((source) => source.subscribe(onSourceChange));
                 },
                 () => {

@@ -80,7 +80,10 @@ function modelImportProblems(name: string, source: string): string[] {
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/\/\/.*$/gm, '')
         .replace(/(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g, "''");
-    if (/\b(document|window|navigator|customElements|HTMLElement)\b\s*[.[(]/.test(code)) problems.push('touches the DOM');
+    // `?.` counts as much as `.`: `globalThis.window?.matchMedia(...)` is DOM access too.
+    if (/\b(document|window|self|navigator|location|customElements|HTMLElement|matchMedia|requestAnimationFrame|getComputedStyle)\b\s*(\?\.|[.[(])/.test(code)) {
+        problems.push('touches the DOM');
+    }
     return problems;
 }
 
@@ -172,6 +175,10 @@ describe('the node-editor model', () => {
             `throw new Error('not in the document.');`,
             `const x = document.createElement('div');`,
         ].join('\n');
+        // Optional chaining and the other globals are DOM access too.
+        for (const access of [`const dark = globalThis.window?.matchMedia('(x)');`, `requestAnimationFrame(tick);`, `const h = location.hash;`]) {
+            expect(modelImportProblems('node-editor/node-editor.graph.ts', access)).toEqual(['touches the DOM']);
+        }
         expect(modelImportProblems('node-editor/node-editor.graph.ts', source)).toEqual([
             'lit: a package',
             '../infinite-canvas.js: not a model file, a DOM-free canvas module or shared',

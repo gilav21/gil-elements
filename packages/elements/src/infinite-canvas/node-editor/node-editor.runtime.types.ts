@@ -209,7 +209,7 @@ export interface RunFinishedEvent {
      *
      * **Capped.** A hundred-thousand-node run would otherwise retain a settle
      * event per node, each holding a copy of that node's inputs and outputs, for
-     * as long as the run is held. The first {@link MAX_SESSION_EVENTS} are kept
+     * as long as the run is held. The first 5,000 (the runtime's cap) are kept
      * — the oldest, deliberately, because a replay needs the upstream sources
      * that settle first far more than it needs the tail.
      *

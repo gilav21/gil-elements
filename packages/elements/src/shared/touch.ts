@@ -143,13 +143,22 @@ export function onDoubleTap(element: HTMLElement, callback: (event: TouchEvent) 
         lastY = y;
     };
 
+    // A gesture the browser or the system took over is no tap, and the pending first half of a pair does not survive it
+    // (Angular does not listen, so a tap before a cancelled gesture paired with one after it).
+    const onCancel = (): void => {
+        spoiled = true;
+        lastTap = 0;
+    };
+
     element.addEventListener('touchstart', onStart, { passive: true });
     element.addEventListener('touchmove', onMove, { passive: true });
     element.addEventListener('touchend', onEnd);
+    element.addEventListener('touchcancel', onCancel, { passive: true });
     return () => {
         element.removeEventListener('touchstart', onStart);
         element.removeEventListener('touchmove', onMove);
         element.removeEventListener('touchend', onEnd);
+        element.removeEventListener('touchcancel', onCancel);
     };
 }
 

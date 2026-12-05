@@ -154,7 +154,7 @@ removed in `disconnectedCallback`. Empty space is decided on `composedPath()` (s
 |---|---|---|
 | `infinite-canvas/define.js` | 11,781 B | 12,380 B |
 | `infinite-canvas/index.js` | 12,015 B | 12,620 B |
-| `infinite-canvas/node-editor/index.js` (wave 2, model only) | 6,503 B | 6,830 B |
+| `infinite-canvas/node-editor/index.js` (wave 2, model only) | 6,523 B | 6,850 B |
 
 Estimates for later waves (gzip, define bundles including the canvas): node editor ~30 kB (canvas 12 + model 5 + runtime 8
 + element 6), each addon 2-8 kB, stdlib ~4 kB, each node-editor locale module < 2 kB.
@@ -229,7 +229,7 @@ Core canvas (found while porting wave 1):
 11. Doc slips: the `hitTest` doc comment sits above `moveItems`; `CanvasPointerOptions.zoomSensitivity`'s doc has a broken
     sentence ("The default A 100px notch...").
 
-Node editor and addons: Appendix A, section A.5 (15 likely and 8 less certain from planning; 24-26 found while porting wave 2).
+Node editor and addons: Appendix A, section A.5 (15 likely and 8 less certain from planning; 24-28 found while porting wave 2).
 
 ---
 
@@ -780,6 +780,12 @@ Found while porting wave 2 (bugs 1-3 above are fixed in the Lit model, `docs/inf
     `withDerivedHeights`), `graph.ts:77-83` (above `CachedCanvasEdge`, not `toCanvasEdges`), `materialize.ts:17-25`
     (above `MATERIALISED`, not `withMaterializedTypes`), `runtime.types.ts:195` (above `RunStatus`, not
     `RunFinishedEvent`). Moved onto their members in Lit.
+27. `node-editor.validate.ts:65-75` — `indexGraph` keys `occupied` and `pairs` with template strings, so node ids `1` and `'1'`
+    (both valid `NodeId`s) share a key, while the index-free scan compares with `===`. With an index `canConnect` can answer
+    `occupied` / `duplicate` where the scan answers `ok`: the very drift between call paths the module exists to prevent.
+    Kept as Angular in wave 2 (mixed numeric and string ids that collide are rare).
+28. `lib/touch.ts:274-276` — `onDoubleTap` does not listen for `touchcancel`, so a tap before a cancelled gesture (scroll or
+    edge-swipe takeover) pairs with the tap after it. Fixed in Lit (wave 2 deviation 5).
 
 ---
 

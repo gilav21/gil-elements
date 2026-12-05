@@ -151,6 +151,12 @@ describe('deviations from Angular', () => {
         expect(deserializeGraph({ version: 1, nodes: [{ id: 7, x: 0, y: 0 }], connections: [] }).nodes[0]!.title).toBe('7');
     });
 
+    it('reads `"type": null` as untyped, so the node still gets its id as title', () => {
+        const back = deserializeGraph({ version: 1, nodes: [{ id: 'n1', type: null, x: 0, y: 0 }], connections: [] });
+        expect(back.nodes[0]!.type).toBeUndefined();
+        expect(back.nodes[0]!.title).toBe('n1');
+    });
+
     it('gives a node loaded without a width the width a new node gets', () => {
         const back = deserializeGraph({ version: 1, nodes: [{ id: 'bare', x: 0, y: 0 }], connections: [] });
         expect(back.nodes[0]!.width).toBe(NODE_DEFAULT_WIDTH);

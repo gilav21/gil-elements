@@ -99,6 +99,16 @@ describe('signal', () => {
         expect(late).toHaveBeenCalledWith(2);
     });
 
+    it('does not run a listener that an earlier listener released during the same change', () => {
+        const value = signal(0);
+        const later = vi.fn();
+        let stopLater = (): void => {};
+        value.subscribe(() => stopLater());
+        stopLater = value.subscribe(later);
+        value.set(1);
+        expect(later).not.toHaveBeenCalled();
+    });
+
     it('hands out a read-only view that reads and watches the same value', () => {
         const value = signal('a');
         const view = value.asReadonly();
@@ -192,6 +202,27 @@ describe('computed', () => {
         root.set(5);
         expect(listener).toHaveBeenCalledWith('#10');
         expect(label.get()).toBe('#10');
+    });
+
+    it('notifies in a diamond even when a sibling read it first', () => {
+        const a = signal(1);
+        const b = computed(() => a.get() * 2, [a]);
+        const c = computed(() => a.get() + b.get(), [a, b]);
+        c.subscribe(() => {});
+        const seen: number[] = [];
+        b.subscribe((v) => seen.push(v));
+        a.set(2);
+        expect(seen).toEqual([4]);
+    });
+
+    it('notifies when another listener of the source read it first', () => {
+        const a = signal(1);
+        const b = computed(() => a.get() * 2, [a]);
+        a.subscribe(() => b.get());
+        const seen: number[] = [];
+        b.subscribe((v) => seen.push(v));
+        a.set(2);
+        expect(seen).toEqual([4]);
     });
 
     it('recomputes on every read when a source is not a signal of this module, rather than go stale', () => {

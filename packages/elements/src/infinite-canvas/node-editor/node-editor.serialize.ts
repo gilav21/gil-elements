@@ -129,7 +129,8 @@ export function deserializeGraph(input: unknown): DeserializedGraph {
         if (node.state !== undefined) states.set(node.id, node.state);
         return {
             id: node.id,
-            type: node.type,
+            // `null` (JSON from other tools) means untyped, as `undefined` does.
+            type: node.type ?? undefined,
             x: node.x,
             y: node.y,
             width: node.width ?? DEFAULT_WIDTH,
@@ -138,7 +139,7 @@ export function deserializeGraph(input: unknown): DeserializedGraph {
             // A typed node with no authored title takes its type's label when it is
             // materialised; falling back to the id here would pin the id as an
             // authored title (Angular: an "Add" node came back titled `std-add-1`).
-            title: node.title ?? (node.type === undefined ? String(node.id) : undefined),
+            title: node.title ?? (node.type == null ? String(node.id) : undefined),
         };
     });
 

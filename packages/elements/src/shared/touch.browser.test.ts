@@ -158,6 +158,18 @@ describe('onDoubleTap', () => {
         expect(callback).toHaveBeenCalledTimes(1);
     });
 
+    // Deviation: Angular ignores `touchcancel`, so a tap before a cancelled gesture paired with the tap after it.
+    it('does not pair taps across a cancelled gesture', () => {
+        tap(element, { clientX: 30, clientY: 30 });
+        vi.advanceTimersByTime(50);
+        element.dispatchEvent(touchEvent('touchstart', [{ clientX: 30, clientY: 30 }]));
+        element.dispatchEvent(touchEvent('touchcancel', [], [{ clientX: 30, clientY: 30 }]));
+        vi.advanceTimersByTime(50);
+        tap(element, { clientX: 31, clientY: 30 });
+
+        expect(callback).not.toHaveBeenCalled();
+    });
+
     it('a drag that came back to where it started is still a drag', () => {
         element.dispatchEvent(touchEvent('touchstart', [{ clientX: 50, clientY: 50 }]));
         element.dispatchEvent(touchEvent('touchmove', [{ clientX: 80, clientY: 50 }]));

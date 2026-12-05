@@ -93,6 +93,10 @@ files (wave 4 on) are named otherwise: `node-editor.ts`, `node-editor-<part>.ts`
 4. **`onDoubleTap` ignores a multi-touch gesture as a whole.** Angular checks the finger count only on the lift, so the last finger of
    a still two-finger tap counted as a tap and a single tap right after it (within 300 ms and 40 px) fired the callback. Here a
    second finger spoils the gesture until the next one-finger `touchstart`. New candidate bug 24 (port doc A.5).
+5. **`onDoubleTap` listens for `touchcancel`**: a gesture the browser or system takes over clears the pending first tap. Angular
+   does not listen, so a tap before a cancelled gesture paired with the tap after it. Candidate bug 28.
+6. **`deserializeGraph` reads `"type": null` as untyped** (`type` becomes `undefined`, the title falls back to the id). Angular
+   keeps the `null`; with deviation 1 such a node would otherwise lose its id title.
 
 ## 5. Test map
 
@@ -103,16 +107,16 @@ files (wave 4 on) are named otherwise: `node-editor.ts`, `node-editor-<part>.ts`
 | `history.spec` (21) | `node-editor/node-editor.history.node.test.ts` | verbatim |
 | `layout.spec` (24) | `node-editor/node-editor.layout.node.test.ts` | verbatim |
 | `materialize.spec` (16) | `node-editor/node-editor.materialize.node.test.ts` | verbatim |
-| `serialize.spec` (17) | `node-editor/node-editor.serialize.node.test.ts` | verbatim, + 4 for deviations 1-3 |
-| `lib/touch.spec` `onDoubleTap` (9) | `shared/touch.browser.test.ts` | same cases, + 2 (deviation 4, a drag that returns) |
-| (none) | `shared/read-signal.node.test.ts` | 17 cases |
+| `serialize.spec` (17) | `node-editor/node-editor.serialize.node.test.ts` | verbatim, + 5 for deviations 1-3 and 6 |
+| `lib/touch.spec` `onDoubleTap` (9) | `shared/touch.browser.test.ts` | same cases, + 3 (deviations 4 and 5, a drag that returns) |
+| (none) | `shared/read-signal.node.test.ts` | 20 cases (diamonds, release during a notification) |
 | (none) | `infinite-canvas/infinite-canvas-boundary.node.test.ts` | rules on synthetic sources, each model file, canvas and editor sources |
 
 ## 6. Size
 
 | Entry | Measured (gzip) | Budget |
 |---|---|---|
-| `infinite-canvas/node-editor/index.js` | 6,503 B | 6,830 B |
+| `infinite-canvas/node-editor/index.js` | 6,523 B | 6,850 B |
 
 The entry is the model (4.9 kB) plus the shared `touch` chunk (1.6 kB) that `defaultMetrics()` pulls in through `isTouchDevice`.
 No other entry changed size.
