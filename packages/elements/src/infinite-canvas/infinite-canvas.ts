@@ -177,16 +177,16 @@ export class GeInfiniteCanvas<T extends CanvasItem = CanvasItem> extends UiEleme
         if (isServer) return;
         this.itemMount ??= this.createItemMount();
         if (this.itemMount.parentNode !== this) this.append(this.itemMount);
-        globalThis.addEventListener('pointerup', this.onWindowRelease);
-        globalThis.addEventListener('pointercancel', this.onWindowRelease);
+        globalThis.addEventListener('pointerup', this.onWindowRelease, { capture: true });
+        globalThis.addEventListener('pointercancel', this.onWindowRelease, { capture: true });
         // Reconnected after a move: the first update does not run again, so the engine is brought back here.
         if (this.hasUpdated && !this.mounted) this.start();
     }
 
     override disconnectedCallback(): void {
         super.disconnectedCallback();
-        globalThis.removeEventListener('pointerup', this.onWindowRelease);
-        globalThis.removeEventListener('pointercancel', this.onWindowRelease);
+        globalThis.removeEventListener('pointerup', this.onWindowRelease, { capture: true });
+        globalThis.removeEventListener('pointercancel', this.onWindowRelease, { capture: true });
         this.stop();
     }
 
@@ -390,6 +390,8 @@ export class GeInfiniteCanvas<T extends CanvasItem = CanvasItem> extends UiEleme
     /**
      * The release is caught on the window as well: it is delivered wherever the pointer is, and after an item drag that is often
      * outside the canvas (the capturing item host was recycled, or the drop landed on a sibling). Only a pointer this engine tracks.
+     * In the capture phase, so item code that stops the release's propagation cannot leave the pointer tracked; the region's own
+     * listener then finds it already released and does nothing.
      */
     private readonly onWindowRelease = (event: PointerEvent): void => {
         if (!this.machine.tracks(event.pointerId)) return;
@@ -523,9 +525,12 @@ export class GeInfiniteCanvas<T extends CanvasItem = CanvasItem> extends UiEleme
         return !origin.closest(CONTROL);
     }
 
-    /** World bounds of every item, or `null` when there are none. */
+    /**
+     * World bounds of every item, or `null` when there are none. Read from `items`, not the layer: the layer receives a new
+     * array only in the next update, and `canvas.items = next; canvas.fitView()` must fit `next`.
+     */
     private contentBounds(): CanvasRect | null {
-        return this.layer?.bounds() ?? boundsOf(this.items);
+        return boundsOf(this.items);
     }
 
     /**

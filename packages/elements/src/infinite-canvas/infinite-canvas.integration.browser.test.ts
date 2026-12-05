@@ -90,6 +90,19 @@ describe('ge-infinite-canvas — items, edges, hit-testing, serialization', () =
             expect(visible.y + visible.height).toBeGreaterThanOrEqual(560);
         });
 
+        it('fits items assigned in the same task, before the element has updated', async () => {
+            await setItems([{ id: 'old', x: 0, y: 0, width: 100, height: 60 }]);
+            canvas.items = [{ id: 'new', x: 5000, y: 3000, width: 100, height: 60 }];
+            canvas.fitView();
+            await nextFrame();
+
+            const visible = canvas.visibleWorldRect();
+            expect(visible.x).toBeLessThanOrEqual(5000);
+            expect(visible.x + visible.width).toBeGreaterThanOrEqual(5100);
+            expect(visible.y).toBeLessThanOrEqual(3000);
+            expect(visible.y + visible.height).toBeGreaterThanOrEqual(3060);
+        });
+
         it('clamps to minZoom rather than exceeding it, and still centres', async () => {
             // 0..8100 x 0..8060 into 600x400 minus padding needs zoom ~0.038, below
             // the 0.05 floor — so the content CANNOT all fit. The clamp must win, and

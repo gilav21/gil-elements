@@ -156,6 +156,18 @@ describe('ge-infinite-canvas (phase 1: transform, pointer, keyboard)', () => {
             expect(canvas.mode).toBe('panning');
         });
 
+        it('forgets an item press whose release the item stopped from propagating', () => {
+            pressItem(100, 100);
+            const card = canvas.querySelector<HTMLElement>('[data-slot="canvas-item"]')!;
+            card.addEventListener('pointerup', event => event.stopPropagation());
+
+            card.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, composed: true, pointerId: 1, clientX: 120, clientY: 100 }));
+
+            // Were the press still tracked, this second pointer would pinch against it.
+            pointer('pointerdown', { clientX: 200, clientY: 200, pointerId: 2 });
+            expect(canvas.mode).toBe('panning');
+        });
+
         it('forgets an item press when the canvas loses focus', () => {
             pressItem(100, 100);
             expect(canvas.mode).toBe('idle');
