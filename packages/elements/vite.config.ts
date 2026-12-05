@@ -306,6 +306,7 @@ export default defineConfig({
                 'comparison-slider/define': 'src/comparison-slider/define.ts',
                 'infinite-canvas/index': 'src/infinite-canvas/index.ts',
                 'infinite-canvas/define': 'src/infinite-canvas/define.ts',
+                'infinite-canvas/node-editor/index': 'src/infinite-canvas/node-editor/index.ts',
                 'masonry/index': 'src/masonry/index.ts',
                 'masonry/define': 'src/masonry/define.ts',
                 'virtual-scroll/index': 'src/virtual-scroll/index.ts',

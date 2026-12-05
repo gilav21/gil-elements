@@ -1,0 +1,118 @@
+# Infinite canvas, wave 2: the node editor's pure model
+
+Wave 2 of `docs/infinite-canvas-port.md` (section 3): the node editor's model with no DOM and no element, the small read-signal
+primitive the runtime and `NodeContext` need in place of Angular signals, `onDoubleTap` in `shared/touch.ts`, and the boundary
+test that keeps add-ons away from the canvas and editor elements.
+
+Angular reference: shadcn-angular `origin/master` `8363067e` (unchanged since wave 1), `packages/components/ui/infinite-canvas/addons/node-editor/`
+and `packages/components/lib/touch.ts`, read through `git show` only.
+
+## 1. What shipped
+
+| Lit file (`packages/elements/src/`) | Angular file | Notes |
+|---|---|---|
+| `infinite-canvas/node-editor/node-editor.types.ts` | `node-editor.types.ts` | verbatim |
+| `.../node-editor.layout.ts` | `node-editor.layout.ts` | `isTouchDevice` from `shared/touch.ts`; `noUncheckedIndexedAccess` |
+| `.../node-editor.graph.ts` | `node-editor.graph.ts` | `toCanvasEdges` produces the Lit `CanvasEdge` (same shape) |
+| `.../node-editor.validate.ts` | `node-editor.validate.ts` | the key separator written as `'\u001f'` instead of a raw control character |
+| `.../node-editor.history.ts` | `node-editor.history.ts` | verbatim (`GraphHistory` stays a plain, non-reactive class) |
+| `.../node-editor.materialize.ts` | `node-editor.materialize.ts` | `noUncheckedIndexedAccess` |
+| `.../node-editor.serialize.ts` | `node-editor.serialize.ts` | three fixes (section 4); local `document` renamed `graph` (it shadowed the global) |
+| `.../node-editor.runtime.types.ts` | `node-editor.runtime.types.ts` | `Signal` → `ReadSignal`; `view` is a `NodeView`; no `NODE_CONTEXT` token (section 2) |
+| `.../node-editor/index.ts` | `index.ts` (model part) | entry `@gilav21/elements/infinite-canvas/node-editor` |
+| `shared/read-signal.ts` | (Angular `signal` / `computed`) | section 2 |
+| `shared/touch.ts` `onDoubleTap` | `lib/touch.ts` `onDoubleTap` | one fix (section 4) |
+| `infinite-canvas/infinite-canvas-boundary.node.test.ts` | (none) | section 3 |
+
+Doc comments that Angular attaches to the wrong member (the stacked docs above `withDerivedHeights`, `toCanvasEdges`,
+`withMaterializedTypes` and `RunFinishedEvent`) are moved onto their members.
+
+**Packaging.** New entry `./infinite-canvas/node-editor` (no `define`: there is no element yet). It is not re-exported from the
+package root until the element lands (wave 4), so the root bundle does not grow. The element, the runtime and the locales join this
+entry in waves 3-6.
+
+## 2. Decisions
+
+### 2.1 The read-signal primitive (`shared/read-signal.ts`)
+
+Angular's runtime keeps a `WritableSignal` per node for status, outputs, inputs, state and error, a `computed` `ready` list over a
+version signal, and hands views a `NodeContext` whose members are `Signal`s; the run-history store and the subgraph navigator use
+`signal` / `computed` too. The package depends on `lit` only, so it ships its own primitive, sized to those uses:
+
+- `signal(initial, equal?)`: `get()`, `set()`, `update()`, `subscribe(listener) → unsubscribe`, `asReadonly()`. A write equal to the
+  current value (`Object.is` by default) changes nothing and notifies no one, as in Angular.
+- `computed(derive, sources, equal?)`: the sources are **named**, not discovered by tracking reads, so there is no global "active
+  consumer" (a nested runtime inside a subgraph's `compute` cannot leak into its parent's tracking). Lazy and memoised: a read
+  recomputes only when a source's version moved; it subscribes to its sources only while it has listeners of its own, so an
+  unwatched computed holds no subscription and is collected with its owner.
+- Listeners run synchronously in subscription order after the change; a throwing listener does not stop the others, and the first
+  error is rethrown to the writer.
+- No effects and no automatic re-render: a Lit element subscribes in `connectedCallback`, calls `requestUpdate()`, and releases in
+  `disconnectedCallback`. A reactive controller for that can come with the first element that needs it (wave 6).
+
+Angular's `signal()` read call (`sig()`) becomes `sig.get()`. Re-exported from the node-editor entry with its types.
+
+### 2.2 Views and `NODE_CONTEXT`
+
+Angular renders a type's `view` (a component `Type`) through `NgComponentOutlet` with an injector carrying `NODE_CONTEXT`. Lit has
+neither, so `NodeTypeDefinition.view` is a `NodeView`: a custom-element **tag name** (the editor creates it and sets its
+`nodeContext` property) or a **render function** `(context) => renderable`, like the canvas's `renderItem`. The token is gone; the
+`NodeContext` interface stays, with `ReadSignal` members. Wave 6 implements the mounting.
+
+### 2.3 Plan corrections
+
+None needed against Angular: the plan's inventory (port doc A.1.1) matches the sources read. The plan's section 3 counts "1.0k / 1.7k"
+lines; the model and the signal primitive came to ~2.1k source lines with Angular's long comments kept, and the tests to ~2.1k.
+
+## 3. The boundary test
+
+`infinite-canvas-boundary.node.test.ts` enforces port doc section 2.7:
+
+- an addon (`infinite-canvas/addons/<id>/`) imports neither element (canvas class, `define`, `index`; editor element, `index`,
+  `define`, `sub/`), no other addon, and the canvas and editor for real only through DOM-free modules: the model files
+  (`node-editor/node-editor.<part>.js`) and the canvas's `transform`, `spatial-hash`, `types`; anything else only `import type`;
+  outside the folder only `shared/*`, another element's `define` or class file, `lit` and the base package;
+- each model file is plain TypeScript (no DOM access outside comments and strings, no value import of a package) and imports only
+  other model files, the DOM-free canvas modules and `shared/*`, so "a pure module" cannot become a path to an element;
+- the canvas imports nothing of the node editor or an addon; the node editor nothing of an addon.
+
+No addon exists yet; the rules are tested on synthetic sources, and every addon that lands is checked by name.
+
+The file name is the contract: `node-editor/node-editor.<part>.ts` is a model file and must stay DOM-free, so the element's own
+files (wave 4 on) are named otherwise: `node-editor.ts`, `node-editor-<part>.ts`, or under `sub/`.
+
+## 4. Deviations from Angular (each with a test that fails on the Angular code)
+
+1. **`deserializeGraph` leaves a typed node's missing title unset** (Angular: `title ?? String(id)`), so materialisation still gives
+   it the type's label; an untyped node still falls back to its id. Port doc A.5 bug 1. Carried to wave 4: a typed node whose type
+   is not registered now reaches the editor without a title (Angular showed the id), so the card, its accessible name and the
+   runtime's `unknown-type` problem must show `title ?? String(id)`.
+2. **`deserializeGraph`'s default width is `NODE_DEFAULT_WIDTH` (180)**, the width `addNode` uses (Angular: 190). Bug 2.
+3. **`findUnserializableState` reports only real cycles**: `seen` is the path from the root, so a value shared in two places (which
+   JSON writes twice) is not "circular". Bug 3.
+4. **`onDoubleTap` ignores a multi-touch gesture as a whole.** Angular checks the finger count only on the lift, so the last finger of
+   a still two-finger tap counted as a tap and a single tap right after it (within 300 ms and 40 px) fired the callback. Here a
+   second finger spoils the gesture until the next one-finger `touchstart`. New candidate bug 24 (port doc A.5).
+
+## 5. Test map
+
+| Angular spec (`it` count) | Lit test | Notes |
+|---|---|---|
+| `graph.spec` (29) | `node-editor/node-editor.graph.node.test.ts` | verbatim |
+| `validate.spec` (27) | `node-editor/node-editor.validate.node.test.ts` | verbatim |
+| `history.spec` (21) | `node-editor/node-editor.history.node.test.ts` | verbatim |
+| `layout.spec` (24) | `node-editor/node-editor.layout.node.test.ts` | verbatim |
+| `materialize.spec` (16) | `node-editor/node-editor.materialize.node.test.ts` | verbatim |
+| `serialize.spec` (17) | `node-editor/node-editor.serialize.node.test.ts` | verbatim, + 4 for deviations 1-3 |
+| `lib/touch.spec` `onDoubleTap` (9) | `shared/touch.browser.test.ts` | same cases, + 2 (deviation 4, a drag that returns) |
+| (none) | `shared/read-signal.node.test.ts` | 17 cases |
+| (none) | `infinite-canvas/infinite-canvas-boundary.node.test.ts` | rules on synthetic sources, each model file, canvas and editor sources |
+
+## 6. Size
+
+| Entry | Measured (gzip) | Budget |
+|---|---|---|
+| `infinite-canvas/node-editor/index.js` | 6,503 B | 6,830 B |
+
+The entry is the model (4.9 kB) plus the shared `touch` chunk (1.6 kB) that `defaultMetrics()` pulls in through `isTouchDevice`.
+No other entry changed size.

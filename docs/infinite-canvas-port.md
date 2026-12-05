@@ -1,7 +1,7 @@
 # Porting shadcn-angular `ui-infinite-canvas` to gil-elements (`ge-infinite-canvas`)
 
-The port plan for the infinite canvas and the node editor built on it, with the wave plan. Wave 1 (the core canvas) ships
-with this document; every later wave gets its own spec (`docs/infinite-canvas-wave-N-spec.md`) and its own PR.
+The port plan for the infinite canvas and the node editor built on it, with the wave plan. Wave 1 (the core canvas) shipped
+with this document (PR #84); wave 2 (the node editor's pure model) is `docs/infinite-canvas-wave-2-spec.md`. Every later wave gets its own spec (`docs/infinite-canvas-wave-N-spec.md`) and its own PR.
 
 Angular reference: `packages/components/ui/infinite-canvas/` on shadcn-angular `origin/master` `8363067e` (2026-12-04),
 read through `git show` only ("AC/" below). About 1.3 MB with specs: the core canvas (~3.4k source lines, ~3.9k spec
@@ -136,8 +136,8 @@ removed in `disconnectedCallback`. Empty space is decided on `composedPath()` (s
 ### 2.7 Packaging
 
 - `@gilav21/elements/infinite-canvas` (class, engine, types, locales) and `/infinite-canvas/define`.
-- The node editor will be `@gilav21/elements/infinite-canvas/node-editor` (+ `/define`); it imports the canvas, because it is
-  built on it.
+- The node editor is `@gilav21/elements/infinite-canvas/node-editor` (+ `/define` once the element lands); it imports the canvas,
+  because it is built on it. Since wave 2 the entry holds the pure model; the package root re-exports it only with the element.
 - Each addon is its own entry, `@gilav21/elements/infinite-canvas/addons/<name>` (+ `/define` where it has an element). An
   addon never imports the canvas element or the node-editor element: it imports node-editor *types* and pure modules only,
   and talks to the editor through properties, events and the public API, as the data-table addons do. A boundary node test
@@ -154,6 +154,7 @@ removed in `disconnectedCallback`. Empty space is decided on `composedPath()` (s
 |---|---|---|
 | `infinite-canvas/define.js` | 11,781 B | 12,380 B |
 | `infinite-canvas/index.js` | 12,015 B | 12,620 B |
+| `infinite-canvas/node-editor/index.js` (wave 2, model only) | 6,503 B | 6,830 B |
 
 Estimates for later waves (gzip, define bundles including the canvas): node editor ~30 kB (canvas 12 + model 5 + runtime 8
 + element 6), each addon 2-8 kB, stdlib ~4 kB, each node-editor locale module < 2 kB.
@@ -167,8 +168,8 @@ size budgets. Line counts are Lit source / tests.
 
 | Wave | Scope | Est. | Depends |
 |---|---|---|---|
-| **1** Core canvas (this PR) | `ge-infinite-canvas`, engine modules, locales, every Angular core spec, parity, demo | 2.3k / 2.9k | - |
-| **2** Node-editor pure model | types, layout metrics, graph (`toCanvasEdges`), validate, history, materialize, serialize, runtime types; a small read-signal primitive (the runtime and `NodeContext` are Angular signals); `onDoubleTap` in `shared/touch.ts`; the boundary test | 1.0k / 1.7k | 1 |
+| **1** Core canvas (PR #84) | `ge-infinite-canvas`, engine modules, locales, every Angular core spec, parity, demo | 2.3k / 2.9k | - |
+| **2** Node-editor pure model (`docs/infinite-canvas-wave-2-spec.md`) | types, layout metrics, graph (`toCanvasEdges`), validate, history, materialize, serialize, runtime types; a small read-signal primitive (the runtime and `NodeContext` are Angular signals); `onDoubleTap` in `shared/touch.ts`; the boundary test | 1.0k / 1.7k | 1 |
 | **3** Runtime | `NodeGraphRuntime` on the wave 2 primitive: dirtiness, incremental topological order, cycles, staleness, async and streams, remote batches, slicing, events, problems | 1.2k / 2.0k | 2 |
 | **4** Structural editor | `ge-node-editor` on `ge-infinite-canvas`: node card and ports, selection, drag via `moveItems`, connect/detach, delete, undo/redo, readonly/locked, events (`nodes-change`, `connections-change`, `selection-change`, `connection-rejected`, `viewport-change`), public API; underlay re-slotted | 1.3k / 1.5k | 2 |
 | **5** Editor keyboard and a11y | roving focus, port Tab/Enter connect, nudge, the typing guard, live announcements, the a11y outline, rejection bubble, body measurement, multitouch abandon, double-click / double-tap requests | 0.7k / 1.5k | 4 |
@@ -228,7 +229,7 @@ Core canvas (found while porting wave 1):
 11. Doc slips: the `hitTest` doc comment sits above `moveItems`; `CanvasPointerOptions.zoomSensitivity`'s doc has a broken
     sentence ("The default A 100px notch...").
 
-Node editor and addons: Appendix A, section A.5 (15 likely, 8 less certain).
+Node editor and addons: Appendix A, section A.5 (15 likely and 8 less certain from planning; 24-26 found while porting wave 2).
 
 ---
 
@@ -765,6 +766,20 @@ Less certain (verify before acting):
     and `navigator.ts:21` `rootLabel = 'Main'` are English literals; `history.utils.ts:37-44` duration units are English.
 23. `node-editor-subgraph.ts:182-240` — the outer `ctx.signal` is only checked after `await runtime.run()`; an abort does
     not cancel the inner runtime, so a superseded subgraph evaluation runs to completion.
+
+Found while porting wave 2 (bugs 1-3 above are fixed in the Lit model, `docs/infinite-canvas-wave-2-spec.md` section 4):
+24. `lib/touch.ts:182-189`, `:246-252` — `onDoubleTap` checks the finger count only when a finger lifts. The last finger of a
+    still two-finger tap leaves with `touches.length === 0` and no travel, so it is recorded as a tap, and a single tap within
+    300 ms and 40 px of it fires the callback (on the node editor's empty plane, a double tap asks for the palette). The file
+    header's own rule says a second finger spoils the gesture. Fixed in Lit (wave 2 deviation 4).
+25. `node-editor.serialize.ts:101-155` — `deserializeGraph` "validates rather than trusting", but only the envelope: a node
+    that is not an object, or a connection without `from`/`to` arrays, throws a `TypeError` ("cannot read properties of
+    undefined") instead of a `GraphFormatError` naming the part, and non-numeric `x`/`y` and duplicate node ids pass
+    through to the editor. Kept as Angular in wave 2.
+26. Doc comments stacked above the wrong member, like 15: `layout.ts:162` (above the `DerivedHeight` doc, not
+    `withDerivedHeights`), `graph.ts:77-83` (above `CachedCanvasEdge`, not `toCanvasEdges`), `materialize.ts:17-25`
+    (above `MATERIALISED`, not `withMaterializedTypes`), `runtime.types.ts:195` (above `RunStatus`, not
+    `RunFinishedEvent`). Moved onto their members in Lit.
 
 ---
 

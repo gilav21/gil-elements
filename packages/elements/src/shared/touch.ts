@@ -80,6 +80,79 @@ export function onLongPress(element: HTMLElement, callback: (event: TouchEvent, 
     };
 }
 
+/** How far (px) a finger may travel and still be tapping, for {@link onDoubleTap} (Angular's `TAP_SLOP_PX`). */
+const TAP_SLOP_PX = 12;
+
+/** How far apart (px) two taps may land and still be one double tap: aimed at a thing, not a pixel, but not anywhere on screen. */
+const DOUBLE_TAP_RADIUS_PX = 40;
+
+/**
+ * Calls `callback` when two taps land within `maxDelay` ms and 40px of each other, neither of them a drag (a finger that
+ * travelled more than 12px) and neither of them part of a multi-touch gesture. The second tap's `touchend` is
+ * `preventDefault`ed, so the browser does not zoom or click on it. A third tap needs a fresh pair.
+ *
+ * Time alone is not enough: on a phone two attempts to drag a node a moment apart would read as a double tap. And every finger
+ * counts: a two-finger tap (pan and zoom) is not a tap, even when its last finger lifts alone and still. Angular checks the
+ * finger count only on the lift, so after a two-finger tap a single tap near where the last finger lifted fired the callback.
+ *
+ * @returns A function that removes every listener.
+ */
+export function onDoubleTap(element: HTMLElement, callback: (event: TouchEvent) => void, maxDelay = 300): () => void {
+    let startX = 0;
+    let startY = 0;
+    // Whether this gesture stopped being one still finger: it travelled, or a second finger joined.
+    let spoiled = false;
+    let lastTap = 0;
+    let lastX = 0;
+    let lastY = 0;
+
+    const onStart = (event: TouchEvent): void => {
+        if (event.touches.length > 1) {
+            spoiled = true;
+            return;
+        }
+        const touch = event.touches[0];
+        if (!touch) return;
+        startX = touch.clientX;
+        startY = touch.clientY;
+        spoiled = false;
+    };
+    const onMove = (event: TouchEvent): void => {
+        const touch = event.touches[0];
+        if (touch && Math.hypot(touch.clientX - startX, touch.clientY - startY) > TAP_SLOP_PX) spoiled = true;
+    };
+    const onEnd = (event: TouchEvent): void => {
+        // `touches` on a `touchend` counts the fingers still down: above zero, a finger lifted out of a multi-touch gesture.
+        // Not a tap, so not half of a double tap, and it ends any pending first half too.
+        if (spoiled || event.touches.length > 0) {
+            lastTap = 0;
+            return;
+        }
+        const touch = event.changedTouches?.[0];
+        const x = touch?.clientX ?? startX;
+        const y = touch?.clientY ?? startY;
+        const now = Date.now();
+        if (now - lastTap < maxDelay && Math.hypot(x - lastX, y - lastY) <= DOUBLE_TAP_RADIUS_PX) {
+            event.preventDefault();
+            lastTap = 0;
+            callback(event);
+            return;
+        }
+        lastTap = now;
+        lastX = x;
+        lastY = y;
+    };
+
+    element.addEventListener('touchstart', onStart, { passive: true });
+    element.addEventListener('touchmove', onMove, { passive: true });
+    element.addEventListener('touchend', onEnd);
+    return () => {
+        element.removeEventListener('touchstart', onStart);
+        element.removeEventListener('touchmove', onMove);
+        element.removeEventListener('touchend', onEnd);
+    };
+}
+
 /** One context gesture, however it was made. */
 export interface ContextGesture {
     readonly target: Element;

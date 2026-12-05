@@ -1376,6 +1376,11 @@
       "development": "./src/infinite-canvas/define.ts",
       "default": "./dist/infinite-canvas/define.js"
     },
+    "./infinite-canvas/node-editor": {
+      "types": "./dist/infinite-canvas/node-editor/index.d.ts",
+      "development": "./src/infinite-canvas/node-editor/index.ts",
+      "default": "./dist/infinite-canvas/node-editor/index.js"
+    },
     "./masonry": {
       "types": "./dist/masonry/index.d.ts",
       "development": "./src/masonry/index.ts",
