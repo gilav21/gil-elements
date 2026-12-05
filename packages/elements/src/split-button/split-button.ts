@@ -4,6 +4,7 @@ import type { ButtonSize, ButtonVariant } from '../button/button.js';
 import { registerLayer } from '../shared/overlay.js';
 import { adoptChildren } from '../shared/compound.js';
 import css from './split-button.css?inline';
+import { resolveSplitButtonLocale, type SplitButtonLocale } from './split-button.locales.js';
 import itemCss from './sub/split-button-item.css?inline';
 
 export const SPLIT_BUTTON_REGISTER = 'ge-split-button-register';
@@ -50,7 +51,8 @@ const MENU_ROOM = 150;
  * @attr {'default' | 'sm' | 'lg' | 'icon' | 'icon-sm' | 'icon-lg'} size - Applied to both halves.
  * @attr {boolean} disabled - Disables both halves.
  * @attr {boolean} open - Whether the menu is showing.
- * @attr {string} dropdown-label - Accessible name of the toggle. Defaults to "More options".
+ * @attr {string} dropdown-label - Accessible name of the toggle. Unset, it is the locale's `moreOptions` ("More options").
+ * @attr {string} locale - Locale id (or a `SplitButtonLocale` object as a property) for the default name; defaults to the page's `lang`, then `en`.
  */
 export class GeSplitButton extends UiElement implements SplitButtonHost {
     static override readonly styles = [UiElement.styles, unsafeCSS(css), unsafeCSS(itemCss)];
@@ -62,6 +64,7 @@ export class GeSplitButton extends UiElement implements SplitButtonHost {
         disabled: { type: Boolean, reflect: true },
         open: { type: Boolean, reflect: true },
         dropdownLabel: { attribute: 'dropdown-label' },
+        locale: {},
         above: { state: true },
     };
 
@@ -72,7 +75,8 @@ export class GeSplitButton extends UiElement implements SplitButtonHost {
     declare size: ButtonSize;
     declare disabled: boolean;
     declare open: boolean;
-    declare dropdownLabel: string;
+    declare dropdownLabel: string | undefined;
+    declare locale: string | SplitButtonLocale | undefined;
     declare above: boolean;
 
     private releaseLayer?: () => void;
@@ -86,7 +90,8 @@ export class GeSplitButton extends UiElement implements SplitButtonHost {
         this.size = 'default';
         this.disabled = false;
         this.open = false;
-        this.dropdownLabel = 'More options';
+        this.dropdownLabel = undefined;
+        this.locale = undefined;
         this.above = false;
         adoptChildren<SplitButtonHost, HTMLElement>(this, SPLIT_BUTTON_REGISTER, () => undefined);
     }
@@ -233,7 +238,7 @@ export class GeSplitButton extends UiElement implements SplitButtonHost {
                 ?disabled=${this.disabled}
                 type="button"
                 aria-haspopup="menu"
-                aria-label=${this.dropdownLabel}
+                aria-label=${this.dropdownLabel ?? resolveSplitButtonLocale(this.locale).moreOptions}
                 aria-expanded=${this.open ? 'true' : 'false'}
                 @click=${this.onToggle}
                 @keydown=${this.onToggleKeydown}

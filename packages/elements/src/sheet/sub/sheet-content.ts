@@ -4,6 +4,7 @@ import { findParent } from '../../shared/compound.js';
 import { ModalFocus } from '../../shared/overlay.js';
 import { DIALOG_REGISTER, type DialogHost } from '../../dialog/dialog.js';
 import css from './sheet-content.css?inline';
+import { resolveCommonLocale, type CommonLocale } from '../../shared/common-locales.js';
 
 export type SheetSide = 'top' | 'bottom' | 'left' | 'right';
 
@@ -20,13 +21,16 @@ export type SheetSide = 'top' | 'bottom' | 'left' | 'right';
  * @attr {'top' | 'bottom' | 'left' | 'right'} side - The edge it slides from. Defaults to right; left and right follow the text direction.
  * @attr {string} heading - Simple-mode title.
  * @attr {string} description - Simple-mode text under the title; only shown when `heading` is set.
- * @attr {string} close-label - Accessible name of the close button. Defaults to "Close".
+ * @attr {string} close-label - Accessible name of the close button. Unset, it is the locale's `close` ("Close").
  * @csspart panel - The panel.
  * @cssprop --density-sheet - Spacing multiplier for the panel's padding; falls back to `--density`.
+ * @attr {string} locale - Locale id, or a `CommonLocale` object as a property, for the close button's default name.
+ *   Defaults to the page's `lang`, then `en`.
  */
 export class GeSheetContent extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static override readonly properties = {
+        locale: {},
         side: { reflect: true },
         heading: {},
         description: {},
@@ -37,18 +41,20 @@ export class GeSheetContent extends UiElement {
     declare side: SheetSide;
     declare heading: string;
     declare description: string;
-    declare closeLabel: string;
+    declare closeLabel: string | undefined;
     declare slottedTitle: string;
     private dialog?: DialogHost;
     private readonly modal = new ModalFocus();
     private wasOpen = false;
+    declare locale: string | CommonLocale | undefined;
 
     constructor() {
         super();
+        this.locale = undefined;
         this.side = 'right';
         this.heading = '';
         this.description = '';
-        this.closeLabel = 'Close';
+        this.closeLabel = undefined;
         this.slottedTitle = '';
     }
 
@@ -73,6 +79,11 @@ export class GeSheetContent extends UiElement {
         else if (!open) this.modal.leave();
     }
 
+    /** The close controls' name: `closeLabel`, else the locale's. */
+    private get resolvedCloseLabel(): string {
+        return this.closeLabel ?? resolveCommonLocale(this.locale).close;
+    }
+
     protected override render() {
         if (!this.dialog?.open) return nothing;
         const label = this.heading || this.slottedTitle;
@@ -81,9 +92,9 @@ export class GeSheetContent extends UiElement {
             <div class="panel" part="panel" data-slot="sheet-content" data-state="open" data-side=${this.side} tabindex="-1">
                 ${this.heading ? this.generatedHeader() : nothing}
                 <slot @slotchange=${this.onSlotChange}></slot>
-                <button type="button" class="close" aria-label=${this.closeLabel} @click=${this.close}>
+                <button type="button" class="close" aria-label=${this.resolvedCloseLabel} @click=${this.close}>
                     <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-                    <span class="sr-only">${this.closeLabel}</span>
+                    <span class="sr-only">${this.resolvedCloseLabel}</span>
                 </button>
             </div>
         </div>`;

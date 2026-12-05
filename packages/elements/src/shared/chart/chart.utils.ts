@@ -352,6 +352,13 @@ export function getChartSummary(
     dataPointCount: number,
     title?: string
 ): string {
-    const base = title ? `${title}. ` : '';
-    return `${base}${chartType} with ${dataPointCount} data point${dataPointCount === 1 ? '' : 's'}.`;
+    return withChartTitle(`${chartType} with ${dataPointCount} data point${dataPointCount === 1 ? '' : 's'}.`, title);
+}
+
+/**
+ * A chart's accessible name: its `title`, when set, before `summary`. A chart with a locale dictionary passes its own
+ * translated summary sentence here instead of calling the English {@link getChartSummary}.
+ */
+export function withChartTitle(summary: string, title?: string | null): string {
+    return title ? `${title}. ${summary}` : summary;
 }

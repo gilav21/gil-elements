@@ -1755,6 +1755,16 @@
       "types": "./dist/data-table/range-chart/define.d.ts",
       "development": "./src/data-table/range-chart/define.ts",
       "default": "./dist/data-table/range-chart/define.js"
+    },
+    "./rich-text-view": {
+      "types": "./dist/rich-text-view/index.d.ts",
+      "development": "./src/rich-text-view/index.ts",
+      "default": "./dist/rich-text-view/index.js"
+    },
+    "./rich-text-view/define": {
+      "types": "./dist/rich-text-view/define.d.ts",
+      "development": "./src/rich-text-view/define.ts",
+      "default": "./dist/rich-text-view/define.js"
     }
   },
   "scripts": {

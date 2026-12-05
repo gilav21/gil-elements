@@ -166,7 +166,7 @@ function fakeHost(config: Record<string, unknown>) {
     const host = {
         config: { columns: COLS, getRowId: getId, enableCellFlash: true, cellFlashDuration: 100, ...config },
         model: { get: () => data },
-        root: { style: { setProperty: vi.fn(), removeProperty: vi.fn() } },
+        root: { style: { setProperty: vi.fn(), removeProperty: vi.fn() }, toggleAttribute: vi.fn(), removeAttribute: vi.fn() },
         disposables: new Disposables(),
         topics: new TopicBus(),
         provide: (key: string, value: unknown) => {

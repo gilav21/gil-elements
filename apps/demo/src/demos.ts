@@ -547,7 +547,7 @@ export const demos: Demo[] = [
             { name: 'variant', type: "'ring' | 'dots' | 'bars' | 'pulse'", default: "'ring'", description: 'Animation style.' },
             { name: 'size', type: "'xs' | 'sm' | 'default' | 'lg' | 'xl' | 'page'", default: "'default'", description: 'Size preset.' },
             { name: 'custom-size', type: 'number', default: 'null', description: 'Ring only: exact px size, overrides `size`.' },
-            { name: 'label', type: 'string', default: "'Loading'", description: 'Accessible name announced for the status.' },
+            { name: 'label', type: 'string', default: "locale ('Loading')", description: 'Accessible name announced for the status. Unset, it comes from the `locale` dictionary (page `lang`, then English).' },
         ],
     },
     {
@@ -978,7 +978,7 @@ document.querySelector('ge-chip-list[disabled]').value = ['Locked', 'Chips'];
             { name: 'size', type: "'sm' | 'md' | 'lg'", default: "'md'", description: 'Star box of 16, 20 or 24px.' },
             { name: 'readonly / disabled', type: 'boolean', default: 'false', description: 'Display only / blocked and dimmed.' },
             { name: 'name', type: 'string', default: '-', description: 'Submitted with the form.' },
-            { name: 'aria-label / rate-label', type: 'string', default: "'Rating' / 'Rate {n} out of {total}'", description: 'Group name and the template for each star name.' },
+            { name: 'aria-label / rate-label', type: 'string', default: "locale ('Rating' / 'Rate {n} out of {total}')", description: 'Group name and the template for each star name; unset, from the `locale` dictionary.' },
             { name: 'rating-change', type: 'event', default: '-', description: 'Fires on a user commit; detail is the new value. Never on hover.' },
         ],
     },
@@ -1464,11 +1464,11 @@ document.querySelector('ge-chip-list[disabled]').value = ['Locked', 'Chips'];
             },
         ],
         api: [
-            { name: 'aria-label', type: 'string', default: "'breadcrumb'", description: 'On ge-breadcrumb: the name of the navigation landmark.' },
+            { name: 'aria-label', type: 'string', default: "locale ('breadcrumb')", description: 'On ge-breadcrumb: the name of the navigation landmark; unset, from its `locale` (page `lang`, then English).' },
             { name: 'list: items', type: 'property', default: '-', description: 'On ge-breadcrumb-list, quick form: { label, href?, isCurrentPage? }[] with separators added for you.' },
             { name: 'list: skeleton / skeleton-count', type: 'boolean / number', default: 'false / 3', description: 'Placeholder crumbs.' },
             { name: 'link: href', type: 'string', default: "'#'", description: 'On ge-breadcrumb-link.' },
-            { name: 'ellipsis: label', type: 'string', default: "'More'", description: 'Screen-reader text for the dots.' },
+            { name: 'ellipsis: label', type: 'string', default: "locale ('More')", description: 'Screen-reader text for the dots; unset, from its `locale`.' },
             { name: 'separator slot', type: 'slot', default: 'chevron', description: 'Project text or an svg to replace the chevron.' },
         ],
     },
@@ -1505,7 +1505,7 @@ document.querySelector('ge-chip-list[disabled]').value = ['Locked', 'Chips'];
             { name: 'current-page / total-pages', type: 'number', default: '0', description: 'Quick form: the page shown (from 1) and how many there are. total-pages of 0 means composed mode.' },
             { name: 'sibling-count', type: 'number', default: '1', description: 'Page numbers kept on each side of the current one.' },
             { name: 'page-change', type: 'event', default: '-', description: 'When the user picks another page; detail is its number. Nothing moves until you set current-page.' },
-            { name: 'previous-label / next-label / more-label / aria-label', type: 'string', default: "'Previous' / 'Next' / 'More pages' / 'pagination'", description: 'Text, since there are no locale tables here yet.' },
+            { name: 'previous-label / next-label / more-label / aria-label', type: 'string', default: "locale ('Previous' / 'Next' / 'More pages' / 'pagination')", description: 'Unset, each comes from the `locale` dictionary (page `lang`, then English). A hand-placed part without its own `locale` reads the one of its parent.' },
             { name: 'link: active / size / disabled', type: 'boolean / string / boolean', default: "false / 'icon' / false", description: 'On ge-pagination-link. size: default, sm, lg or icon.' },
             { name: 'previous, next: label / disabled', type: 'string / boolean', default: '-', description: 'On ge-pagination-previous and ge-pagination-next.' },
         ],
@@ -1692,7 +1692,7 @@ s.canLeave = (from, to) => to < from || new Promise((ok) => setTimeout(() => ok(
             { name: 'open', type: 'boolean', default: 'false', description: 'Whether the dialog is showing. `show()`, `hide()` and `toggle()` also work.' },
             { name: 'open-change', type: 'event', default: '-', description: 'When the user opens or closes it; detail is the new state. Setting `open` yourself does not fire it.' },
             { name: 'content: heading / description', type: 'string', default: "''", description: 'Simple mode header. `heading` rather than `title`, which would show a browser tooltip.' },
-            { name: 'content: close-label', type: 'string', default: "'Close'", description: 'Accessible name of the overlay and close button (no locale tables yet).' },
+            { name: 'content: close-label', type: 'string', default: "locale ('Close')", description: 'Accessible name of the overlay and close button; unset, from the `locale` dictionary.' },
             { name: '--density-dialog', type: 'css', default: '--density', description: 'Spacing multiplier for padding and gaps.' },
         ],
     },
@@ -1734,7 +1734,7 @@ s.canLeave = (from, to) => to < from || new Promise((ok) => setTimeout(() => ok(
             { name: 'open', type: 'boolean', default: 'false', description: 'Whether it is showing. `show()`, `hide()` and `toggle()` also work.' },
             { name: 'open-change', type: 'event', default: '-', description: 'When the user opens or closes it; detail is the new state.' },
             { name: 'content: heading / description', type: 'string', default: "''", description: 'Simple mode header; setting `heading` also generates the footer.' },
-            { name: 'content: action-text / cancel-text', type: 'string', default: "'Continue' / 'Cancel'", description: 'Labels of the generated buttons.' },
+            { name: 'content: action-text / cancel-text', type: 'string', default: "locale ('Continue' / 'Cancel')", description: 'Labels of the generated buttons; unset, from the `locale` dictionary.' },
             { name: 'content: action-click / cancel-click', type: 'event', default: '-', description: 'The generated button was clicked; the dialog closes too. Slotted `ge-alert-dialog-action` and `-cancel` close it as well: listen to `click` on them.' },
             { name: '--density-alert-dialog', type: 'css', default: '--density', description: 'Spacing multiplier for the box padding and gap.' },
         ],
@@ -1790,7 +1790,7 @@ s.canLeave = (from, to) => to < from || new Promise((ok) => setTimeout(() => ok(
             { name: 'open', type: 'boolean', default: 'false', description: 'Whether it is showing. `show()`, `hide()` and `toggle()` also work.' },
             { name: 'open-change', type: 'event', default: '-', description: 'When the user opens or closes it; detail is the new state.' },
             { name: 'content: side', type: "'top' | 'bottom' | 'left' | 'right'", default: "'right'", description: 'Edge it slides from. Left and right follow the text direction.' },
-            { name: 'content: heading / description / close-label', type: 'string', default: "'' / '' / 'Close'", description: 'Simple mode header and the close button name.' },
+            { name: 'content: heading / description / close-label', type: 'string', default: "'' / '' / locale ('Close')", description: 'Simple mode header and the close button name (unset, from the `locale` dictionary).' },
             { name: 'ge-sheet-close', type: 'element', default: '-', description: 'Closes the sheet when clicked; wrap a button of your own.' },
             { name: '--density-sheet', type: 'css', default: '--density', description: 'Spacing multiplier for the panel padding.' },
         ],
@@ -1973,7 +1973,7 @@ document.querySelectorAll('ge-split-button[label]').forEach((s) => { if (!s.item
             { name: 'variant / size', type: 'button variant / size', default: "'default'", description: 'Applied to both halves.' },
             { name: 'disabled', type: 'boolean', default: 'false', description: 'Disables both halves.' },
             { name: 'open', type: 'boolean', default: 'false', description: 'Whether the menu is showing. It opens upward when fewer than 150px remain below.' },
-            { name: 'dropdown-label', type: 'string', default: "'More options'", description: 'Accessible name of the toggle.' },
+            { name: 'dropdown-label', type: 'string', default: "locale ('More options')", description: 'Accessible name of the toggle; unset, from the `locale` dictionary.' },
             { name: 'primary-click', type: 'event', default: '-', description: 'The primary half was clicked; the toggle never fires it.' },
             { name: 'item-click', type: 'event', default: '-', description: 'A row was activated; detail is the item, or `{ label: \'\', value }` for a projected row.' },
         ],
@@ -2141,7 +2141,7 @@ document.getElementById('tp-basic').addEventListener('value-change', (e) => {
             { name: 'with-seconds', type: 'boolean', default: 'false', description: 'Adds a seconds segment.' },
             { name: 'variant', type: "'outline' | 'underline' | 'ghost'", default: "'outline'", description: 'Visual style of the wrapper.' },
             { name: 'disabled / name', type: 'boolean / string', default: '-', description: 'Disables every segment; submits the value with its form (form-associated, resettable).' },
-            { name: 'aria-label', type: 'string', default: "'Time'", description: 'Accessible name of the group.' },
+            { name: 'aria-label', type: 'string', default: "page lang ('Time')", description: 'Accessible name of the group; unset, from the dictionary of the page `lang` (`locale` only formats).' },
             { name: 'value-change', type: 'event', default: '-', description: 'When the user changes the value; detail is the new `HH:mm` (empty while incomplete).' },
         ],
     },
@@ -2912,7 +2912,7 @@ document.getElementById('sel-data').options = ['Apple', 'Banana', 'Blueberry', '
             { name: 'value', type: 'unknown', default: 'undefined', description: 'The selected value. Setting it does not fire events; only a user pick does.' },
             { name: 'default-value', type: 'string', default: 'undefined', description: 'Used while no value is set.' },
             { name: 'name', type: 'string', default: "''", description: 'Field name for forms; the value is submitted as a string.' },
-            { name: 'placeholder', type: 'string', default: "'Select...'", description: 'Shown while nothing is selected.' },
+            { name: 'placeholder', type: 'string', default: "locale ('Select...')", description: 'Shown while nothing is selected; unset, from the `locale` dictionary.' },
             { name: 'position', type: "'item-aligned' | 'popper'", default: "'item-aligned'", description: 'Where the panel opens.' },
             { name: 'disabled', type: 'boolean', default: 'false', description: 'Blocks opening and picking.' },
             { name: 'options / displayWith / value-attribute / disabledWith', type: 'property', default: '-', description: 'Data-driven mode; the select builds its own trigger and rows.' },
@@ -3133,7 +3133,7 @@ document.getElementById('bn-dismiss').addEventListener('dismissed', () => { docu
             { name: 'variant', type: "'info' | 'warning' | 'success' | 'destructive'", default: "'info'", description: 'Colour treatment and announcement urgency.' },
             { name: 'message', type: 'string', default: "''", description: 'Plain-text announcement; ignored when content is projected.' },
             { name: 'dismissible', type: 'boolean', default: 'false', description: 'Shows a close button that hides the banner.' },
-            { name: 'close-label', type: 'string', default: "'Close'", description: 'Accessible name of the close button.' },
+            { name: 'close-label', type: 'string', default: "locale ('Close')", description: 'Accessible name of the close button; unset, from the `locale` dictionary.' },
             { name: 'dismissed', type: 'event', default: '-', description: 'Fires once when the user closes the banner. `dismiss()` does the same from code.' },
         ],
     },
@@ -4251,7 +4251,7 @@ ${SB_TILE('sidebar', ' collapsible="false"', 'collapsible = false')}
             { name: 'ge-speed-dial disabled', type: 'boolean', default: 'false', description: 'Blocks `toggle`, `show` and `showAt`. `hide` still works, and the projected trigger is not dimmed.' },
             { name: 'show() / hide() / toggle() / showAt(x, y)', type: 'method', default: '-', description: '`showAt` takes viewport coordinates, clamps them on screen, and defers opening one task so items jump to the new origin instead of animating across the screen.' },
             { name: 'visible-change / shown / hidden', type: 'event', default: '-', description: '`visible-change` carries the new state on every show and hide (a click outside calls hide, so `false` can repeat). `shown` follows an open; `hidden` follows every hide.' },
-            { name: 'ge-speed-dial-trigger label', type: 'string', default: '\'Toggle speed dial\'', description: 'Accessible name while the wrapper is the button. A projected control (a `ge-button`) stays the one tab stop and carries its own `aria-label`. `::part(base){transform:none}` turns the quarter-turn off.' },
+            { name: 'ge-speed-dial-trigger label', type: 'string', default: "locale ('Toggle speed dial')", description: 'Accessible name while the wrapper is the button. A projected control (a `ge-button`) stays the one tab stop and carries its own `aria-label`. `::part(base){transform:none}` turns the quarter-turn off.' },
             { name: 'ge-speed-dial-menu label', type: 'string', default: '-', description: '`aria-label` of the item group; set it when several dials share a page. Closed, the group is `aria-hidden` and `inert`.' },
             { name: 'ge-speed-dial-item', type: 'element', default: '-', description: 'One action. Its place on the arc and its stagger come from its order in the menu.' },
             { name: 'ge-speed-dial-mask', type: 'element', default: '-', description: 'A dimmed, blurred scrim while open; Enter, Space or a click on it closes the dial.' },
@@ -6711,6 +6711,94 @@ phone.addEventListener('input', () => { document.getElementById('ph1-out').textC
             { name: 'enable-export', type: 'boolean', default: 'false', description: 'Shows Export, which downloads the layout as JSON; Import is always available.' },
             { name: 'save / view-mode-change', type: 'event', default: '-', description: '`detail` is the current `PageData`, or `\'edit\'` / `\'preview\'`.' },
             { name: 'ge-page-renderer: data / components / context', type: 'properties', default: '-', description: 'The read-only counterpart. A binding maps an input name to a dot-path in `context`; a path that resolves overrides the saved value.' },
+        ],
+    },
+    {
+        id: 'rich-text-view',
+        group: 'Display',
+        name: 'Rich text view',
+        tag: 'ge-rich-text-view',
+        description: 'Renders what `ge-rich-text-editor` produced, read-only: author here, render there. The document goes through the editor\'s sanitizer and Markdown parser and carries its typography, so a published page looks like the editing surface did.',
+        examples: [
+            {
+                title: 'Markdown',
+                note: '`value` is Markdown by default, like the editor. Code blocks that name a language are highlighted.',
+                block: true,
+                html: `<ge-rich-text-view id="rtv1" style="max-width:44rem"></ge-rich-text-view>
+<script>document.getElementById('rtv1').value = '# Release notes\\n\\nWe shipped **a read-only renderer** for editor output.\\n\\n- Same sanitizer\\n- Same markdown parser\\n- Same typography\\n\\n- [x] Ported\\n- [ ] Published\\n\\n> Author here, render there.\\n\\n\`\`\`ts\\nconst view = "read-only";\\n\`\`\`';</script>`,
+            },
+            {
+                title: 'HTML, sanitized',
+                note: '`mode="html"` reads `value` as HTML. Scripts, event handlers and `javascript:` links never reach the page.',
+                block: true,
+                html: `<ge-rich-text-view mode="html" style="max-width:44rem" value="<h2>Pricing</h2><p>Plans start at <strong>$9</strong> a month. <a href=&quot;https://example.com&quot;>Compare plans</a>.</p><p><a href=&quot;javascript:alert(1)&quot;>This link lost its href</a><img src=&quot;x&quot; onerror=&quot;alert(1)&quot; alt=&quot;&quot;></p><table><tbody><tr><th>Plan</th><th>Price</th></tr><tr><td>Pro</td><td>$9</td></tr></tbody></table>"></ge-rich-text-view>`,
+            },
+            {
+                title: 'Live preview beside an editor',
+                note: 'Write in the editor; the view renders its `value` on every `value-change`.',
+                block: true,
+                html: `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1rem;max-width:60rem">
+  <ge-rich-text-editor id="rtv3-editor" min-height="12rem"></ge-rich-text-editor>
+  <ge-rich-text-view id="rtv3-view" style="padding:.75rem;border:1px solid var(--border);border-radius:var(--radius)"></ge-rich-text-view>
+</div>
+<script>(() => {
+  const editor = document.getElementById('rtv3-editor');
+  const view = document.getElementById('rtv3-view');
+  editor.addEventListener('value-change', (e) => { view.value = e.detail.value; });
+  editor.value = view.value = '## Draft\\n\\nType here and watch the **preview**.';
+})();</script>`,
+            },
+            {
+                title: 'Remote image policy',
+                note: 'A remote image is a request every reader\'s browser makes. `allowed-image-hosts` limits it; a blocked image keeps its alt and a caption, and fires `image-blocked`.',
+                block: true,
+                html: `<div style="display:grid;gap:1rem;max-width:44rem">
+  <ge-rich-text-view id="rtv4" allowed-image-hosts="cdn.trusted.com"></ge-rich-text-view>
+  <p id="rtv4-out" style="font-size:.875rem;color:var(--muted-foreground)"></p>
+</div>
+<script>(() => {
+  const view = document.getElementById('rtv4');
+  const out = document.getElementById('rtv4-out');
+  view.addEventListener('image-blocked', (e) => { out.textContent = 'Blocked a ' + e.detail.kind + ' from ' + e.detail.host; });
+  view.value = 'Thanks for reading.\\n\\n![Tracking pixel](https://pixel.tracker.example/open.png?id=42)';
+})();</script>`,
+            },
+            {
+                title: 'Sizes and direction',
+                note: '`size` takes the editor\'s presets; `dir` sets the text direction and is inherited from the page when unset.',
+                block: true,
+                html: `<div style="display:grid;gap:1rem;max-width:44rem">
+  <ge-rich-text-view size="sm" value="**Small.** The quick brown fox jumps over the lazy dog."></ge-rich-text-view>
+  <ge-rich-text-view value="**Default.** The quick brown fox jumps over the lazy dog."></ge-rich-text-view>
+  <ge-rich-text-view size="lg" value="**Large.** The quick brown fox jumps over the lazy dog."></ge-rich-text-view>
+  <ge-rich-text-view dir="rtl" value="# הערות שחרור&#10;&#10;הוספנו **מציג לקריאה בלבד** לפלט העורך."></ge-rich-text-view>
+</div>`,
+            },
+            {
+                title: 'Actions, with no editor on the page',
+                note: 'Pass the view as `sanitizer` to `bindRichTextActions` and the `data-action-*` attributes the actions addon saved survive sanitizing; the view renders again with them.',
+                block: true,
+                html: `<ge-rich-text-view id="rtv6" mode="html" style="max-width:44rem"></ge-rich-text-view>
+<p id="rtv6-out" style="margin-top:.5rem;font-size:.875rem;color:var(--muted-foreground)">Nothing happened yet.</p>
+<script>(() => {
+  const view = document.getElementById('rtv6');
+  const out = document.getElementById('rtv6-out');
+  view.value = '<p>Plans start at $9 a month. <span data-action-click="open-pricing" data-action-click-params=\\'{"plan":"pro"}\\' style="text-decoration:underline">See the Pro plan</span>.</p>';
+  globalThis.geBindRichTextActions(view, {
+    sanitizer: view,
+    handlers: { 'open-pricing': (event) => { out.textContent = 'Action fired: open-pricing, plan ' + event.params.plan; } },
+  });
+})();</script>`,
+            },
+        ],
+        api: [
+            { name: 'value / mode', type: "string / 'markdown' | 'html'", default: "'' / 'markdown'", description: 'The document, in the `mode` format: the string the editor emits.' },
+            { name: 'size', type: "'default' | 'sm' | 'lg'", default: "'default'", description: 'Text size preset, the editor\'s values.' },
+            { name: 'dir', type: "'ltr' | 'rtl' | 'auto'", default: '-', description: 'Text direction of the document; unset inherits from the page.' },
+            { name: 'allowed-image-hosts / allowed-link-schemes', type: 'string', default: '-', description: 'Resource policy, as on the editor. A list the view sets wins over a `ge-rich-text-allow` wrapper\'s, never merged.' },
+            { name: 'blocked-image-message / locale', type: 'string', default: '-', description: 'Caption on a refused image (set as text), or the translated default from `locale`.' },
+            { name: 'registerAttributeRules(rules) / sanitizer / contentElement', type: 'API', default: '-', description: 'Widens this view\'s sanitizer and renders again; pass the view as `sanitizer` to `bindRichTextActions`. `contentElement` is the rendered document.' },
+            { name: 'image-blocked', type: 'event', default: '-', description: 'Once per remote image or CSS background the policy refused, with the decision.' },
         ],
     },
 ];

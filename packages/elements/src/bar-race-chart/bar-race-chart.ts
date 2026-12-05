@@ -2,7 +2,7 @@ import { html, nothing, svg, unsafeCSS } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { GeChartBase } from '../shared/chart/chart-base.js';
 import type { ChartDataPoint } from '../shared/chart/chart.types.js';
-import { extent, formatChartValue, getChartColor, getChartSummary } from '../shared/chart/chart.utils.js';
+import { extent, formatChartValue, getChartColor, withChartTitle } from '../shared/chart/chart.utils.js';
 import { linearScale } from '../shared/chart/chart-scale.js';
 import { resolveBarRaceLocale, type BarRaceChartLocale } from './bar-race-chart.locales.js';
 import css from './bar-race-chart.css?inline';
@@ -39,9 +39,10 @@ const rankFrame = (frame: ChartDataPoint[]): ChartDataPoint[] =>
  * @attr {number} max-bars - The top N bars of each frame. Also splits the plot height, so a higher number thins every bar. Defaults to 10.
  * @attr {number} bar-radius - Corner radius of a bar in px. Defaults to 4.
  * @attr {number} bar-gap - Gap between bars in px. Defaults to 4.
- * @attr {string} locale - Locale id for the control labels; follows the page's `lang` when unset.
+ * @attr {string} locale - Locale id for the control labels, the default frame caption and the chart's summary; follows the
+ *   page's `lang` when unset.
  * @prop {ChartDataPoint[][]} frames - One entry per time step, each `{ name, value, color? }[]`.
- * @prop {string[]} frameLabels - A caption per frame (else `Frame N`); the first and last also sit under the slider.
+ * @prop {string[]} frameLabels - A caption per frame (else the locale's `frame`, `Frame N`); the first and last also sit under the slider.
  * @prop {BarRaceChartLocale} locale - May also be a dictionary object.
  * @csspart base - The chart container.
  */
@@ -173,7 +174,7 @@ export class GeBarRaceChart extends GeChartBase {
     }
 
     private get frameLabel(): string {
-        return this.frameLabels[this.frameIndex] ?? `Frame ${this.frameIndex + 1}`;
+        return this.frameLabels[this.frameIndex] ?? resolveBarRaceLocale(this.locale).frame(this.frameIndex + 1);
     }
 
     /** Palette colour per name, in first-appearance order over all frames (each in rank order), or the point's own `color`. */
@@ -274,7 +275,7 @@ export class GeBarRaceChart extends GeChartBase {
                 height="auto"
                 style=${`max-width:${this.svgWidth}px;aspect-ratio:${this.svgWidth} / ${this.height}`}
                 role="img"
-                aria-label=${getChartSummary('Bar race chart', this.frame.length, this.heading)}
+                aria-label=${withChartTitle(t.summary(this.frame.length), this.heading)}
             >
                 <g>${this.plot()}</g>
             </svg>

@@ -3,9 +3,12 @@ import { diffFlashes, flashColumns, type FlashSnapshot, snapshotFlash } from './
 import { type DataTableCoreHost, ownElements } from './data-table-host.js';
 import type { FormattingService } from './data-table-providers.js';
 import type { CellFlashDirection } from './data-table.types.js';
+import { motionScale } from '../shared/motion.js';
 
 /** The custom property the flash animation reads its duration from (data-table-drag.css), so `cell-flash-duration` and the animation agree. */
 const FLASH_MS = '--ge-dt-flash-ms';
+/** Set on the table while `--motion` is 0 (the OS asks for reduced motion, or the page set it): a flashing cell shows a static tint, no fade. */
+const FLASH_STATIC = 'data-flash-static';
 /** `cell-flash-duration` when it is unusable (not a finite number, or negative: `cell-flash-duration="abc"`): Angular's default. */
 const DEFAULT_FLASH_MS = 500;
 /** The flash duration in ms: the configured one when it is a finite, non-negative number, else the default. */
@@ -90,7 +93,10 @@ export class FormattingController<T> {
 
     private start(changes: ReturnType<typeof diffFlashes>, durationMs: number): void {
         if (changes.size === 0) return;
-        const until = performance.now() + flashMs(durationMs);
+        // The fade lasts the duration times `--motion`. At 0 nothing would be seen: the cell keeps a static tint (data-table-drag.css) for the unscaled duration.
+        const motion = tableMotion(this.host.root);
+        this.host.root.toggleAttribute(FLASH_STATIC, motion === 0);
+        const until = performance.now() + flashMs(durationMs) * (motion === 0 ? 1 : motion);
         const again: [rowId: string, key: string][] = [];
         for (const [rowId, cells] of changes) {
             let held = this.flashes.get(rowId);
@@ -164,5 +170,17 @@ export class FormattingController<T> {
             this.host.root.style.removeProperty(FLASH_MS);
             this.writtenMs = null;
         }
+        this.host.root.removeAttribute(FLASH_STATIC);
     }
+}
+
+/**
+ * The `--motion` the table's own styles see: 0 when the OS asks for reduced motion, else the token computed on the table (a page may set it on a
+ * subtree), 1 when unset. The flash animation's CSS duration is multiplied by the same token, so the timer that ends the flash agrees with it.
+ */
+function tableMotion(table: HTMLElement): number {
+    if (typeof globalThis.getComputedStyle !== 'function') return motionScale();
+    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 0;
+    const token = Number.parseFloat(globalThis.getComputedStyle(table).getPropertyValue('--motion'));
+    return Number.isFinite(token) ? Math.max(0, token) : 1;
 }

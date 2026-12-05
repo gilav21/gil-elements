@@ -6,8 +6,8 @@ import {
     type ShortcutCatalogItem,
     type ShortcutOverrideSchema,
 } from '../shared/shortcut-bindings.js';
-import { COMMON_LOCALES } from '../shared/common-locales.js';
-import { interpolate, resolveShortcutBindingsDialogLocale, type ShortcutBindingsDialogLocale } from './shortcut-bindings-dialog.locales.js';
+import { resolveShortcutBindingsDialogLocale, type ResolvedShortcutBindingsDialogLocale, type ShortcutBindingsDialogLocale } from './shortcut-bindings-dialog.locales.js';
+import { interpolate } from '../shared/interpolate.js';
 import css from './shortcut-bindings-dialog.css?inline';
 
 interface DialogInstance {
@@ -30,7 +30,6 @@ interface DialogGroup {
 /** On unless the attribute says `false`, because a bare boolean attribute cannot default to true. */
 const defaultTrue = { fromAttribute: (attribute: string | null): boolean => attribute !== 'false' };
 const stop = (event: Event): void => event.stopPropagation();
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 const instanceNumber = (componentId: string): number => {
     const match = /-(\d+)$/.exec(componentId);
     return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
@@ -107,7 +106,7 @@ export class GeShortcutBindingsDialog extends UiElement {
 
     // ---- state the template reads ----------------------------------------------------------------------
 
-    private get text(): ShortcutBindingsDialogLocale {
+    private get text(): ResolvedShortcutBindingsDialogLocale {
         return resolveShortcutBindingsDialogLocale(this.locale);
     }
 
@@ -285,33 +284,33 @@ export class GeShortcutBindingsDialog extends UiElement {
         const groups = this.groupedBindings();
         const conflicts = this.conflictingActions();
         return html`<ge-dialog .open=${this.open} @open-change=${this.onOpenChange}>
-            <ge-dialog-content close-label=${COMMON_LOCALES.en.close} dir=${t.rtl ? 'rtl' : nothing}>
+            <ge-dialog-content locale=${t.code || nothing} dir=${t.rtl ? 'rtl' : nothing}>
                 <ge-dialog-header class="header">
-                    <ge-dialog-title>Keyboard Shortcuts</ge-dialog-title>
-                    <ge-dialog-description>Browse available shortcuts and rebind actions for this app.</ge-dialog-description>
+                    <ge-dialog-title>${t.title}</ge-dialog-title>
+                    <ge-dialog-description>${t.description}</ge-dialog-description>
                     <div class="search-row">
                         <input type="text" class="search" aria-label=${t.searchPlaceholder} .value=${this.search} placeholder=${t.searchPlaceholder} @input=${this.onSearchInput} />
                     </div>
                     ${this.allowSaveMapping
-                        ? html`<div class="save-row"><ge-button size="sm" variant="secondary" @click=${() => this.save()}>Save Changes</ge-button></div>`
+                        ? html`<div class="save-row"><ge-button size="sm" variant="secondary" @click=${() => this.save()}>${t.saveChanges}</ge-button></div>`
                         : nothing}
                 </ge-dialog-header>
                 <ge-scroll-area class="scroll">
                     <div class="body">
                         <ge-accordion class="groups" type="multiple">${groups.map((group) => this.renderGroup(group, conflicts, t))}</ge-accordion>
-                        ${groups.length === 0 ? html`<div class="empty">No shortcuts matched your search.</div>` : nothing}
+                        ${groups.length === 0 ? html`<div class="empty">${t.noMatches}</div>` : nothing}
                     </div>
                 </ge-scroll-area>
             </ge-dialog-content>
         </ge-dialog>`;
     }
 
-    private renderGroup(group: DialogGroup, conflicts: Set<string>, t: ShortcutBindingsDialogLocale): TemplateResult {
+    private renderGroup(group: DialogGroup, conflicts: Set<string>, t: ResolvedShortcutBindingsDialogLocale): TemplateResult {
         return html`<ge-accordion-item class="group" data-group=${group.componentName} value=${this.groupValue(group.componentName)}>
             <ge-accordion-trigger class="group-trigger">
                 <div class="group-heading">
                     <h3>${group.componentName}</h3>
-                    <p>${`${plural(group.activeBindings, 'active action')} / ${group.bindings.length} total`}</p>
+                    <p>${interpolate(t.activeActions, { active: group.activeBindings, total: group.bindings.length })}</p>
                 </div>
             </ge-accordion-trigger>
             <ge-accordion-content class="group-content">
@@ -320,7 +319,7 @@ export class GeShortcutBindingsDialog extends UiElement {
         </ge-accordion-item>`;
     }
 
-    private renderBinding(binding: DialogBinding, conflicts: Set<string>, t: ShortcutBindingsDialogLocale): TemplateResult {
+    private renderBinding(binding: DialogBinding, conflicts: Set<string>, t: ResolvedShortcutBindingsDialogLocale): TemplateResult {
         const key = this.captureComponentKey(binding.actionId, binding.componentName);
         const armed = this.capturing === key;
         return html`<ge-accordion-item class="action" value=${this.actionValue(binding.actionId, binding.componentName)}>
@@ -332,8 +331,8 @@ export class GeShortcutBindingsDialog extends UiElement {
                             ${binding.category ? html`<ge-badge variant="secondary">${binding.category}</ge-badge>` : nothing}
                             ${conflicts.has(binding.actionId) ? html`<ge-badge variant="destructive">${t.conflict}</ge-badge>` : nothing}
                         </div>
-                        <p class="meta"><span class="strong">Action:</span>${` ${binding.actionId}`}</p>
-                        <p class="meta">${plural(binding.instances.length, 'active instance')}</p>
+                        <p class="meta"><span class="strong">${t.actionLabel}</span>${` ${binding.actionId}`}</p>
+                        <p class="meta">${interpolate(t.activeInstances, { count: binding.instances.length })}</p>
                     </div>
                     <div class="controls" tabindex="-1" @click=${stop} @keydown=${stop}>
                         <button
@@ -343,14 +342,14 @@ export class GeShortcutBindingsDialog extends UiElement {
                             aria-label=${interpolate(t.rebindAllInstances, { binding: binding.description })}
                             @click=${(event: Event) => this.startCapture(key, event)}
                             @keydown=${(event: KeyboardEvent) => this.capture(event, key, (shortcut) => shortcutBindings.setShortcutOverrideForAllInstances(binding.actionId, shortcut, binding.componentName))}
-                        >${armed ? 'Press keys...' : `All: ${this.format(binding.effectiveShortcut)}`}</button>
+                        >${armed ? t.pressKeys : `${t.allPrefix} ${this.format(binding.effectiveShortcut)}`}</button>
                         <ge-button
                             class="reset"
                             variant="ghost"
                             size="sm"
                             ?disabled=${!shortcutBindings.hasShortcutOverrideForAllInstances(binding.actionId, binding.componentName)}
                             @click=${() => this.resetComponent(binding)}
-                        >Reset all</ge-button>
+                        >${t.resetAll}</ge-button>
                     </div>
                 </div>
             </ge-accordion-trigger>
@@ -360,36 +359,37 @@ export class GeShortcutBindingsDialog extends UiElement {
 
     private renderInstances(binding: DialogBinding): TemplateResult {
         if (binding.instances.length === 0) {
-            return html`<div class="no-instances">No active instances. Use the "All" control to define the shared shortcut for future instances.</div>`;
+            return html`<div class="no-instances">${this.text.noInstances}</div>`;
         }
         return html`<div class="instances">${binding.instances.map((instance) => this.renderInstance(binding, instance))}</div>`;
     }
 
     private renderInstance(binding: DialogBinding, instance: DialogInstance): TemplateResult {
+        const t = this.text;
         const key = this.captureInstanceKey(binding.actionId, instance.componentId);
         const armed = this.capturing === key;
         return html`<div class="instance">
             <div class="instance-row">
                 <div class="instance-info">
                     <p class="instance-name">${instance.displayName}</p>
-                    <p class="instance-default">${`Default: ${this.format(instance.defaultShortcut)}`}</p>
+                    <p class="instance-default">${`${t.defaultPrefix} ${this.format(instance.defaultShortcut)}`}</p>
                 </div>
                 <div class="instance-controls">
                     <button
                         type="button"
                         class="capture"
                         ?data-armed=${armed}
-                        aria-label=${interpolate(this.text.rebindInstance, { name: instance.displayName, binding: binding.description })}
+                        aria-label=${interpolate(t.rebindInstance, { name: instance.displayName, binding: binding.description })}
                         @click=${(event: Event) => this.startCapture(key, event)}
                         @keydown=${(event: KeyboardEvent) => this.capture(event, key, (shortcut) => shortcutBindings.setShortcutOverrideForInstance(binding.actionId, shortcut, instance.componentId))}
-                    >${armed ? 'Press keys...' : this.format(instance.effectiveShortcut)}</button>
+                    >${armed ? t.pressKeys : this.format(instance.effectiveShortcut)}</button>
                     <ge-button
                         class="reset"
                         variant="ghost"
                         size="sm"
                         ?disabled=${!shortcutBindings.hasShortcutOverrideForInstance(binding.actionId, instance.componentId)}
                         @click=${() => this.resetInstance(binding, instance)}
-                    >Reset</ge-button>
+                    >${t.reset}</ge-button>
                 </div>
             </div>
         </div>`;

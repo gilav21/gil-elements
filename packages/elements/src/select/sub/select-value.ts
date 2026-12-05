@@ -3,6 +3,7 @@ import { UiElement } from '@gilav21/elements-base';
 import { findParent } from '../../shared/compound.js';
 import { SELECT_REGISTER, type SelectHost } from '../select.js';
 import css from './select-value.css?inline';
+import { resolveCommonLocale } from '../../shared/common-locales.js';
 
 /**
  * The text inside the trigger: the selected value, or the placeholder while nothing is selected.
@@ -43,7 +44,7 @@ export class GeSelectValue extends UiElement {
     protected override render() {
         const text = this.select?.shownText;
         if (text === undefined) {
-            return html`<span class="placeholder">${this.placeholder ?? this.select?.resolvedPlaceholder ?? 'Select...'}</span>`;
+            return html`<span class="placeholder">${this.placeholder ?? this.select?.resolvedPlaceholder ?? resolveCommonLocale().selectPlaceholder}</span>`;
         }
         return html`${this.displayValue ?? text}`;
     }

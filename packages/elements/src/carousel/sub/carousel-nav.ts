@@ -1,8 +1,8 @@
 import { css, html, svg } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import { findParent } from '../../shared/compound.js';
-import { resolveCommonLocale } from '../../shared/common-locales.js';
 import { CAROUSEL_REGISTER, type CarouselHost } from '../carousel.js';
+import { resolveCarouselLocale, type CarouselLocale } from '../carousel.locales.js';
 
 export const NAV_STYLES = css`
     :host {
@@ -84,7 +84,8 @@ export const NAV_STYLES = css`
 export abstract class GeCarouselNav extends UiElement {
     static override readonly styles = [UiElement.styles, NAV_STYLES];
     static override readonly properties = { locale: {} };
-    declare locale: string | null;
+    /** Locale id or `CarouselLocale` for the button's name; unset, the carousel's `locale`. */
+    declare locale: string | CarouselLocale | null;
     protected abstract readonly side: 'start' | 'end';
     private host?: CarouselHost;
 
@@ -113,7 +114,7 @@ export abstract class GeCarouselNav extends UiElement {
         // The button stays on its physical side, so in a right-to-left page the left one goes forward.
         const forward = this.side === 'end' !== (host.orientation === 'horizontal' && host.rtl);
         const enabled = forward ? host.canScrollNext : host.canScrollPrev;
-        const text = resolveCommonLocale(this.locale);
+        const text = resolveCarouselLocale(this.locale ?? host.locale);
         const label = this.side === 'start' ? text.previousSlide : text.nextSlide;
         const path = this.side === 'start' ? svg`<path d="m15 18-6-6 6-6" />` : svg`<path d="m9 18 6-6-6-6" />`;
         return html`<button

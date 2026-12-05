@@ -154,3 +154,4 @@ import '../packages/elements/src/data-table/define.js';
 import '../packages/elements/src/data-table/lazy/filter-builder.js';
 // wave7 A: the context-menu addon (registers `addons="context-menu"`); see the `data-row-actions` hook in run.mjs.
 import '../packages/elements/src/data-table/addons/context-menu/define.js';
+import '../packages/elements/src/rich-text-view/define.js';

@@ -3,6 +3,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { live } from 'lit/directives/live.js';
 import { UiElement } from '@gilav21/elements-base';
 import css from './duration-input.css?inline';
+import { resolveDurationInputLocale } from './duration-input.locales.js';
 import { LEADING_WIDTH, SEGMENT_WIDTH, fromParts, segmentMax, segmentText, toParts, type DurationParts, type DurationUnit } from './duration-input.format.js';
 
 export type DurationInputVariant = 'outline' | 'underline' | 'ghost';
@@ -48,7 +49,8 @@ function boxWidth(text: string, placeholder: string): number {
  * @attr {'outline' | 'underline' | 'ghost'} variant - Border treatment. Defaults to `outline`.
  * @attr {boolean} disabled - Blocks editing and dims the group.
  * @attr {string} name - Field name; with it the value in seconds is submitted with the surrounding form.
- * @attr {string} aria-label - Accessible name of the group. Defaults to `Duration`.
+ * @attr {string} aria-label - Accessible name of the group. Unset, it is `duration` ("Duration") in the page's language (its `lang`,
+ *   then English), not the formatting `locale`.
  * @cssprop --density-input - Height and padding multiplier; falls back to `--density`.
  */
 export class GeDurationInput extends UiElement {
@@ -95,7 +97,7 @@ export class GeDurationInput extends UiElement {
         this.variant = 'outline';
         this.disabled = false;
         this.name = '';
-        this.ariaLabel = 'Duration';
+        this.ariaLabel = null;
         this.fieldsetDisabled = false;
         this.internals = this.attachInternals?.();
     }
@@ -161,7 +163,7 @@ export class GeDurationInput extends UiElement {
         return html`<fieldset
             data-slot="duration-input"
             data-variant=${this.variant}
-            aria-label=${this.ariaLabel ?? nothing}
+            aria-label=${this.ariaLabel ?? resolveDurationInputLocale().duration}
             aria-describedby=${this.valueTextId}
             aria-disabled=${this.isDisabled ? 'true' : nothing}
             @focusin=${this.onFocusin}

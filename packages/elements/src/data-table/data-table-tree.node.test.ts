@@ -64,6 +64,19 @@ describe('buildTreeFromFlat', () => {
         walk(build(rows));
         expect(seen.sort()).toEqual(['a', 'b', 'c', 'd', 'e']);
     });
+    it('orphans surface at the root in list order, a cycle breaks at its first row (Angular #271)', () => {
+        const rows: Node[] = [
+            { id: 'a', parentId: 'c', name: '' },
+            { id: 'b', parentId: 'a', name: '' },
+            { id: 'c', parentId: 'b', name: '' },
+            { id: 'd', parentId: 'gone', name: '' },
+            { id: 'd1', parentId: 'd', name: '' },
+            { id: 'e', parentId: 'e', name: '' },
+            { id: 'r', parentId: null, name: '' },
+        ];
+        const nested = (list: Node[]): string[] => list.map((r) => (r.children ? `${r.id}(${nested(r.children).join(',')})` : r.id));
+        expect(nested(build(rows))).toEqual(['d(d1)', 'r', 'a(b(c))', 'e']);
+    });
     it('does not mutate its input', () => {
         const copy = JSON.stringify(flat);
         build(flat);

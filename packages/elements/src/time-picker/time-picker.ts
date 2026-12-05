@@ -2,6 +2,7 @@ import { html, nothing, unsafeCSS, type PropertyValues } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { UiElement } from '@gilav21/elements-base';
 import css from './time-picker.css?inline';
+import { resolveTimePickerLocale } from './time-picker.locales.js';
 import {
     dayPeriodFor,
     displayHour,
@@ -56,7 +57,8 @@ function stepFor(key: string): number {
  * @attr {boolean} disabled - Disables every segment.
  * @attr {'outline' | 'underline' | 'ghost'} variant - Visual style of the wrapper. Defaults to `outline`.
  * @attr {string} name - Field name; with it the value is submitted with the surrounding form.
- * @attr {string} aria-label - Accessible name of the group of segments. Defaults to `Time`.
+ * @attr {string} aria-label - Accessible name of the group of segments. Unset, it is `time` ("Time") in the page's language (its `lang`,
+ *   then English), not the formatting `locale`: a field written the German way in an English page is still named in English.
  */
 export class GeTimePicker extends UiElement {
     static readonly formAssociated = true;
@@ -293,7 +295,7 @@ export class GeTimePicker extends UiElement {
             dir="ltr"
             data-variant=${this.variant}
             data-locale=${this.resolvedLocale}
-            aria-label=${this.ariaLabel ?? 'Time'}
+            aria-label=${this.ariaLabel ?? resolveTimePickerLocale().time}
             aria-describedby="value-text"
             aria-disabled=${this.isDisabled ? 'true' : nothing}
         >

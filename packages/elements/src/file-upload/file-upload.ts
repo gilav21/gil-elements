@@ -2,7 +2,7 @@ import { html, nothing, unsafeCSS, type TemplateResult } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import { onPointerDrag } from '../shared/touch.js';
 import css from './file-upload.css?inline';
-import { resolveFileUploadLocale, type FileUploadLocale } from './file-upload.locales.js';
+import { FILE_UPLOAD_LOCALE_EN, resolveFileUploadLocale, type FileUploadLocale } from './file-upload.locales.js';
 import {
     clampCropRect,
     collectDroppedFiles,
@@ -253,7 +253,7 @@ export class GeFileUpload extends UiElement {
     }
 
     private tooManyFilesMessage(cap: number | null): string {
-        return interpolate(this.t.tooManyFiles ?? 'Maximum of {count} files allowed', { count: cap ?? 0 });
+        return interpolate(this.t.tooManyFiles ?? FILE_UPLOAD_LOCALE_EN.tooManyFiles, { count: cap ?? 0 });
     }
 
     private isAccepted(file: File, accept: string): boolean {
@@ -370,7 +370,7 @@ export class GeFileUpload extends UiElement {
         } catch {
             this.closeCropPanel();
             this.enqueue(original);
-            this.emit('file-error', { file: original, error: this.t.cropFailed ?? 'Could not crop this image' });
+            this.emit('file-error', { file: original, error: this.t.cropFailed ?? FILE_UPLOAD_LOCALE_EN.cropFailed });
         } finally {
             this.isCropping = false;
             this.emit('files-change', this.queue);
@@ -512,7 +512,7 @@ export class GeFileUpload extends UiElement {
     }
 
     private renderCrop(t: FileUploadLocale): TemplateResult {
-        const title = t.cropTitle ?? 'Crop image';
+        const title = t.cropTitle ?? FILE_UPLOAD_LOCALE_EN.cropTitle;
         const remaining = this.cropQueue.length;
         const { width, height } = this.cropNatural;
         const rect = this.cropRect;
@@ -538,7 +538,7 @@ export class GeFileUpload extends UiElement {
                               type="button"
                               class="move"
                               data-slot="file-upload-crop-move"
-                              aria-label=${t.cropRegion ?? 'Crop region'}
+                              aria-label=${t.cropRegion ?? FILE_UPLOAD_LOCALE_EN.cropRegion}
                               @mousedown=${(event: MouseEvent) => this.startCropMove(event, this.frame())}
                               @touchstart=${(event: TouchEvent) => this.startCropMove(event, this.frame())}
                               @keydown=${this.onCropKeydown}
@@ -547,7 +547,7 @@ export class GeFileUpload extends UiElement {
                               type="button"
                               class="handle"
                               data-slot="file-upload-crop-handle"
-                              aria-label=${t.cropResizeHandle ?? 'Resize crop'}
+                              aria-label=${t.cropResizeHandle ?? FILE_UPLOAD_LOCALE_EN.cropResizeHandle}
                               @mousedown=${(event: MouseEvent) => this.startCropResize(event, this.frame())}
                               @touchstart=${(event: TouchEvent) => this.startCropResize(event, this.frame())}
                               @keydown=${this.onCropKeydown}
@@ -556,9 +556,9 @@ export class GeFileUpload extends UiElement {
                     : nothing}
             </div>
             <div class="crop-actions">
-                <ge-button type="button" variant="ghost" @click=${() => this.cancelCrop()}>${t.cropCancel ?? 'Cancel'}</ge-button>
-                <ge-button type="button" variant="outline" @click=${() => this.skipCrop()}>${t.cropSkip ?? 'Skip'}</ge-button>
-                <ge-button type="button" ?disabled=${this.isCropping} @click=${() => this.applyCrop()}>${t.cropApply ?? 'Apply'}</ge-button>
+                <ge-button type="button" variant="ghost" @click=${() => this.cancelCrop()}>${t.cropCancel ?? FILE_UPLOAD_LOCALE_EN.cropCancel}</ge-button>
+                <ge-button type="button" variant="outline" @click=${() => this.skipCrop()}>${t.cropSkip ?? FILE_UPLOAD_LOCALE_EN.cropSkip}</ge-button>
+                <ge-button type="button" ?disabled=${this.isCropping} @click=${() => this.applyCrop()}>${t.cropApply ?? FILE_UPLOAD_LOCALE_EN.cropApply}</ge-button>
             </div>
         </section>`;
     }

@@ -1,11 +1,13 @@
 import { html, nothing, svg, unsafeCSS } from 'lit';
 import { GeChartBase, defaultTrue } from '../shared/chart/chart-base.js';
 import type { ChartClickEvent, WaterfallBar } from '../shared/chart/chart.types.js';
-import { extent, formatChartValue, getChartSummary } from '../shared/chart/chart.utils.js';
+import { extent, formatChartValue, withChartTitle } from '../shared/chart/chart.utils.js';
 import { bandScale, linearScale, niceDomain } from '../shared/chart/chart-scale.js';
 import { nearestPointX, pointerToSvg } from '../shared/chart/chart-interaction.js';
 import type { ChartTooltipRow } from '../chart-tooltip/index.js';
 import css from './waterfall-chart.css?inline';
+import { resolveWaterfallChartLocale, type WaterfallChartLocale } from './waterfall-chart.locales.js';
+import { interpolate } from '../shared/interpolate.js';
 
 interface Level {
     from: number;
@@ -43,10 +45,13 @@ const PAD_EDGE = 12;
  * @attr {number} bar-radius - Corner radius of a bar in px. Defaults to 2.
  * @prop {WaterfallBar[]} data - One bar per entry: `{ name, value, type?: 'total', color? }`.
  * @csspart base - The chart container.
+ * @attr {string} locale - Locale id, or a `WaterfallChartLocale` object as a property, for the chart's summary and each bar's name.
+ *   Defaults to the page's `lang`, then `en`.
  */
 export class GeWaterfallChart extends GeChartBase {
     static override readonly styles = [GeChartBase.styles, unsafeCSS(css)];
     static override readonly properties = {
+        locale: {},
         ...GeChartBase.properties,
         data: { attribute: false },
         showConnectors: { converter: defaultTrue, attribute: 'show-connectors' },
@@ -68,9 +73,11 @@ export class GeWaterfallChart extends GeChartBase {
     declare totalColor: string;
     declare barRadius: number;
     declare tooltipPos: { x: number; y: number };
+    declare locale: string | WaterfallChartLocale | undefined;
 
     constructor() {
         super();
+        this.locale = undefined;
         this.data = [];
         this.showConnectors = true;
         this.showValues = false;
@@ -172,10 +179,15 @@ export class GeWaterfallChart extends GeChartBase {
         });
     }
 
+    /** The dictionary the `locale` setting means. */
+    private get t(): WaterfallChartLocale {
+        return resolveWaterfallChartLocale(this.locale);
+    }
+
     private bar(bar: Placed, i: number) {
         const hover = this.hoverIndex;
         return svg`<rect class="bar" data-slot="waterfall-bar" x=${bar.x} y=${bar.y} width=${bar.width} height=${bar.height} rx=${this.barRadius} fill=${bar.color}
-                fill-opacity=${hover === null || hover === i ? 1 : 0.6} tabindex="0" role="button" aria-label=${`${bar.name}: ${bar.value} (total ${bar.toLevel})`}
+                fill-opacity=${hover === null || hover === i ? 1 : 0.6} tabindex="0" role="button" aria-label=${interpolate(this.t.barLabel, { name: bar.name, value: bar.value, total: bar.toLevel })}
                 @click=${() => this.activate(i)}
                 @keydown=${(event: KeyboardEvent) => event.key === 'Enter' && this.activate(i)} />
             ${this.showValues ? svg`<text class="value" x=${bar.centreX} y=${bar.y - 4} text-anchor="middle">${bar.value}</text>` : nothing}
@@ -188,7 +200,7 @@ export class GeWaterfallChart extends GeChartBase {
         const ticks = ys.ticks(5).map((value) => ({ value, y: ys.scale(value) }));
         const hover = this.hoverIndex;
         const tooltipHeading = hover === null ? undefined : this.data[hover]?.name;
-        return html`<div part="base" class="base" data-slot="waterfall-chart" role="group" aria-label=${getChartSummary('Waterfall chart', this.data.length, this.heading)}>
+        return html`<div part="base" class="base" data-slot="waterfall-chart" role="group" aria-label=${withChartTitle(this.t.summary(this.data.length), this.heading)}>
             <svg
                 viewBox=${`0 0 ${this.svgWidth} ${this.height}`}
                 width="100%"

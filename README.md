@@ -43,6 +43,17 @@ Importing a class (`@gilav21/elements/badge`) never registers a tag; importing `
 - **Locales are opt-in modules.** Import `@gilav21/elements/rich-text-editor/locales/he` (also `ar de fr es ja zh ru pt`), then set `locale="he"`; `dir` follows. Every addon carries its own translations.
 - **Events:** `value-change`, `word-count-change`, `history-change`, `image-blocked`, `custom-toolbar-action`, plus native `input`, `change`, `focus`, `blur`. Addons add `emoji-insert`, `history-restore`, `ai-request`, `ai-result`, `ai-error`, `image-upload-start`, `image-upload-complete`, `image-upload-error`, `file-import-start`, `file-import-complete`, `file-import-error`, `action-attached`, `action-removed`, `font-family-select`, `font-size-select`, `link-remove`. Rendered content saved with actions comes alive with `bindRichTextActions(container, { handlers })` from `.../rich-text-editor/addons/actions`.
 
+## Rich text view
+
+`ge-rich-text-view` renders what the editor produced, read-only: the same sanitizer, Markdown parser and content typography, so a published document looks like the editing surface. Like the editor's editable, the rendered document is a light-DOM child (`[data-slot="rich-text-view"]`).
+
+```html
+<script type="module">import '@gilav21/elements/rich-text-view/define';</script>
+<ge-rich-text-view mode="html" size="lg" allowed-image-hosts="cdn.example.com"></ge-rich-text-view>
+```
+
+Attributes: `value`, `mode` (`markdown` by default), `size`, `dir`, `allowed-image-hosts`, `allowed-link-schemes`, `blocked-image-message`, `locale`. Event: `image-blocked`. Content saved with actions works with `bindRichTextActions(viewOrAncestor, { handlers, sanitizer: view })`.
+
 ## Develop
 
 ```bash
@@ -67,6 +78,7 @@ Rules that keep this library coherent:
 - **Avatar watches a plain `<img>`.** There are no `avatar-image` or `avatar-fallback` sub-elements: slot your own `<img>` and a `fallback` slot, and the avatar follows the image's load and error events.
 - **Joined buttons read CSS variables.** A `ge-button`'s box is inside its own shadow root, out of reach of `::slotted()`, so `ge-button-group` sets `--ge-join-*` custom properties on its items and the button reads them. A plain `<button>` is not joined, because a page's own styles on it would win over anything the group says from its shadow root.
 - **`ge-button` is form-associated** (`ElementInternals`): `type="submit"` and `type="reset"` act on the surrounding form. It does not contribute `name`/`value` to form data.
+- **`ge-rich-text-view` has no `class` input and no directives.** Angular merges `class` onto the content element; here the content is a light-DOM child, so style `ge-rich-text-view > [data-slot='rich-text-view']` (or the host) from the page. `[uiRichTextActions]` becomes `bindRichTextActions(view or an ancestor, { handlers, sanitizer: view })`: the view re-renders when the rules are added and again when they are released, and the action events carry no `locale`. `[uiRichTextAllow]` becomes a `ge-rich-text-allow` wrapper element with an `allow` property, as for the editor; the view re-judges its document when the wrapper fires `change`. `dir` is the host's own attribute, mirrored onto the content element.
 - **A `ge-button` draws no box of its own** (like the Angular one, its host is `display: contents`), so margins, `slot` placement and grid or flex item properties go on a wrapper element.
 
 ## Licence

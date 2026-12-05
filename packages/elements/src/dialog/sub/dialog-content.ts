@@ -4,6 +4,7 @@ import { findParent } from '../../shared/compound.js';
 import { ModalFocus } from '../../shared/overlay.js';
 import { DIALOG_REGISTER, type DialogHost } from '../dialog.js';
 import css from './dialog-content.css?inline';
+import { resolveCommonLocale, type CommonLocale } from '../../shared/common-locales.js';
 
 /**
  * The dialog box. It draws nothing until the dialog is open.
@@ -19,13 +20,16 @@ import css from './dialog-content.css?inline';
  * @slot - The body: header, text, forms, footer.
  * @attr {string} heading - Simple-mode title.
  * @attr {string} description - Simple-mode text under the title; only shown when `heading` is set.
- * @attr {string} close-label - Accessible name of the overlay and of the close button. Defaults to "Close".
+ * @attr {string} close-label - Accessible name of the overlay and of the close button. Unset, it is the locale's `close` ("Close").
  * @csspart panel - The box.
  * @cssprop --density-dialog - Spacing multiplier for this component; falls back to `--density`.
+ * @attr {string} locale - Locale id, or a `CommonLocale` object as a property, for the overlay's and close button's default name.
+ *   Defaults to the page's `lang`, then `en`.
  */
 export class GeDialogContent extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static override readonly properties = {
+        locale: {},
         heading: {},
         description: {},
         closeLabel: { attribute: 'close-label' },
@@ -34,17 +38,19 @@ export class GeDialogContent extends UiElement {
 
     declare heading: string;
     declare description: string;
-    declare closeLabel: string;
+    declare closeLabel: string | undefined;
     declare slottedTitle: string;
     private dialog?: DialogHost;
     private readonly modal = new ModalFocus();
     private wasOpen = false;
+    declare locale: string | CommonLocale | undefined;
 
     constructor() {
         super();
+        this.locale = undefined;
         this.heading = '';
         this.description = '';
-        this.closeLabel = 'Close';
+        this.closeLabel = undefined;
         this.slottedTitle = '';
     }
 
@@ -69,11 +75,16 @@ export class GeDialogContent extends UiElement {
         else if (!open) this.modal.leave();
     }
 
+    /** The close controls' name: `closeLabel`, else the locale's. */
+    private get resolvedCloseLabel(): string {
+        return this.closeLabel ?? resolveCommonLocale(this.locale).close;
+    }
+
     protected override render() {
         if (!this.dialog?.open) return nothing;
         const label = this.heading || this.slottedTitle;
         return html`<div class="root" data-slot="dialog">
-            <button type="button" class="overlay" tabindex="-1" data-slot="dialog-overlay" aria-label=${this.closeLabel} @click=${this.close}></button>
+            <button type="button" class="overlay" tabindex="-1" data-slot="dialog-overlay" aria-label=${this.resolvedCloseLabel} @click=${this.close}></button>
             <div
                 class="panel"
                 part="panel"
@@ -86,9 +97,9 @@ export class GeDialogContent extends UiElement {
             >
                 ${this.heading ? this.generatedHeader() : nothing}
                 <slot @slotchange=${this.onSlotChange}></slot>
-                <button type="button" class="close" aria-label=${this.closeLabel} @click=${this.close}>
+                <button type="button" class="close" aria-label=${this.resolvedCloseLabel} @click=${this.close}>
                     <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-                    <span class="sr-only">${this.closeLabel}</span>
+                    <span class="sr-only">${this.resolvedCloseLabel}</span>
                 </button>
             </div>
         </div>`;

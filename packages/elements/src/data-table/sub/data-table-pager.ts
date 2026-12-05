@@ -5,7 +5,7 @@ import '../../pagination/define.js';
 import '../../select/define.js';
 import { isRtl } from '../../shared/menu.js';
 import { type PageAction, pageSizeTarget, pageTarget, totalPages } from '../data-table-paging.js';
-import { DATA_TABLE_LOCALES } from '../data-table.locales.js';
+import { type DataTableLocale, resolveDataTableLocale } from '../data-table.locales.js';
 import type { PaginationState } from '../data-table.types.js';
 import css from './data-table-pager.css?inline';
 
@@ -14,7 +14,7 @@ const defaultTrue = { fromAttribute: (value: string | null) => value !== 'false'
 
 type LabelName = 'rowsPerPageLabel' | 'pageLabel' | 'ofLabel' | 'firstLabel' | 'previousLabel' | 'nextLabel' | 'lastLabel';
 
-/** The labels that were set, by assignment or attribute, per pager: only those are its own, the rest are English as it is when read. Out of reach of the setter's `requestUpdate`. */
+/** The labels that were set, by assignment or attribute, per pager: only those are its own, the rest come from its `locale` as it is when read. Out of reach of the setter's `requestUpdate`. */
 const explicit = new WeakMap<object, Map<LabelName, string>>();
 const setLabels = (pager: object): Map<LabelName, string> => {
     let labels = explicit.get(pager);
@@ -26,12 +26,14 @@ const setLabels = (pager: object): Map<LabelName, string> => {
  * The data table's pager: a rows-per-page select, "Page X of Y" and four chevron buttons, built on `ge-pagination`
  * (custom mode) and `ge-select`. It is controlled: it never keeps a page, it asks for one and the table feeds the state back.
  *
- * Standalone (outside a table), it takes a re-registered English at its next render; inside a table, the table re-renders it.
+ * Its labels come from `locale` (the table passes its own resolved dictionary, Angular #296); a label set by property or attribute wins. Standalone,
+ * with no `locale`, it follows the page's `lang`, then English, and takes a re-registered dictionary at its next render; inside a table, the table re-renders it.
  *
  * @fires pagination-change - With the clamped `{ pageIndex, pageSize }`; a new page size goes back to page 0.
  * @attr {number} total - Rows across all pages. 0 is one page.
  * @attr {string} page-size-options - Comma list of sizes. Defaults to `10,20,30,40,50`. A size outside it still shows.
  * @attr {boolean} show-page-size-selector - Defaults to true.
+ * @attr {string} locale - Data-table dictionary id; the property also takes a dictionary.
  * @csspart base - The wrapper.
  */
 export class GeDataTablePager extends UiElement {
@@ -41,6 +43,7 @@ export class GeDataTablePager extends UiElement {
         state: { attribute: false },
         pageSizeOptions: { attribute: 'page-size-options', converter: sizeList },
         showPageSizeSelector: { attribute: 'show-page-size-selector', converter: defaultTrue },
+        locale: {},
         rowsPerPageLabel: { attribute: 'rows-per-page-label', noAccessor: true },
         pageLabel: { attribute: 'page-label', noAccessor: true },
         ofLabel: { attribute: 'of-label', noAccessor: true },
@@ -54,6 +57,7 @@ export class GeDataTablePager extends UiElement {
     declare state: PaginationState;
     declare pageSizeOptions: number[];
     declare showPageSizeSelector: boolean;
+    declare locale: string | DataTableLocale | undefined;
     declare rowsPerPageLabel: string;
     declare pageLabel: string;
     declare ofLabel: string;
@@ -68,6 +72,7 @@ export class GeDataTablePager extends UiElement {
         this.state = { pageIndex: 0, pageSize: 10 };
         this.pageSizeOptions = [10, 20, 30, 40, 50];
         this.showPageSizeSelector = true;
+        this.locale = undefined;
     }
 
     private emit(state: PaginationState): void {
@@ -82,6 +87,11 @@ export class GeDataTablePager extends UiElement {
                 <span class="sr-only">${label}</span>${chromeIcon(icon, 'sm')}
             </ge-pagination-link>
         </ge-pagination-item>`;
+    }
+
+    /** The pager's dictionary: its `locale`, else the language of the document it is in (as the table resolves its own). */
+    resolvedLocale(): DataTableLocale {
+        return resolveDataTableLocale(this.locale, this.ownerDocument?.documentElement?.lang);
     }
 
     protected override render() {
@@ -104,7 +114,7 @@ export class GeDataTablePager extends UiElement {
                           </ge-select>
                       </div>`
                     : null}
-                <ge-pagination>
+                <ge-pagination .locale=${this.resolvedLocale().code}>
                     <ge-pagination-content>
                         ${this.link('first', this.firstLabel, backEnd as ChromeIconName, !canPrevious, true)}
                         ${this.link('previous', this.previousLabel, back as ChromeIconName, !canPrevious)}
@@ -118,11 +128,11 @@ export class GeDataTablePager extends UiElement {
     }
 }
 
-// The label properties are accessors: reading one gives what was set, or else the English there is at that moment (a registered
-// override counts), and only an assignment (or an attribute) marks a label as set, whatever its text, so a dictionary whose
-// word equals the English one is still its own. A standalone pager draws the new English at its next render; inside a table the
-// table re-renders it with its own labels.
-const ENGLISH_OF: Record<LabelName, 'rowsPerPageLabel' | 'pageLabel' | 'ofLabel' | 'goToFirstPage' | 'goToPreviousPage' | 'goToNextPage' | 'goToLastPage'> = {
+// The label properties are accessors: reading one gives what was set, or else the word of the pager's `locale` there is at that
+// moment (a registered dictionary counts), and only an assignment (or an attribute) marks a label as set, whatever its text, so a
+// label whose word equals the dictionary's is still its own. A standalone pager draws a newly registered dictionary at its next
+// render; inside a table the table re-renders it with its locale.
+const LOCALE_KEY_OF: Record<LabelName, 'rowsPerPageLabel' | 'pageLabel' | 'ofLabel' | 'goToFirstPage' | 'goToPreviousPage' | 'goToNextPage' | 'goToLastPage'> = {
     rowsPerPageLabel: 'rowsPerPageLabel',
     pageLabel: 'pageLabel',
     ofLabel: 'ofLabel',
@@ -131,11 +141,11 @@ const ENGLISH_OF: Record<LabelName, 'rowsPerPageLabel' | 'pageLabel' | 'ofLabel'
     nextLabel: 'goToNextPage',
     lastLabel: 'goToLastPage',
 };
-for (const name of Object.keys(ENGLISH_OF) as LabelName[]) {
+for (const name of Object.keys(LOCALE_KEY_OF) as LabelName[]) {
     Object.defineProperty(GeDataTablePager.prototype, name, {
         configurable: true,
         get(this: GeDataTablePager): string {
-            return setLabels(this).get(name) ?? DATA_TABLE_LOCALES.en[ENGLISH_OF[name]];
+            return setLabels(this).get(name) ?? this.resolvedLocale()[LOCALE_KEY_OF[name]];
         },
         set(this: GeDataTablePager, value: string | null | undefined) {
             const before = this[name];

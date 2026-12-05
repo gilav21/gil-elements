@@ -84,7 +84,7 @@ export class GeDataTableDateRangeFilter extends UiElement {
             ${this.heading ? html`<div class="title"><span>${this.heading}</span></div>` : nothing}
             <div class="actions">
                 ${presets.map((preset) => html`<ge-button variant="outline" size="sm" @click=${() => this.apply(preset)}>${preset.label}</ge-button>`)}
-                <ge-button variant="ghost" size="sm" @click=${this.clear}>${locale.clearLabel ?? 'Clear'}</ge-button>
+                <ge-button variant="ghost" size="sm" @click=${this.clear}>${locale.clearLabel}</ge-button>
             </div>
             <ge-calendar mode="range" show-month-select show-year-select .locale=${this.locale} .selected=${this.selected} @selected-change=${this.onSelect}></ge-calendar>
         </div>`;
