@@ -22,3 +22,4 @@ export { GeSidebarMenuSubTrigger } from './sub/sidebar-menu-sub-trigger.js';
 export { GeSidebarRail } from './sub/sidebar-rail.js';
 export { GeSidebarSeparator } from './sub/sidebar-separator.js';
 export { GeSidebarTrigger } from './sub/sidebar-trigger.js';
+export { SIDEBAR_LOCALES, resolveSidebarLocale, type SidebarLocale } from './sidebar.locales.js';

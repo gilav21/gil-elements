@@ -1,7 +1,7 @@
 import { html, nothing, unsafeCSS } from 'lit';
 import { UiElement } from '@gilav21/elements-base';
 import type { KanbanColumn, KanbanColumnDialogMode } from '../kanban-types.js';
-import { KANBAN_LOCALES, type KanbanLocale } from '../kanban.locales.js';
+import { resolveKanbanLocale, type KanbanLocale, type ResolvedKanbanLocale } from '../kanban.locales.js';
 import css from './kanban-dialogs.css?inline';
 
 /** `detail` of `submitted`. */
@@ -21,14 +21,14 @@ export interface KanbanColumnDialogSubmit {
 export class GeKanbanColumnDialog extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static override readonly properties = {
-        locale: { attribute: false },
+        locale: {},
         dialogOpen: { state: true },
         mode: { state: true },
         formName: { state: true },
         formWip: { state: true },
     };
 
-    declare locale: KanbanLocale;
+    declare locale: string | KanbanLocale | undefined;
     declare dialogOpen: boolean;
     declare mode: KanbanColumnDialogMode;
     declare formName: string;
@@ -37,11 +37,16 @@ export class GeKanbanColumnDialog extends UiElement {
 
     constructor() {
         super();
-        this.locale = KANBAN_LOCALES['en'] as KanbanLocale;
+        this.locale = undefined;
         this.dialogOpen = false;
         this.mode = 'add-column';
         this.formName = '';
         this.formWip = '';
+    }
+
+    /** The dictionary `locale` means: an id or object, else the page's `lang`, then English. The board passes its own. */
+    private get t(): ResolvedKanbanLocale {
+        return resolveKanbanLocale(this.locale);
     }
 
     /** Opens empty, showing the name and the WIP limit. */
@@ -80,13 +85,13 @@ export class GeKanbanColumnDialog extends UiElement {
     }
 
     private get heading(): string {
-        if (this.mode === 'add-column') return this.locale.addColumn;
-        return this.mode === 'rename-column' ? this.locale.renameColumn : this.locale.setWipLimit;
+        if (this.mode === 'add-column') return this.t.addColumn;
+        return this.mode === 'rename-column' ? this.t.renameColumn : this.t.setWipLimit;
     }
 
     private get submitLabel(): string {
-        if (this.mode === 'add-column') return this.locale.addColumn;
-        return this.mode === 'rename-column' ? this.locale.rename : this.locale.setLimit;
+        if (this.mode === 'add-column') return this.t.addColumn;
+        return this.mode === 'rename-column' ? this.t.rename : this.t.setLimit;
     }
 
     private submit(): void {
@@ -105,9 +110,9 @@ export class GeKanbanColumnDialog extends UiElement {
     }
 
     protected override render() {
-        const l = this.locale;
+        const l = this.t;
         return html`<ge-dialog ?open=${this.dialogOpen} @open-change=${(e: CustomEvent<boolean>) => (this.dialogOpen = e.detail)}>
-            <ge-dialog-content>
+            <ge-dialog-content locale=${l.code || nothing}>
                 <ge-dialog-header><ge-dialog-title>${this.heading}</ge-dialog-title></ge-dialog-header>
                 <div class="form" data-slot="kanban-column-dialog-form">
                     ${this.showName

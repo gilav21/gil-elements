@@ -3,6 +3,8 @@ import { UiElement } from '@gilav21/elements-base';
 import { stepFrom } from '../shared/numeric-step.js';
 import { isTouchDevice } from '../shared/touch.js';
 import css from './rating.css?inline';
+import { interpolate } from '../shared/interpolate.js';
+import { resolveRatingLocale, type RatingLocale } from './rating.locales.js';
 
 export type RatingSize = 'sm' | 'md' | 'lg';
 export type RatingPrecision = 0.5 | 1;
@@ -27,15 +29,19 @@ const STAR = '12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7
  * @attr {boolean} disabled - Blocks interaction and dims the stars.
  * @attr {'sm' | 'md' | 'lg'} size - Star size: 16, 20 (default) or 24px.
  * @attr {string} name - Field name; with it the value is submitted with the surrounding form.
- * @attr {string} aria-label - Accessible name of the group. Defaults to `Rating`.
- * @attr {string} rate-label - Template for each star's name; `{n}` and `{total}` are replaced. Defaults to `Rate {n} out of {total}`.
+ * @attr {string} aria-label - Accessible name of the group. Unset, it is the locale's `rating` (`Rating`).
+ * @attr {string} rate-label - Template for each star's name; `{n}` and `{total}` are replaced. Unset, it is the locale's
+ *   `rateAriaLabel` (`Rate {n} out of {total}`).
  * @csspart star - Each star button.
+ * @attr {string} locale - Locale id, or a `RatingLocale` object as a property, for the group's default name and the stars' name template.
+ *   Defaults to the page's `lang`, then `en`.
  */
 export class GeRating extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static override readonly shadowRootOptions: ShadowRootInit = { ...UiElement.shadowRootOptions, delegatesFocus: true };
     static readonly formAssociated = true;
     static override readonly properties = {
+        locale: {},
         value: { type: Number, reflect: true },
         max: { type: Number },
         precision: { type: Number },
@@ -57,15 +63,17 @@ export class GeRating extends UiElement {
     declare size: RatingSize;
     declare name: string;
     declare ariaLabel: string | null;
-    declare rateLabel: string;
+    declare rateLabel: string | undefined;
     declare hover: number | null;
     declare fieldsetDisabled: boolean;
 
     private readonly internals?: ElementInternals;
     private defaultValue?: number;
+    declare locale: string | RatingLocale | undefined;
 
     constructor() {
         super();
+        this.locale = undefined;
         this.value = 0;
         this.max = 5;
         this.precision = 1;
@@ -74,7 +82,7 @@ export class GeRating extends UiElement {
         this.size = 'md';
         this.name = '';
         this.ariaLabel = null;
-        this.rateLabel = 'Rate {n} out of {total}';
+        this.rateLabel = undefined;
         this.hover = null;
         this.fieldsetDisabled = false;
         // Not available while server rendering.
@@ -240,7 +248,7 @@ export class GeRating extends UiElement {
     }
 
     private starLabel(n: number): string {
-        return this.rateLabel.replace('{n}', String(n)).replace('{total}', String(this.max));
+        return interpolate(this.rateLabel ?? resolveRatingLocale(this.locale).rateAriaLabel, { n, total: this.max });
     }
 
     protected override render() {
@@ -261,7 +269,7 @@ export class GeRating extends UiElement {
                 step=${this.precision}
                 .value=${String(this.value)}
                 ?disabled=${this.locked}
-                aria-label=${this.ariaLabel ?? 'Rating'}
+                aria-label=${this.ariaLabel ?? resolveRatingLocale(this.locale).rating}
                 @keydown=${this.onKeydown}
             />
             ${stars.map((index) => {

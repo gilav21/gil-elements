@@ -71,8 +71,10 @@ describe('hover-card preset', () => {
         const handlers = hoverCardHandlers({ closeDelay: 10 });
         handlers['preset.hover-card']!(actionEvent('hover', { body: 'B' }));
         handlers['preset.hover-card']!(actionEvent('hover', { body: 'B' }, 'end'));
-        await wait(40);
-        expect(slot('preset-hover-card')).toBeNull();
+        // Still open right after the leave: it is the delay that closes it.
+        expect(slot('preset-hover-card')).not.toBeNull();
+        // Polled, not a fixed sleep: a loaded machine can run the 10 ms timer late.
+        await expect.poll(() => slot('preset-hover-card'), { timeout: 2000 }).toBeNull();
     });
 
     it('Escape closes the card', () => {

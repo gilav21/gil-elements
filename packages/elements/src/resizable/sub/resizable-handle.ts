@@ -3,6 +3,7 @@ import { UiElement } from '@gilav21/elements-base';
 import { GeResizablePanel } from './resizable-panel.js';
 import type { GeResizablePanelGroup, ResizableDirection } from '../resizable.js';
 import css from './resizable-handle.css?inline';
+import { resolveResizableLocale, type ResizableLocale } from '../resizable.locales.js';
 
 const KEYBOARD_STEP = 5;
 
@@ -22,11 +23,14 @@ interface Pair {
  * @attr {boolean} with-handle - Draw the dotted grip in the middle of the divider.
  * @attr {number} handle-size - Thickness of the divider in px, along the group's axis; also its hit area. Defaults to `4`.
  * @attr {boolean} disabled - Remove the divider, freezing the panels where they are.
- * @attr {string} aria-label - Accessible name of the separator. Defaults to "Resize Handle".
+ * @attr {string} aria-label - Accessible name of the separator. Unset, it is the locale's `resizeHandle` ("Resize Handle").
+ * @attr {string} locale - Locale id, or a `ResizableLocale` object as a property, for the default name.
+ *   Defaults to the page's `lang`, then `en`.
  */
 export class GeResizableHandle extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static override readonly properties = {
+        locale: {},
         withHandle: { type: Boolean, attribute: 'with-handle' },
         handleSize: { type: Number, attribute: 'handle-size' },
         disabled: { type: Boolean, reflect: true },
@@ -40,9 +44,11 @@ export class GeResizableHandle extends UiElement {
     declare dragging: boolean;
 
     private cleanup: (() => void)[] = [];
+    declare locale: string | ResizableLocale | undefined;
 
     constructor() {
         super();
+        this.locale = undefined;
         this.withHandle = false;
         this.handleSize = 4;
         this.disabled = false;
@@ -197,7 +203,7 @@ export class GeResizableHandle extends UiElement {
             aria-valuenow=${Math.round(pair?.before.size ?? 50)}
             aria-valuemin=${pair?.before.minSize ?? 10}
             aria-valuemax=${pair?.before.maxSize ?? 90}
-            aria-label=${this.ariaLabel ?? 'Resize Handle'}
+            aria-label=${this.ariaLabel ?? resolveResizableLocale(this.locale).resizeHandle}
             @mousedown=${this.onMouseDown}
             @touchstart=${this.onTouchStart}
             @keydown=${this.onKeydown}

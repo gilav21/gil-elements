@@ -5,6 +5,7 @@ import '../button/define.js';
 import { isSecondaryTouch } from '../shared/touch.js';
 import css from './signature-pad.css?inline';
 import { isEmpty, isFarEnough, normalisePoint, strokePath, strokesToSvg, type Stroke, type StrokePoint } from './signature-pad.strokes.js';
+import { resolveSignaturePadLocale, type SignaturePadLocale } from './signature-pad.locales.js';
 
 export type SignaturePadVariant = 'outline' | 'underline' | 'ghost';
 /** Image formats `toDataURL` will produce. */
@@ -32,17 +33,20 @@ export type SignatureImageType = 'image/png' | 'image/jpeg' | 'image/webp';
  * @attr {'outline' | 'underline' | 'ghost'} variant - Border treatment. Defaults to `outline`.
  * @attr {boolean} disabled - Blocks drawing and dims the pad.
  * @attr {boolean} hide-controls - Hides the built-in Undo and Clear buttons, for your own toolbar (`undo()`, `clear()`).
- * @attr {string} clear-label - Text of the Clear button. Defaults to `Clear`.
- * @attr {string} undo-label - Text of the Undo button. Defaults to `Undo`.
+ * @attr {string} clear-label - Text of the Clear button. Unset, it is the locale's `clear` (`Clear`).
+ * @attr {string} undo-label - Text of the Undo button. Unset, it is the locale's `undo` (`Undo`).
  * @attr {string} name - Field name; with it the data URL is submitted with the surrounding form.
- * @attr {string} aria-label - Accessible name of the drawing surface. Defaults to `Signature`.
+ * @attr {string} aria-label - Accessible name of the drawing surface. Unset, it is the locale's `signature` (`Signature`).
  * @csspart canvas - The drawing surface.
  * @cssprop --density-input - Padding multiplier of the toolbar; falls back to `--density`.
+ * @attr {string} locale - Locale id, or a `SignaturePadLocale` object as a property, for the default name and button texts.
+ *   Defaults to the page's `lang`, then `en`.
  */
 export class GeSignaturePad extends UiElement {
     static override readonly styles = [UiElement.styles, unsafeCSS(css)];
     static readonly formAssociated = true;
     static override readonly properties = {
+        locale: {},
         value: { reflect: true },
         penColor: { attribute: 'pen-color' },
         penWidth: { type: Number, attribute: 'pen-width' },
@@ -65,8 +69,8 @@ export class GeSignaturePad extends UiElement {
     declare variant: SignaturePadVariant;
     declare disabled: boolean;
     declare hideControls: boolean;
-    declare clearLabel: string;
-    declare undoLabel: string;
+    declare clearLabel: string | undefined;
+    declare undoLabel: string | undefined;
     declare name: string;
     declare ariaLabel: string | null;
     declare fieldsetDisabled: boolean;
@@ -82,9 +86,11 @@ export class GeSignaturePad extends UiElement {
     private activePointerId: number | null = null;
     private size = { width: 0, height: 0 };
     private observer?: ResizeObserver;
+    declare locale: string | SignaturePadLocale | undefined;
 
     constructor() {
         super();
+        this.locale = undefined;
         this.value = null;
         this.penColor = 'currentColor';
         this.penWidth = 2;
@@ -92,10 +98,10 @@ export class GeSignaturePad extends UiElement {
         this.variant = 'outline';
         this.disabled = false;
         this.hideControls = false;
-        this.clearLabel = 'Clear';
-        this.undoLabel = 'Undo';
+        this.clearLabel = undefined;
+        this.undoLabel = undefined;
         this.name = '';
-        this.ariaLabel = 'Signature';
+        this.ariaLabel = null;
         this.fieldsetDisabled = false;
         this.strokeList = [];
         this.internals = this.attachInternals?.();
@@ -187,6 +193,7 @@ export class GeSignaturePad extends UiElement {
     }
 
     protected override render() {
+        const t = resolveSignaturePadLocale(this.locale);
         return html`<div class="pad" data-slot="signature-pad" data-variant=${this.variant} aria-disabled=${this.isDisabled ? 'true' : nothing}>
             <canvas
                 ${ref(this.canvas)}
@@ -194,7 +201,7 @@ export class GeSignaturePad extends UiElement {
                 tabindex="0"
                 role="img"
                 data-slot="signature-pad-canvas"
-                aria-label=${this.ariaLabel ?? nothing}
+                aria-label=${this.ariaLabel ?? t.signature}
                 style="height:${this.height}px"
                 @pointerdown=${this.onPointerDown}
                 @pointermove=${this.onPointerMove}
@@ -205,8 +212,8 @@ export class GeSignaturePad extends UiElement {
             ${this.hideControls
                 ? nothing
                 : html`<div class="controls">
-                      <ge-button variant="ghost" size="sm" data-slot="signature-pad-undo" ?disabled=${this.isDisabled || !this.canUndo} @click=${this.undo}>${this.undoLabel}</ge-button>
-                      <ge-button variant="ghost" size="sm" data-slot="signature-pad-clear" ?disabled=${this.isDisabled || !this.hasSignature} @click=${this.clear}>${this.clearLabel}</ge-button>
+                      <ge-button variant="ghost" size="sm" data-slot="signature-pad-undo" ?disabled=${this.isDisabled || !this.canUndo} @click=${this.undo}>${this.undoLabel ?? t.undo}</ge-button>
+                      <ge-button variant="ghost" size="sm" data-slot="signature-pad-clear" ?disabled=${this.isDisabled || !this.hasSignature} @click=${this.clear}>${this.clearLabel ?? t.clear}</ge-button>
                   </div>`}
         </div>`;
     }

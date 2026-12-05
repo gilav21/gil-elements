@@ -54,9 +54,9 @@ describe('ge-shortcut-bindings-dialog', () => {
         const el = await dialog();
 
         expect(groupNames(el)).toEqual(['data-table', 'editor', 'kanban']);
-        expect(group(el, 'editor').querySelector('p')!.textContent!.replaceAll(/\s+/g, ' ').trim()).toBe('2 active actions / 2 total');
-        expect(group(el, 'kanban').querySelector('p')!.textContent!.replaceAll(/\s+/g, ' ').trim()).toBe('0 active actions / 1 total');
-        expect(group(el, 'data-table').querySelector('p')!.textContent!.replaceAll(/\s+/g, ' ').trim()).toBe('1 active action / 1 total');
+        expect(group(el, 'editor').querySelector('p')!.textContent!.replaceAll(/\s+/g, ' ').trim()).toBe('Active actions: 2 / 2');
+        expect(group(el, 'kanban').querySelector('p')!.textContent!.replaceAll(/\s+/g, ' ').trim()).toBe('Active actions: 0 / 1');
+        expect(group(el, 'data-table').querySelector('p')!.textContent!.replaceAll(/\s+/g, ' ').trim()).toBe('Active actions: 1 / 1');
 
         trigger(group(el, 'editor')).click();
         await settle(el);
@@ -67,7 +67,7 @@ describe('ge-shortcut-bindings-dialog', () => {
         expect(text).toContain('Bold');
         expect(text).toContain('Format');
         expect(text).toContain('Action: editor.bold');
-        expect(text).toContain('2 active instances');
+        expect(text).toContain('Active instances: 2');
         expect([...bold.querySelectorAll('.instance-name')].map((n) => n.textContent)).toEqual(['editor #1', 'editor #2']);
         expect([...bold.querySelectorAll('.instance-default')].map((n) => n.textContent)).toEqual(['Default: Ctrl+B', 'Default: Ctrl+B']);
         expect(bold.querySelector('.capture')!.textContent).toBe('All: Ctrl+B');

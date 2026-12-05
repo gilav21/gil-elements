@@ -2,6 +2,7 @@ import { unsafeCSS } from 'lit';
 import { GeActivator } from '../../shared/activator.js';
 import { SPEED_DIAL_REGISTER, type SpeedDialHost } from '../speed-dial.js';
 import css from './speed-dial-trigger.css?inline';
+import { resolveSpeedDialLocale, type SpeedDialLocale } from '../speed-dial.locales.js';
 
 /**
  * Opens and closes the enclosing `ge-speed-dial` when clicked, and turns a quarter while it is open. Plain
@@ -9,23 +10,29 @@ import css from './speed-dial-trigger.css?inline';
  * and should carry its own `aria-label`.
  *
  * @slot - The content, or a control of your own.
- * @attr {string} label - Accessible name of the wrapper while it is the button.
+ * @attr {string} label - Accessible name of the wrapper while it is the button. Unset, it is the locale's `toggleSpeedDial`
+ *   ("Toggle speed dial").
  * @csspart base - The wrapper.
+ * @attr {string} locale - Locale id, or a `SpeedDialLocale` object as a property, for the default name.
+ *   Defaults to the page's `lang`, then `en`.
  */
 export class GeSpeedDialTrigger extends GeActivator<SpeedDialHost> {
     static override readonly styles = [...GeActivator.styles, unsafeCSS(css)];
     static override readonly properties = {
+        locale: {},
         ...GeActivator.properties,
         label: {},
     };
 
-    declare label: string;
+    declare label: string | undefined;
     protected readonly registerEvent = SPEED_DIAL_REGISTER;
     protected readonly slotName = 'speed-dial-trigger';
+    declare locale: string | SpeedDialLocale | undefined;
 
     constructor() {
         super();
-        this.label = 'Toggle speed dial';
+        this.locale = undefined;
+        this.label = undefined;
     }
 
     override connectedCallback(): void {
@@ -49,7 +56,7 @@ export class GeSpeedDialTrigger extends GeActivator<SpeedDialHost> {
     }
 
     protected override accessibleName(): string {
-        return this.label;
+        return this.label ?? resolveSpeedDialLocale(this.locale).toggleSpeedDial;
     }
 
     protected override stateName(): string {

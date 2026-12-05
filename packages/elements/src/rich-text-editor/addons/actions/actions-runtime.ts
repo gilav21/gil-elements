@@ -12,6 +12,11 @@ export interface RichTextActionEvent {
     domEvent: Event;
     /** Hover: `'start'` on enter, `'end'` on leave. Click: always `'start'`. */
     phase: 'start' | 'end';
+    /**
+     * Locale id the content renders in (`'he'`, `'ja'`), from {@link BindRichTextActionsOptions.locale}. An overlay a handler
+     * opens uses it so its own labels match the content's language; `undefined` when the binding was given none.
+     */
+    locale?: string;
 }
 
 export type RichTextActionHandler = (event: RichTextActionEvent) => void;
@@ -31,6 +36,8 @@ export interface BindRichTextActionsOptions {
      * actions survive on a page that has no editor. Register before the content is sanitized.
      */
     sanitizer?: { registerAttributeRules(rules: ActionAttributeRule[]): () => void };
+    /** Locale id delivered on every event as {@link RichTextActionEvent.locale}. */
+    locale?: string;
 }
 
 const CLICK_ATTR = 'data-action-click';
@@ -125,7 +132,7 @@ function emit(
     const actionId = el.getAttribute(attr);
     if (!actionId) return;
     const params = readActions(el).find((a) => a.trigger === trigger)?.params ?? {};
-    const event: RichTextActionEvent = { actionId, trigger, params, element: el, domEvent, phase };
+    const event: RichTextActionEvent = { actionId, trigger, params, element: el, domEvent, phase, locale: options.locale };
     // The id comes from content: only the app's own handlers count, never names inherited from Object.prototype.
     if (Object.hasOwn(options.handlers, actionId)) options.handlers[actionId]?.(event);
     options.handlers['*']?.(event);

@@ -4,6 +4,7 @@ import { findParent } from '../../shared/compound.js';
 import { resolveIdRefs } from '../../shared/aria-refs.js';
 import { SELECT_REGISTER, type SelectHost } from '../select.js';
 import css from './select-trigger.css?inline';
+import { resolveCommonLocale } from '../../shared/common-locales.js';
 
 /**
  * The button that shows the current value and opens the panel (`role="combobox"`). Enter, Space and the Down
@@ -69,7 +70,7 @@ export class GeSelectTrigger extends UiElement {
     };
 
     private get label(): string {
-        return this.getAttribute('aria-label') ?? this.select?.host.getAttribute('aria-label') ?? this.select?.resolvedPlaceholder ?? 'Select';
+        return this.getAttribute('aria-label') ?? this.select?.host.getAttribute('aria-label') ?? this.select?.resolvedPlaceholder ?? resolveCommonLocale().selectPlaceholder;
     }
 
     protected override updated(): void {
@@ -101,7 +102,7 @@ export class GeSelectTrigger extends UiElement {
         >
             <slot></slot>
             ${this.loading
-                ? html`<ge-spinner size="xs" custom-size="16"></ge-spinner>`
+                ? html`<ge-spinner size="xs" custom-size="16" locale=${resolveCommonLocale(this.select?.locale).code || nothing}></ge-spinner>`
                 : html`<svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>`}
         </button>`;
     }
