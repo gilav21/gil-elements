@@ -835,3 +835,40 @@ describe('setEdges keeps paths for a rebuilt edge list that did not move', () =>
         expect(renderer.builtPathCount).toBe(0);
     });
 });
+
+describe('an edge re-pointed onto an item at the same spot follows its new item', () => {
+    let canvas: HTMLCanvasElement;
+    let renderer: CanvasEdgeRenderer;
+
+    beforeEach(() => {
+        canvas = document.createElement('canvas');
+        document.body.append(canvas);
+        renderer = new CanvasEdgeRenderer(canvas);
+        renderer.resize(400, 300, 1);
+    });
+
+    afterEach(() => canvas.remove());
+
+    it('moves with the new source when the geometry let the old path be reused', () => {
+        // `copy` is a duplicate of `a` in place: re-pointing the edge from a to copy changes no point, so the path is reused.
+        const items = itemMap([
+            { id: 'a', x: 0, y: 0, width: 10, height: 10 },
+            { id: 'copy', x: 0, y: 0, width: 10, height: 10 },
+            { id: 'b', x: 200, y: 0, width: 10, height: 10 },
+        ]);
+        renderer.setEdges([{ id: 'e', source: 'a', target: 'b' }], items);
+        renderer.setEdges([{ id: 'e', source: 'copy', target: 'b' }], items);
+
+        renderer.moveItems([{ id: 'copy', x: 0, y: 200, width: 10, height: 10 }]);
+        renderer.draw(IDENTITY, VIEW);
+
+        // From (5,205) to (205,5): its midpoint is (105,105), and the old horizontal line at y=5 is gone.
+        expect(renderer.hitTest(105, 105, IDENTITY)?.id).toBe('e');
+        expect(renderer.hitTest(105, 5, IDENTITY)).toBeNull();
+
+        // Moving the old source no longer drags the edge along.
+        renderer.moveItems([{ id: 'a', x: 0, y: 100, width: 10, height: 10 }]);
+        renderer.draw(IDENTITY, VIEW);
+        expect(renderer.hitTest(105, 105, IDENTITY)?.id).toBe('e');
+    });
+});

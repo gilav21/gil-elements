@@ -590,6 +590,8 @@ export class GeInfiniteCanvas<T extends CanvasItem = CanvasItem> extends UiEleme
 
     /** Returns true when the key was handled. */
     private applyKeyboardCommand(event: KeyboardEvent): boolean {
+        // Ctrl/Cmd +, - and 0 are the browser's page zoom (an accessibility feature) and Alt+arrows its history: never take them.
+        if (event.ctrlKey || event.metaKey || event.altKey) return false;
         const pan = KEYBOARD_PAN[event.key];
         if (pan) {
             const step = event.shiftKey ? KEYBOARD_PAN_STEP * KEYBOARD_PAN_MULTIPLIER : KEYBOARD_PAN_STEP;

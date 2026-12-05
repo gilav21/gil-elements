@@ -401,7 +401,8 @@ export class CanvasItemLayer<T extends CanvasItem> {
 
         const spans = items.map(item => Math.max(item.width, item.height)).sort((a, b) => a - b);
         const median = spans[Math.floor(spans.length / 2)]!;
-        return median > 0 ? median * CELL_SIZE_FACTOR : FALLBACK_CELL_SIZE;
+        // A malformed item (an infinite or NaN size) must not reach `new SpatialHash`, which throws for a non-finite cell size.
+        return Number.isFinite(median) && median > 0 ? median * CELL_SIZE_FACTOR : FALLBACK_CELL_SIZE;
     }
 
     private mount(item: T): void {

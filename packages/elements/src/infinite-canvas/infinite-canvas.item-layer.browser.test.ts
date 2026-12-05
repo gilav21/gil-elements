@@ -348,6 +348,11 @@ describe('CanvasItemLayer + CanvasItemViewPool (virtualization and recycling)', 
         it('falls back when every item is zero-sized', () => {
             expect(CanvasItemLayer.cellSizeFor([{ id: 1, x: 0, y: 0, width: 0, height: 0 }])).toBe(256);
         });
+
+        it('falls back when the median span is not finite, instead of handing the hash a cell size it rejects', () => {
+            expect(CanvasItemLayer.cellSizeFor([{ id: 1, x: 0, y: 0, width: Infinity, height: 10 }])).toBe(256);
+            expect(CanvasItemLayer.cellSizeFor([{ id: 1, x: 0, y: 0, width: Number.NaN, height: Number.NaN }])).toBe(256);
+        });
     });
 });
 

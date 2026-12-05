@@ -259,6 +259,20 @@ describe('ge-infinite-canvas (phase 1: transform, pointer, keyboard)', () => {
             expect({ ...canvas.viewport }).toEqual({ x: 0, y: 0, zoom: 1 });
         });
 
+        it('leaves Ctrl/Cmd +, - and 0 to the browser page zoom and Alt+arrows to history', async () => {
+            for (const init of [
+                { key: '+', ctrlKey: true },
+                { key: '-', ctrlKey: true },
+                { key: '0', metaKey: true },
+                { key: 'ArrowLeft', altKey: true },
+            ]) {
+                expect(key('keydown', init).defaultPrevented).toBe(false);
+            }
+            await nextFrame();
+
+            expect({ ...canvas.viewport }).toEqual({ x: 0, y: 0, zoom: 1 });
+        });
+
         it('consumes the keys it handles and leaves others alone', () => {
             expect(key('keydown', { key: 'ArrowUp' }).defaultPrevented).toBe(true);
             expect(key('keydown', { key: 'q' }).defaultPrevented).toBe(false);

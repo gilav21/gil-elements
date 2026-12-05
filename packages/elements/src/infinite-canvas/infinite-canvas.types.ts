@@ -73,11 +73,11 @@ export interface CanvasEdge {
     id: string | number;
     source: string | number;
     target: string | number;
-    /** Any CSS colour. Defaults to the engine's `--border`-derived stroke. */
+    /** Any CSS colour. Defaults to `currentColor` (the canvas's text colour). */
     color?: string;
     /** On-screen width in CSS pixels; kept constant across zoom levels. */
     width?: number;
-    /** `setLineDash` pattern in world units. */
+    /** `setLineDash` pattern in CSS pixels on screen; kept constant across zoom levels. */
     dash?: readonly number[];
     /**
      * World-space offset from the **source item's origin** — not an absolute

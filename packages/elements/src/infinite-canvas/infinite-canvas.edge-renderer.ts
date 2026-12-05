@@ -266,7 +266,11 @@ export class CanvasEdgeRenderer {
          * thing this class can be asked to do.
          */
         if (known && reusable(known, edge, from, to)) {
+            // Same geometry, but the edge may now hang from other items (re-pointed onto a node at the same spot): re-index it.
+            const rewired = known.edge.source !== edge.source || known.edge.target !== edge.target;
+            if (rewired) this.forget(known);
             known.edge = edge;
+            if (rewired) this.remember(edge);
             known.sourceItem = source;
             known.targetItem = target;
             known.sweep = sweep;
