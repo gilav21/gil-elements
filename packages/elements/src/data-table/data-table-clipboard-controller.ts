@@ -1,4 +1,4 @@
-import { clipboardEventForGrid, type CopyScope, type CopySource, copyGrid, editorOpen, gridCells, keyboardCopyGrid, onGrid, onSelectAll, pasteStart, selectedGrid, selectsGridText } from './data-table-clipboard-grid.js';
+import { clipboardEventForGrid, type CopyScope, type CopySource, copyGrid, editorOpen, gridCells, keyboardCopyGrid, onGrid, onSelectAll, pasteStart, selectAllFocused, selectedGrid, selectsGridText } from './data-table-clipboard-grid.js';
 import { type DataTableCoreHost, isTextFieldKey, ownElements, requireProvider, shortcutLetter } from './data-table-host.js';
 import { lazyPart } from './data-table-lazy.js';
 import { interpolate } from './data-table.locales.js';
@@ -207,7 +207,7 @@ export class ClipboardController<T> {
     private onNativeCopy(event: ClipboardEvent): void {
         const { host } = this;
         if (event.defaultPrevented || !host.config.enableCopy || !event.clipboardData || isTextFieldKey(host.root, event)) return;
-        const selectAll = onSelectAll(host.root, event); // the select-all checkbox has the focus (a native copy on it targets it)
+        const selectAll = selectAllFocused(host.root); // the select-all checkbox has the focus (the copy itself targets the body)
         if (!(selectAll || clipboardEventForGrid(host.root, event)) || this.copiesSelectedText()) return;
         const grid = this.copyGridFor(selectAll);
         if (!grid) return;

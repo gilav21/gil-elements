@@ -146,6 +146,11 @@ describe('parseClipboardGrid', () => {
         expect(parseClipboardGrid('"Best" seller\tY\n"line1\nline2"\tX')).toEqual([['"Best" seller', 'Y'], ['line1\nline2', 'X']]);
         expect(parseClipboardGrid('"5 inch\tA\n"x\ty"\tB')).toEqual([['"5 inch', 'A'], ['x\ty', 'B']]);
     });
+    it('reads CSV whose quoted cells hold tabs as CSV, not as tab columns split inside the quotes', () => {
+        expect(parseClipboardGrid('"a\tb",c\n"d\te",f')).toEqual([['a\tb', 'c'], ['d\te', 'f']]);
+        // a tab copy with a stray quote and commas in its cells stays tab-separated
+        expect(parseClipboardGrid('"5 inch\tA, b\n12\tB, c')).toEqual([['"5 inch', 'A, b'], ['12', 'B, c']]);
+    });
     it('does not split a sentence or an uneven list at commas, but reads consistent rows as CSV', () => {
         expect(parseClipboardGrid('Hello, world')).toEqual([['Hello, world']]);
         expect(parseClipboardGrid('apples, pears\nkiwis')).toEqual([['apples, pears'], ['kiwis']]);

@@ -367,7 +367,7 @@ export class EditSession<T> implements CellSession {
 
     /**
      * Opens the editor on the cell at a drawn index (Angular `startEditing`, cmp 4778): only on an `editable` data column of an enabled row.
-     * The draft is the cell value; the input takes the focus after the render. The same record and column already open: nothing to do (true).
+     * The draft is the cell value; the input takes the focus after the render. The same record and column already open: true, and nothing changes unless `reseed` (below).
      * COMMIT FIRST: an editor open on another cell is LEFT before this one opens (`leaveForAnother`: a text, number or select editor and a
      * consumer's component or renderer commit their draft, a checkbox or date editor cancels). A rejected commit keeps that editor open with its
      * error, and this one does not open (false). Its write may re-sort, re-filter or lock rows, so the asked RECORD is then found again by id and

@@ -271,10 +271,13 @@ describe('data-table keydown scope (Angular #279)', () => {
             table.rowSelection = { '2': true };
             await settle(table);
             const box = selectAllBox(table);
+            box.focus();
+            expect(box.matches(':focus-within') || document.activeElement === box).toBe(true);
             expect(press(box, { key: 'c', ctrlKey: true }).defaultPrevented).toBe(false); // no API: the key is left to the browser
             const data = new DataTransfer();
             const copy = new ClipboardEvent('copy', { bubbles: true, cancelable: true, composed: true, clipboardData: data });
-            box.dispatchEvent(copy);
+            document.body.dispatchEvent(copy); // a copy from a control that is no text field, with nothing selected, targets the body
+            expect(table.focusedCell).not.toBeNull(); // row 0's Name cell keeps the mark; the selected rows are copied all the same
             expect(copy.defaultPrevented).toBe(true);
             expect(data.getData('text/plain')).toContain('Bob');
             expect(data.getData('text/plain')).not.toContain('Ann');

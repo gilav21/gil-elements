@@ -192,10 +192,12 @@ function endsCell(text: string, index: number, delimiter: string): boolean {
  * Splits delimited text into rows of cells. A cell that STARTS with a quote may hold the delimiter, doubled quotes and line
  * breaks; a quote anywhere else is literal. A cell whose opening quote never closes at the end of the cell (`"5 inch`,
  * `"quoted" text`) came from no quoting writer: that cell alone is read again verbatim, so the quoted cells around it (an
- * Excel copy that mixes `"Best" seller` with a multi-line cell) keep their line breaks and delimiters.
+ * Excel copy that mixes `"Best" seller` with a multi-line cell) keep their line breaks and delimiters. `reread` says whether
+ * any cell was (a hint that the text may use another delimiter).
  */
-function parseDelimited(text: string, delimiter: string): string[][] {
+function parseDelimited(text: string, delimiter: string): { rows: string[][]; reread: boolean } {
     const rows: string[][] = [];
+    let rereads = 0;
     let row: string[] = [];
     let cell = '';
     let quoted = false;
@@ -205,6 +207,7 @@ function parseDelimited(text: string, delimiter: string): string[][] {
     let unclosed = false; // a quote ran to the end of the text unclosed: no later opening quote can close either, read them all verbatim
     const reread = (): number => {
         literal = opened;
+        rereads++;
         quoted = false;
         cell = '';
         return opened - 1; // the loop's i++ lands on the quote again
@@ -244,7 +247,7 @@ function parseDelimited(text: string, delimiter: string): string[][] {
     }
     row.push(cell);
     rows.push(row);
-    return rows;
+    return { rows, reread: rereads > 0 };
 }
 
 /**
@@ -256,11 +259,15 @@ export function parseClipboardGrid(text: string): string[][] {
     if (text === '') return [];
     const body = text.replace(/(\r\n|\n|\r)$/, '');
     const tabbed = parseDelimited(body, '\t');
-    if (tabbed.some((row) => row.length > 1)) return tabbed;
+    const tabColumns = tabbed.rows.some((row) => row.length > 1);
+    if (tabColumns && !tabbed.reread) return tabbed.rows;
     // Commas only make columns when several lines agree on how many: a sentence or a list with commas is one cell per line.
     const csv = parseDelimited(body, ',');
-    const width = csv[0]?.length ?? 0;
-    return csv.length > 1 && width > 1 && csv.every((row) => row.length === width) ? csv : tabbed;
+    const width = csv.rows[0]?.length ?? 0;
+    const csvFits = csv.rows.length > 1 && width > 1 && csv.rows.every((row) => row.length === width);
+    // Tab columns that needed a quote read verbatim may be CSV with tabs inside its quoted cells (`"a\tb",c`): CSV wins when it reads cleanly.
+    if (tabColumns) return csvFits && !csv.reread ? csv.rows : tabbed.rows;
+    return csvFits ? csv.rows : tabbed.rows;
 }
 
 /** Pasted text takes the type of the value it replaces: numbers stay numbers when the text parses, booleans follow `true`. */
