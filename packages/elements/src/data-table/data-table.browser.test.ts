@@ -780,6 +780,12 @@ describe('ge-data-table styles and lifecycle', () => {
         expect([...own.shadowRoot!.querySelectorAll('.sr-only')].map((el) => el.textContent?.trim())).toEqual(['Erste Seite', 'Vorherige Seite', 'Weiter', 'Letzte Seite']);
     });
 
+    it('names the pager landmark in the table language, not the page language', async () => {
+        const table = await mountTable({ data: ROWS, locale: { code: 'he', pageLabel: 'עמוד' } });
+        const nav = table.querySelector('ge-data-table-pager')!.shadowRoot!.querySelector('ge-pagination')!.shadowRoot!.querySelector('nav')!;
+        expect(nav.getAttribute('aria-label')).toBe('ניווט עמודים');
+    });
+
     it.each(['light', 'dark'])('passes axe in %s mode', async (mode) => {
         useTheme(mode);
         const table = await mountTable({ columns: [{ ...COLUMNS[0]!, footer: 'Total' }, COLUMNS[1]!], enableRowSelection: true });

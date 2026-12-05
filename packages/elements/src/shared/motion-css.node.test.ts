@@ -81,7 +81,7 @@ describe('every CSS duration follows --motion', () => {
     it('never stops a loading spinner under reduced motion', () => {
         for (const path of cssFiles(SRC)) {
             const rel = relative(SRC, path).split(sep).join('/');
-            const stops = readFileSync(path, 'utf8').match(/prefers-reduced-motion: reduce\)\s*\{[^@]*?\.(?:spinner|spin|ring)\b[^{]*\{\s*animation: none/g);
+            const stops = readFileSync(path, 'utf8').match(/prefers-reduced-motion: reduce\)\s*\{[^@]*?(?:\.|data-slot="[\w-]*)(?:spinner|spin|ring)\b[^{]*\{\s*animation: none/g);
             expect(stops, rel).toBeNull();
         }
     });

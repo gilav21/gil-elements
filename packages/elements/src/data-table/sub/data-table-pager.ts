@@ -89,6 +89,11 @@ export class GeDataTablePager extends UiElement {
         </ge-pagination-item>`;
     }
 
+    /** The pager's dictionary: its `locale`, else the language of the document it is in (as the table resolves its own). */
+    resolvedLocale(): DataTableLocale {
+        return resolveDataTableLocale(this.locale, this.ownerDocument?.documentElement?.lang);
+    }
+
     protected override render() {
         const { state, total } = this;
         const rowsPerPage = this.rowsPerPageLabel;
@@ -109,7 +114,7 @@ export class GeDataTablePager extends UiElement {
                           </ge-select>
                       </div>`
                     : null}
-                <ge-pagination>
+                <ge-pagination .locale=${this.resolvedLocale().code}>
                     <ge-pagination-content>
                         ${this.link('first', this.firstLabel, backEnd as ChromeIconName, !canPrevious, true)}
                         ${this.link('previous', this.previousLabel, back as ChromeIconName, !canPrevious)}
@@ -140,7 +145,7 @@ for (const name of Object.keys(LOCALE_KEY_OF) as LabelName[]) {
     Object.defineProperty(GeDataTablePager.prototype, name, {
         configurable: true,
         get(this: GeDataTablePager): string {
-            return setLabels(this).get(name) ?? resolveDataTableLocale(this.locale)[LOCALE_KEY_OF[name]];
+            return setLabels(this).get(name) ?? this.resolvedLocale()[LOCALE_KEY_OF[name]];
         },
         set(this: GeDataTablePager, value: string | null | undefined) {
             const before = this[name];
