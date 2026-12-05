@@ -10,7 +10,7 @@ import { RichTextSanitizer, type SanitizerAttributeRule } from '../rich-text-edi
 import css from './rich-text-view.css?inline';
 
 const tokenList = { fromAttribute: (value: string | null) => (value ?? '').split(/[\s,]+/).filter(Boolean) };
-const TASK_CHECKBOX = 'li[data-task] input[type="checkbox"]';
+const CHECKBOX = 'input[type="checkbox"]';
 
 /** The properties whose change means the document has to be rendered again. */
 const RENDER_INPUTS = ['value', 'mode', 'allowedImageHosts', 'allowedLinkSchemes', 'blockedImageMessage', 'locale'] as const;
@@ -115,10 +115,11 @@ export class GeRichTextView extends UiElement {
         const root = this.getRootNode();
         this.releaseStyles = adoptRichTextContentStyles(root instanceof ShadowRoot ? root : this.ownerDocument);
         const wrapper = this.closest<RichTextAllowElement>('ge-rich-text-allow');
+        // allowHost survives a disconnect: it is what the document was last judged under, so moving the view out of
+        // (or into another) wrapper re-judges it.
+        wrapper?.addEventListener('change', this.onAllowChange);
         if (wrapper !== this.allowHost) {
-            this.allowHost?.removeEventListener('change', this.onAllowChange);
             this.allowHost = wrapper;
-            wrapper?.addEventListener('change', this.onAllowChange);
             this.rerender();
         } else if (this.stale) {
             this.requestUpdate();
@@ -127,7 +128,6 @@ export class GeRichTextView extends UiElement {
 
     override disconnectedCallback(): void {
         this.allowHost?.removeEventListener('change', this.onAllowChange);
-        this.allowHost = null;
         this.releaseStyles?.();
         this.releaseStyles = null;
         super.disconnectedCallback();
@@ -205,14 +205,21 @@ export class GeRichTextView extends UiElement {
  * named from the task's own text.
  */
 function freezeTaskCheckboxes(root: HTMLElement, fallbackLabel: string): void {
-    for (const box of root.querySelectorAll<HTMLInputElement>(TASK_CHECKBOX)) {
-        const item = box.closest<HTMLElement>('li[data-task]');
-        box.checked = item?.dataset['checked'] === 'true';
+    // Every checkbox, not only task ones: the sanitizer keeps <input type="checkbox"> anywhere, and nothing in a
+    // read-only document may be toggled.
+    for (const box of root.querySelectorAll<HTMLInputElement>(CHECKBOX)) {
+        const task = box.closest<HTMLElement>('li[data-task]');
+        const checked = task ? task.dataset['checked'] === 'true' : box.hasAttribute('checked');
+        // The attribute too, so a form reset around the view cannot flip it back to the authored attribute.
+        box.toggleAttribute('checked', checked);
+        box.checked = checked;
         box.tabIndex = -1;
+        box.removeAttribute('disabled');
         box.setAttribute('aria-disabled', 'true');
         box.removeAttribute('aria-readonly');
         // An empty task still needs a name, or a reader announces a bare "checkbox".
-        box.setAttribute('aria-label', (item ? ownText(item) : '') || fallbackLabel);
+        const owner = task ?? box.parentElement;
+        box.setAttribute('aria-label', (owner ? ownText(owner) : '') || fallbackLabel);
     }
 }
 
@@ -229,5 +236,5 @@ function ownText(item: HTMLElement): string {
 /** Cancels a click on a frozen task checkbox, on mouse, touch and keyboard alike. */
 function blockCheckboxToggle(event: Event): void {
     const target = event.target;
-    if (target instanceof Element && target.closest(TASK_CHECKBOX)) event.preventDefault();
+    if (target instanceof HTMLInputElement && target.matches(CHECKBOX)) event.preventDefault();
 }

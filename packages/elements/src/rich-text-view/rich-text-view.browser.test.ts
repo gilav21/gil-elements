@@ -120,6 +120,30 @@ describe('ge-rich-text-view', () => {
         expect(boxes.map((b) => b.checked)).toEqual([false, true, false]);
     });
 
+    it('freezes and names a checkbox outside a task list too', async () => {
+        const el = await htmlView('<p><input type="checkbox" disabled> I agree</p>');
+        const box = content(el).querySelector('input')!;
+        expect(box.tabIndex).toBe(-1);
+        expect(box.disabled).toBe(false);
+        expect(box.getAttribute('aria-disabled')).toBe('true');
+        expect(box.getAttribute('aria-label')).toBe('I agree');
+        box.click();
+        expect(box.checked).toBe(false);
+        const { violations } = await axe.run(content(el));
+        expect(violations.map((v) => v.id)).toEqual([]);
+    });
+
+    it('keeps task states through a reset of a surrounding form', async () => {
+        const page = await mount('<form><ge-rich-text-view mode="html"></ge-rich-text-view></form>');
+        const el = page.querySelector<GeRichTextView>('ge-rich-text-view')!;
+        await set(el, {
+            value: '<ul data-task-list><li data-task data-checked="true"><input type="checkbox"><span>Done</span></li>'
+                + '<li data-task data-checked="false"><input type="checkbox" checked><span>Open</span></li></ul>',
+        });
+        page.querySelector('form')!.reset();
+        expect([...content(el).querySelectorAll('input')].map((b) => b.checked)).toEqual([true, false]);
+    });
+
     it('names an empty task checkbox with the locale fallback', async () => {
         const el = await htmlView('<ul data-task-list><li data-task data-checked="false"><input type="checkbox"><span></span></li></ul>');
         expect(content(el).querySelector('input')!.getAttribute('aria-label')).toBe('Task List');
@@ -477,6 +501,17 @@ describe('ge-rich-text-view: remote resource policy', () => {
         const img = imgs(el)[0]!;
         expect(img.hasAttribute('src')).toBe(false);
         expect(img.getAttribute('data-blocked-src')).toBe(`${TRACKER}?detached`);
+    });
+
+    it('re-judges the document when moved out of its wrapper', async () => {
+        const { el } = await wrapped();
+        expect(content(el).querySelector('a')?.getAttribute('href')).toBe('acme-crm://contact/42');
+        expect(imgs(el)[0]!.hasAttribute('src')).toBe(false);
+
+        (await mount('<div></div>')).firstElementChild!.append(el);
+        await el.updateComplete;
+        expect(content(el).querySelector('a[href]')).toBeNull();
+        expect(imgs(el)[0]!.getAttribute('src')).toBe(TRACKER);
     });
 
     it('renders under a ge-rich-text-allow wrapper that has no allow yet (not upgraded), with no policy', async () => {
