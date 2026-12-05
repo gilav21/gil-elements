@@ -63,7 +63,7 @@ Attributes: `value`, `mode` (`markdown` by default), `size`, `dir`, `allowed-ima
   import '@gilav21/elements/data-table/full';      // the table, its add-ons and the range chart; or each `define` alone
   import '@gilav21/elements/data-table/locales/he'; // also `ar de fr es ja zh ru pt`
 </script>
-<ge-data-table addons="context-menu export pivot" locale="he" page-size="20"></ge-data-table>
+<ge-data-table addons="context-menu export pivot" locale="he" page-size-options="20 50 100"></ge-data-table>
 ```
 
 - **Add-ons are opt-in modules** (`data-table/addons/{context-menu,export,pivot}/define`), switched on per table with `addons`, configured with `addonOptions`; `table.addon('export')` returns an add-on's API. `ge-data-table-range-chart` (`data-table/range-chart/define`) charts a range selection.

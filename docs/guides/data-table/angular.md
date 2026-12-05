@@ -21,7 +21,7 @@ import type { ColumnDef, ExportApi, GeDataTable, SortState } from '@gilav21/elem
       [addonOptions]="addonOptions"
       [rowSelection]="selection"
       addons="context-menu export"
-      page-size="20"
+      page-size-options="20 50 100"
       enable-row-selection
       (sort-change)="onSort($event)"
       (row-selection-change)="selection = $any($event).detail"
@@ -50,7 +50,7 @@ export class PeopleComponent {
 ```
 
 - **Schema:** `CUSTOM_ELEMENTS_SCHEMA` on each standalone component (or NgModule) that uses a `ge-` tag.
-- **Properties:** `[data]="..."` is a property binding, so objects and functions pass as values. `[attr.page-size]` would set the attribute; plain `page-size="20"` does too. Use the camelCase property names in `[...]` (`[addonOptions]`, `[getRowId]`).
+- **Properties:** `[data]="..."` is a property binding, so objects and functions pass as values. `page-size-options="20 50 100"` sets an attribute (`[attr.page-size-options]` binds one). Use the camelCase property names in `[...]` (`[addonOptions]`, `[getRowId]`).
 - **Events:** `(sort-change)`, `(row-selection-change)`, `(export-complete)`: Angular binds any DOM event name. `$event` is typed `Event`; cast it (`$any($event).detail`, or a handler taking `Event`).
 - **Two-way state:** there is no `[(...)]` banana box on a custom element: bind the property and listen to its `*-change`.
 - **Change detection:** the table's events run your handlers in the zone (or, zoneless, mark the view with a signal update as usual). Passing a new array to `[data]` is what changes the rows.

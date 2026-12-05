@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DataTableAddon, DataTableAddonHost } from './data-table-addon-kit.js';
 import { registerDataTableAddon } from './data-table-addon-registry.js';
+import { DATA_TABLE_LOCALES, registerDataTableLocale } from './data-table.locales.js';
 import type { GeDataTable } from './data-table.js';
 import { bodyRows, headCell, makeRows, mountTable, q, qa, SAMPLE_COLUMNS, SAMPLE_ROWS, settle, stubDownload, trackTable, type DownloadStub, type SampleRow } from './data-table-fixtures.js';
 import { emulateTouch, mouseDrag, parkMouse, typeText } from './data-table-input-fixtures.js';
@@ -330,12 +331,41 @@ describe('the action buttons addons register', () => {
         await settle(table);
         const labels = (id: string) => qa(table, `[data-column="_actions"] button[data-action-id="${id}"]`).map((b) => b.getAttribute('aria-label'));
         expect(labels('menu')).toEqual(['Row actions', 'Row actions for Alice']);
-        expect(labels('own')).toEqual(['Edit ', 'Edit Alice']);
+        expect(labels('own')).toEqual(['Edit', 'Edit Alice']);
         // the first DRAWN column: hide `name` and the age names the row; a formatter's text is what counts
         table.columns = [{ accessorKey: 'name', header: 'Name' }, { accessorKey: 'age', header: 'Age', cell: (row: SampleRow) => `${row.age} years` }];
         table.columnVisibility = { name: false };
         await settle(table);
         expect(labels('menu')).toEqual(['Row actions for 41 years', 'Row actions for 30 years']);
+    });
+
+    it('names no row by what the user does not see as text: a raw object, a date, a renderer (review)', async () => {
+        const { addon, runs } = probe(uniqueId());
+        const rows = [{ id: 'a', when: new Date(0), who: { name: 'Ada' } }];
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const table = await mountTable({ data: rows, columns: [{ accessorKey: 'when', header: 'When' }] } as never);
+        table.use(addon);
+        runs[0]!.host.registerCellAction({ id: 'menu', onClick: () => undefined });
+        await settle(table);
+        const label = () => q(table, '[data-column="_actions"] button[data-action-id="menu"]').getAttribute('aria-label');
+        expect(label()).toBe('Row actions');
+        table.columns = [{ accessorKey: 'who', header: 'Who' }] as never;
+        await settle(table);
+        expect(label()).toBe('Row actions');
+        table.columns = [{ accessorKey: 'who', header: 'Who', cellRenderer: () => 'Ada' }] as never;
+        await settle(table);
+        expect(label()).toBe('Row actions');
+    });
+
+    it("keeps a translated `rowActions` from a dictionary that has no `rowActionsFor` (written before wave 8) (review)", async () => {
+        const { addon, runs } = probe(uniqueId());
+        registerDataTableLocale('xx-old', { rowActions: 'Zeilenaktionen' });
+        const table = await mountTable({ locale: 'xx-old' });
+        table.use(addon);
+        runs[0]!.host.registerCellAction({ id: 'menu', onClick: () => undefined });
+        await settle(table);
+        expect(qa(table, '[data-column="_actions"] button[data-action-id="menu"]').map((b) => b.getAttribute('aria-label'))).toEqual(Array(SAMPLE_ROWS.length).fill('Zeilenaktionen'));
+        delete DATA_TABLE_LOCALES['xx-old'];
     });
 
     it('draws the header button as the header action the core already handles: hidden until hover, and a press-and-drag on it does not reorder (review)', async () => {

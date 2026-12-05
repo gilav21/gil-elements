@@ -4,12 +4,11 @@
  */
 import { html, nothing } from 'lit';
 import { type DataTableCoreHost, requireProvider } from './data-table-host.js';
-import { cellText } from './data-table-cells.js';
 import { chromeIcon } from './data-table-icons.js';
-import { interpolate } from './data-table.locales.js';
+import { DATA_TABLE_LOCALES, interpolate } from './data-table.locales.js';
 import { reportOncePer } from './data-table-warn.js';
 import type { ColumnDef, FlattenedTreeRow, RowActionContext } from './data-table.types.js';
-import { isSpecialColumnKey } from './data-table.utils.js';
+import { getCellValue, isSpecialColumnKey } from './data-table.utils.js';
 
 export interface ActionsView<T> {
     /** The row's buttons; undefined while no addon registered one, so a consumer's own `_actions` column draws its content as before. `roving`: see `tabStop`; `node`: the tree node in tree mode. */
@@ -40,6 +39,23 @@ function clickOf(slot: { readonly id: string }, run: () => void): void {
     }
 }
 
+/**
+ * The text that names a row on its action buttons: what the column shows as text (its `cell` formatter, or a plain string or number
+ * value). A column drawn by a renderer or a component, or holding an object, a date or a boolean, names nothing (its raw value is not
+ * what the user sees), and so does a formatter that throws (reported once per column).
+ */
+function rowNameOf<T>(column: ColumnDef<T>, row: T): string {
+    if (column.component || column.cellRenderer) return '';
+    try {
+        if (column.cell) return column.cell(row).trim();
+        const value = getCellValue(row, column.accessorKey, column);
+        return typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value)) ? String(value).trim() : '';
+    } catch (error) {
+        reportOncePer(column.cell ?? column, 'rowName', `[ge-data-table] the "cell" of column "${String(column.accessorKey)}" threw while naming a row's actions:`, error);
+        return '';
+    }
+}
+
 export function actionsView<T>(host: DataTableCoreHost<T>): ActionsView<T> {
     const addons = host.provider('addons');
     const cells = addons?.cellActions.slots ?? [];
@@ -48,14 +64,9 @@ export function actionsView<T>(host: DataTableCoreHost<T>): ActionsView<T> {
     const locale = host.resolvedLocale;
     // A row's buttons are told apart by the text of its first drawn data column (`rowActionsFor`); looked up once per render.
     const nameColumn = cells.length === 0 ? undefined : host.provider('columns')?.enhancedColumns().find((c) => !isSpecialColumnKey(c.accessorKey));
-    const rowName = (row: T): string => {
-        if (!nameColumn) return '';
-        try {
-            return cellText(nameColumn, row).trim();
-        } catch {
-            return ''; // a formatter that throws is the cell's to report; the button keeps the plain name
-        }
-    };
+    // A dictionary from before wave 8 has its own `rowActions` but English filled in for `rowActionsFor`: keep its own words.
+    const english = DATA_TABLE_LOCALES.en;
+    const forTemplate = locale.rowActionsFor === english.rowActionsFor && locale.rowActions !== english.rowActions ? null : locale.rowActionsFor;
     return {
         consumerColumn: host.config.columns.some((c) => c.accessorKey === '_actions'),
         // Row buttons follow the rule of every in-cell control: out of the tab order while a roving cell exists (one tab stop per grid; the keyboard
@@ -68,11 +79,11 @@ export function actionsView<T>(host: DataTableCoreHost<T>): ActionsView<T> {
                 const base = requireProvider(host, 'query').rowContext(row, rowIndex);
                 return node ? { ...base, depth: node.depth, isLeaf: node.isLeaf, parentRow: node.parentRow, isExpanded: node.isExpanded } : base;
             };
-            const name = rowName(row);
-            const fallback = name ? interpolate(locale.rowActionsFor, { row: name }) : locale.rowActions;
+            const name = nameColumn ? rowNameOf(nameColumn, row) : '';
+            const fallback = name && forTemplate ? interpolate(forTemplate, { row: name }) : locale.rowActions;
             return cells.map(
                 (slot) =>
-                    html`<button type="button" data-slot="data-table-icon-button" data-size="lg" data-action-id=${slot.id} aria-label=${slot.ariaLabel === undefined ? fallback : interpolate(slot.ariaLabel, { row: name })} aria-haspopup=${slot.haspopup ?? nothing}
+                    html`<button type="button" data-slot="data-table-icon-button" data-size="lg" data-action-id=${slot.id} aria-label=${slot.ariaLabel === undefined ? fallback : interpolate(slot.ariaLabel, { row: name }).trim()} aria-haspopup=${slot.haspopup ?? nothing}
                         aria-expanded=${expandedOf(slot, () => slot.expanded?.(context()))} tabindex=${roving ? '-1' : nothing} @click=${(event: Event) => clickOf(slot, () => slot.onClick(event, context()))}>${slot.icon ?? chromeIcon('more-vertical')}</button>`,
             );
         },

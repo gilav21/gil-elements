@@ -26,7 +26,7 @@ export function People(props: { people: Person[] }) {
         prop:addonOptions={{ 'context-menu': { rowActions: ({ row }: { row: Person }) => [{ label: 'Open', click: () => open(row) }] } }}
         prop:rowSelection={selection()}
         attr:addons="context-menu export"
-        attr:page-size="20"
+        attr:page-size-options="20 50 100"
         attr:enable-row-selection=""
         on:sort-change={(e: CustomEvent<SortState>) => console.log(e.detail)}
         on:row-selection-change={(e: CustomEvent<Record<string, boolean>>) => setSelection(e.detail)}

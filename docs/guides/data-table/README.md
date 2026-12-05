@@ -21,7 +21,7 @@ Import a `define` module (or `full`) **before** the framework first renders the 
 ## Properties, attributes and events
 
 - **Objects and functions are properties.** `data`, `columns`, `getRowId`, `isRowDisabled`, `aiProvider`, `addonOptions`, `renderDetail` and the other function or object options have no attribute. Every framework below has a way to set a property; use it for these.
-- **Scalars are attributes too**, in kebab case: `page-size="20"`, `enable-row-selection`, `show-toolbar="false"` (default-on flags take `"false"`), `locale="he"`, `addons="context-menu export"`.
+- **Scalars are attributes too**, in kebab case: `page-size-options="20 50 100"`, `enable-row-selection`, `show-toolbar="false"` (default-on flags take `"false"`), `locale="he"`, `addons="context-menu export"`. The page size is state, not an attribute: set `paginationState = { pageIndex: 0, pageSize: 20 }` (and list 20 in `page-size-options`).
 - **Events are kebab-case `CustomEvent`s that bubble and cross shadow roots:** `sort-change`, `page-change`, `filter-change`, `query` (one server request per change), `row-selection-change` and one `*-change` per two-way state, `cell-edit`, `row-reorder`, `range-chart-open`, `nl-filter`, and from the add-ons `row-menu-open`, `row-context-menu`, `export-complete`, `export-error`. The payload is `event.detail`; `DataTableEventMap` types it.
 - **Two-way state.** A state the table changes (selection, sort, page, column widths, ...) is a property you can set and a `*-change` event you listen to; writing the property fires no event, so a framework's "controlled" pattern does not loop.
 

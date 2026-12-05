@@ -26,7 +26,7 @@ What every framework shares is in the [overview](README.md). This page is for Sv
   {addonOptions}
   rowSelection={selection}
   addons="context-menu export"
-  page-size="20"
+  page-size-options="20 50 100"
   enable-row-selection
   onsort-change={(e: CustomEvent<SortState>) => console.log(e.detail)}
   onrow-selection-change={(e: CustomEvent<Record<string, boolean>>) => (selection = e.detail)}

@@ -14,6 +14,7 @@ What every framework shares is in the [overview](README.md).
     { accessorKey: 'age', header: 'Age' },
   ];
   table.data = await (await fetch('/api/people')).json();
+  table.paginationState = { pageIndex: 0, pageSize: 20 };
   table.addonOptions = { 'context-menu': { rowActions: ({ row }) => [{ label: 'Open', click: () => location.assign(`/people/${row.id}`) }] } };
 
   table.addEventListener('sort-change', (event) => console.log(event.detail));
@@ -21,7 +22,7 @@ What every framework shares is in the [overview](README.md).
 </script>
 
 <button id="csv">Export CSV</button>
-<ge-data-table id="people" page-size="20" enable-row-selection addons="context-menu export">
+<ge-data-table id="people" page-size-options="20 50 100" enable-row-selection addons="context-menu export">
   <span slot="toolbar-end">People</span>
 </ge-data-table>
 <ge-data-table-range-chart for="people"></ge-data-table-range-chart>

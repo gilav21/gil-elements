@@ -10,7 +10,7 @@ import type { ColumnDef } from '../../data-table.types.js';
 /** The table's locale keys the addon shows; `ContextMenuOptions.locale` overrides any of them. */
 export type ContextMenuLabels = Pick<
     DataTableLocale,
-    'sortAscending' | 'sortDescending' | 'clearSort' | 'pinLeft' | 'pinRight' | 'unpin' | 'hideColumn' | 'showAllColumns' | 'rowActions' | 'columnMenu'
+    'sortAscending' | 'sortDescending' | 'clearSort' | 'pinLeft' | 'pinRight' | 'unpin' | 'hideColumn' | 'showAllColumns' | 'rowActions' | 'rowActionsFor' | 'columnMenu'
 >;
 
 export interface ColumnMenuServices<T> {

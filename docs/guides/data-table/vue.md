@@ -42,7 +42,7 @@ const selection = ref<Record<string, boolean>>({});
     :addonOptions.prop="addonOptions"
     :rowSelection.prop="selection"
     addons="context-menu export"
-    page-size="20"
+    page-size-options="20 50 100"
     enable-row-selection
     @sort-change="(e: CustomEvent<SortState>) => console.log(e.detail)"
     @row-selection-change="(e: CustomEvent<Record<string, boolean>>) => (selection = e.detail)"

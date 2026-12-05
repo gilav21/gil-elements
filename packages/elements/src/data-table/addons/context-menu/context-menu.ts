@@ -258,7 +258,8 @@ export const contextMenuAddon = defineAddon<ContextMenuOptions, unknown>('contex
         life.add(
             host.registerCellAction({
                 id: SLOT_ID,
-                ariaLabel: options.locale?.rowActions,
+                // `rowActionsFor` names the row (`{row}`); a `rowActions` override alone is one name for every row, as asked
+                ariaLabel: options.locale?.rowActionsFor ?? options.locale?.rowActions,
                 haspopup: 'menu',
                 expanded: (context) => openRowId !== null && host.provider('query')?.rowId(context.row) === openRowId,
                 onClick: (event, context) => {

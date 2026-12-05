@@ -25,7 +25,7 @@ export function People({ people }: { people: Person[] }) {
         columns={columns}
         addonOptions={addonOptions}
         addons="context-menu export"
-        page-size="20"
+        page-size-options="20 50 100"
         enable-row-selection=""
         onsort-change={(event: CustomEvent<SortState>) => console.log(event.detail)}
       />
