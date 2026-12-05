@@ -62,6 +62,7 @@ export class GeRichTextView extends UiElement {
     private content?: HTMLDivElement;
     private allowHost: RichTextAllowElement | null = null;
     private stale = true;
+    private releaseStyles: (() => void) | null = null;
 
     constructor() {
         super();
@@ -109,6 +110,10 @@ export class GeRichTextView extends UiElement {
     override connectedCallback(): void {
         super.connectedCallback();
         if (isServer) return;
+        // Per connection, into the tree the view is in now: a view moved into another shadow root or document keeps its
+        // typography there. The sheet is shared and counted, so this adopts it once per tree.
+        const root = this.getRootNode();
+        this.releaseStyles = adoptRichTextContentStyles(root instanceof ShadowRoot ? root : this.ownerDocument);
         const wrapper = this.closest<RichTextAllowElement>('ge-rich-text-allow');
         if (wrapper !== this.allowHost) {
             this.allowHost?.removeEventListener('change', this.onAllowChange);
@@ -123,12 +128,12 @@ export class GeRichTextView extends UiElement {
     override disconnectedCallback(): void {
         this.allowHost?.removeEventListener('change', this.onAllowChange);
         this.allowHost = null;
+        this.releaseStyles?.();
+        this.releaseStyles = null;
         super.disconnectedCallback();
     }
 
     protected override firstUpdated(): void {
-        const root = this.getRootNode();
-        adoptRichTextContentStyles(root instanceof ShadowRoot ? root : this.ownerDocument);
         // A clone of a rendered view already carries its content element; take it over rather than add a second.
         let content = [...this.children].find((child): child is HTMLDivElement => child instanceof HTMLDivElement && child.dataset['slot'] === 'rich-text-view');
         if (!content) {
@@ -175,13 +180,16 @@ export class GeRichTextView extends UiElement {
     private renderDocument(content: HTMLElement): void {
         this.stale = false;
         const value = this.value ?? '';
+        // Decisions from sanitize calls made outside a render (the public `sanitizer`) are not about this document.
+        this.sanitizer.drainResourceDecisions();
         // Anything but 'html' is Markdown, the default, so a removed or unknown `mode` attribute falls back to it.
         content.innerHTML = this.mode !== 'html' && value ? this.markdown.toHtml(value) : this.sanitizer.sanitize(value);
-        freezeTaskCheckboxes(content);
+        const locale = resolveRichTextLocale(this.locale);
+        freezeTaskCheckboxes(content, locale.toolbar.taskList);
         // Over the DOM, not the string: the pass is idempotent, so a document that already carries token spans
         // re-highlights rather than nesting a second layer.
         highlightCodeBlocks(content);
-        labelBlockedImages(content, this.blockedImageMessage ?? resolveRichTextLocale(this.locale).editor.blockedImage);
+        labelBlockedImages(content, this.blockedImageMessage ?? locale.editor.blockedImage);
         // The sanitizer buffers its decisions and only this drains them, so a live preview cannot grow it without bound.
         reportResourceDecisions(
             this.sanitizer.drainResourceDecisions(),
@@ -196,15 +204,15 @@ export class GeRichTextView extends UiElement {
  * unavailable (`aria-disabled`, not `disabled`, so screen-reader form navigation still finds a checked task), and
  * named from the task's own text.
  */
-function freezeTaskCheckboxes(root: HTMLElement): void {
+function freezeTaskCheckboxes(root: HTMLElement, fallbackLabel: string): void {
     for (const box of root.querySelectorAll<HTMLInputElement>(TASK_CHECKBOX)) {
         const item = box.closest<HTMLElement>('li[data-task]');
         box.checked = item?.dataset['checked'] === 'true';
         box.tabIndex = -1;
         box.setAttribute('aria-disabled', 'true');
         box.removeAttribute('aria-readonly');
-        const label = item ? ownText(item) : '';
-        if (label) box.setAttribute('aria-label', label);
+        // An empty task still needs a name, or a reader announces a bare "checkbox".
+        box.setAttribute('aria-label', (item ? ownText(item) : '') || fallbackLabel);
     }
 }
 

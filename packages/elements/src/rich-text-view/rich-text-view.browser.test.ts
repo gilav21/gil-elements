@@ -120,6 +120,33 @@ describe('ge-rich-text-view', () => {
         expect(boxes.map((b) => b.checked)).toEqual([false, true, false]);
     });
 
+    it('names an empty task checkbox with the locale fallback', async () => {
+        const el = await htmlView('<ul data-task-list><li data-task data-checked="false"><input type="checkbox"><span></span></li></ul>');
+        expect(content(el).querySelector('input')!.getAttribute('aria-label')).toBe('Task List');
+        const { violations } = await axe.run(content(el));
+        expect(violations.map((v) => v.id)).toEqual([]);
+    });
+
+    it('keeps its typography after moving into another shadow root', async () => {
+        const el = await htmlView('<blockquote><p>Q</p></blockquote>');
+        const host = (await mount('<div></div>')).firstElementChild!;
+        const shadow = host.attachShadow({ mode: 'open' });
+        shadow.append(el);
+        await el.updateComplete;
+        expect(getComputedStyle(content(el).querySelector('blockquote')!).borderInlineStartWidth).toBe('4px');
+    });
+
+    it('reports only the resources of the rendered document, not of outside sanitize calls', async () => {
+        const seen: ResourcePolicyDecision[] = [];
+        const el = await view((v) => {
+            v.allowedImageHosts = ['cdn.trusted.com'];
+            v.addEventListener('image-blocked', (event) => seen.push((event as CustomEvent<ResourcePolicyDecision>).detail));
+        });
+        el.sanitizer.sanitize(`<img src="${TRACKER}">`);
+        await set(el, { value: 'hello' });
+        expect(seen).toEqual([]);
+    });
+
     it('falls back to markdown when the mode attribute is removed or unknown', async () => {
         const page = await mount('<ge-rich-text-view mode="html" value="**bold**"></ge-rich-text-view>');
         const el = page.querySelector<GeRichTextView>('ge-rich-text-view')!;
@@ -277,6 +304,15 @@ describe('ge-rich-text-view: typography (browser)', () => {
         expect(text.backgroundColor).toBe('rgba(0, 0, 0, 0)');
         expect(px(text.paddingLeft)).toBe(0);
         expect(getComputedStyle(content(el).querySelector('a[data-mention]')!).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    });
+
+    it('gives text in its own font size a line height in proportion, under every size preset', async () => {
+        const el = await htmlView('<p><span style="font-size: 32px">Big headline text</span></p>');
+        for (const size of ['sm', 'lg'] as const) {
+            await set(el, { size });
+            const span = content(el).querySelector('span')!;
+            expect(px(getComputedStyle(span).lineHeight), size).toBeGreaterThan(32);
+        }
     });
 
     it('orders the text size presets sm < default < lg', async () => {

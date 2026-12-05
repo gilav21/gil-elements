@@ -10,10 +10,10 @@
 /* Text-size presets, the editor's `size` values; the document inherits them through the slot. */
 :host([size='sm']) {
     font-size: 0.875rem;
-    line-height: 1.25rem;
+    line-height: calc(1.25 / 0.875);
 }
 
 :host([size='lg']) {
     font-size: 1.125rem;
-    line-height: 1.75rem;
+    line-height: calc(1.75 / 1.125);
 }
