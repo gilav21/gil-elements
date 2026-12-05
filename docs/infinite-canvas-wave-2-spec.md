@@ -102,13 +102,18 @@ files (wave 4 on) are named otherwise: `node-editor.ts`, `node-editor-<part>.ts`
    ports and every wire dropped (`portAnchor` finds no port). Candidate bug 29. Callers serialise the authored nodes (the
    editor's `nodes`), not the materialised ones, or a typed node's label is saved as an authored title.
 8. **`deserializeGraph` checks every entry**: each node is an object with a string or finite numeric `id` (unique), finite `x` and
-   `y`, and correctly typed optional fields and ports; each connection has a string `id` (unique) and `[node, port]` ends. Any
+   `y`, and correctly typed optional fields and ports; each connection has a string `id` and `[node, port]` ends. Any
    failure is a `GraphFormatError` naming the entry. Angular checked only the envelope (bug 25).
 9. **`indexGraph` keys ids with their kind**, so node `1` and node `'1'` do not share an `occupied` / `pairs` entry and the indexed
    `canConnect` answers as the scan does. Bug 27.
 10. **`withMaterializedTypes` remembers a state-dependent node per (node, ports array)**: with the authored list, an unchanged state
     gives back the same node and the same array. Angular rebuilt it every pass, so one `portsFor` type made the rendered list new
     on every change and the canvas re-mounted it. Candidate bug 30.
+11. **A `portsFor` type's node with no state yet takes the type's `ports`**, as `NodeTypeDefinition.portsFor` documents. Angular
+    calls `portsFor(undefined)`, which throws on the render path for a `portsFor` that reads into its state. Candidate bug 33.
+
+Duplicate connection ids are accepted on load on purpose: `connectionId` can give two connections one id (bug 32), and a graph
+the editor saved must always reopen.
 
 ## 5. Test map
 
@@ -118,17 +123,34 @@ files (wave 4 on) are named otherwise: `node-editor.ts`, `node-editor-<part>.ts`
 | `validate.spec` (27) | `node-editor/node-editor.validate.node.test.ts` | verbatim, + 1 (deviation 9) |
 | `history.spec` (21) | `node-editor/node-editor.history.node.test.ts` | verbatim |
 | `layout.spec` (24) | `node-editor/node-editor.layout.node.test.ts` | verbatim |
-| `materialize.spec` (16) | `node-editor/node-editor.materialize.node.test.ts` | verbatim, + 1 (deviation 10) |
+| `materialize.spec` (16) | `node-editor/node-editor.materialize.node.test.ts` | verbatim, + 2 (deviations 10 and 11) |
 | `serialize.spec` (17) | `node-editor/node-editor.serialize.node.test.ts` | verbatim, + 18 for deviations 1-3 and 6-8 |
 | `lib/touch.spec` `onDoubleTap` (9) | `shared/touch.browser.test.ts` | same cases, + 3 (deviations 4 and 5, a drag that returns) |
-| (none) | `shared/read-signal.node.test.ts` | 20 cases (diamonds, release during a notification) |
+| (none) | `shared/read-signal.node.test.ts` | 22 cases (diamonds, release and re-entrant writes during a notification) |
 | (none) | `infinite-canvas/infinite-canvas-boundary.node.test.ts` | rules on synthetic sources, each model file, canvas and editor sources |
 
 ## 6. Size
 
 | Entry | Measured (gzip) | Budget |
 |---|---|---|
-| `infinite-canvas/node-editor/index.js` | 7,338 B | 7,710 B |
+| `infinite-canvas/node-editor/index.js` | 7,346 B | 7,720 B |
 
 The entry is the model (5.7 kB, of which ~0.8 kB is the per-entry validation of deviation 8) plus the shared `touch` chunk (1.6 kB) that `defaultMetrics()` pulls in through `isTouchDevice`.
 No other entry changed size.
+
+## 7. Known follow-ups (review capped after three rounds)
+
+Left after the third `code-review high` round; none is a crash, data loss or accessibility break in normal use.
+
+- `connectionId` joins endpoints without a kind or an escape: node `1` / `'1'`, or ids containing `:` / `->`, can give two
+  connections one id, and `removeConnections` then removes both (port doc A.5 bug 32). Changing the id format changes saved ids, so
+  it is a decision for the element wave.
+- `withDerivedHeights` builds a new node per call for a node whose stored height is stale (every node fresh from
+  `deserializeGraph`), so the identity caches downstream miss until the editor writes heights back (performance; wave 4 owns it).
+- Typed nodes' own `accent` is not serialised (ports and accent are written only for untyped nodes).
+- `deserializeGraph` accepts a non-integer, negative or `NaN` `version` as v1, and checks a port's `id` / `direction` / `label`
+  but not `type` / `multiple` / `disabled`; it hands back the document's own `ports` arrays rather than copies.
+- `findUnserializableState` flags an object property explicitly set to `undefined` (JSON drops it, a read still gives `undefined`).
+- The boundary test's comment and string stripping is regex-based: a string holding `/*` or `//` can hide code from the DOM check.
+- `onDoubleTap` uses `lastTap = 0` as "none pending", so with a clock at the epoch (fake timers) a first tap near (0, 0) fires.
+- `apply('rewire')` / `invert` can undo a connection the rewire never added (port doc A.5 bug 31, kept as Angular).

@@ -99,6 +99,18 @@ describe('signal', () => {
         expect(late).toHaveBeenCalledWith(2);
     });
 
+    it('never leaves a listener holding an older value when a listener writes again', () => {
+        const value = signal(0);
+        const seen: number[] = [];
+        value.subscribe((v) => {
+            if (v === 1) value.set(2);
+        });
+        value.subscribe((v) => seen.push(v));
+        value.set(1);
+        expect(seen).toEqual([2]);
+        expect(value.get()).toBe(2);
+    });
+
     it('does not run a listener that an earlier listener released during the same change', () => {
         const value = signal(0);
         const later = vi.fn();
@@ -213,6 +225,18 @@ describe('computed', () => {
         b.subscribe((v) => seen.push(v));
         a.set(2);
         expect(seen).toEqual([4]);
+    });
+
+    it('never leaves its listener holding an older value when a listener writes the source again', () => {
+        const a = signal(0);
+        const doubled = computed(() => a.get() * 2, [a]);
+        const seen: number[] = [];
+        doubled.subscribe((v) => {
+            if (v === 2) a.set(5);
+        });
+        doubled.subscribe((v) => seen.push(v));
+        a.set(1);
+        expect(seen).toEqual([10]);
     });
 
     it('notifies when another listener of the source read it first', () => {

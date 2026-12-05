@@ -43,12 +43,16 @@ export type SignalEquality<T> = (a: T, b: T) => boolean;
 /** How many times each signal has changed, for `computed` to see whether a source moved without listening to it. */
 const versions = new WeakMap<ReadSignal<unknown>, () => number>();
 
-/** Runs every listener, then rethrows the first error any of them threw. */
-function notify<T>(listeners: ReadonlySet<(value: T) => void>, value: T): void {
+/**
+ * Runs every listener, then rethrows the first error any of them threw. Stops early once `superseded()`: a listener wrote the
+ * signal again, and that newer notification has already reached every listener, so the rest must not get the older value.
+ */
+function notify<T>(listeners: ReadonlySet<(value: T) => void>, value: T, superseded: () => boolean): void {
     let failure: { error: unknown } | null = null;
     // A copy: a listener may subscribe or unsubscribe while this runs. One released by an earlier listener is skipped: its
     // unsubscribe has returned, so it must not run again.
     for (const listener of [...listeners]) {
+        if (superseded()) break;
         if (!listeners.has(listener)) continue;
         try {
             listener(value);
@@ -85,8 +89,8 @@ export function signal<T>(initial: T, equal: SignalEquality<T> = Object.is): Wri
         set(next: T): void {
             if (equal(value, next)) return;
             value = next;
-            version++;
-            notify(listeners, value);
+            const at = ++version;
+            notify(listeners, value, () => version !== at);
         },
         update(next: (value: T) => T): void {
             writable.set(next(value));
@@ -128,8 +132,8 @@ export function computed<T>(derive: () => T, sources: readonly ReadSignal<unknow
     const onSourceChange = (): void => {
         refresh();
         if (version === notified) return;
-        notified = version;
-        notify(listeners, value);
+        const at = (notified = version);
+        notify(listeners, value, () => version !== at);
     };
 
     const result: ReadSignal<T> = {

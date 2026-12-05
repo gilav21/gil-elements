@@ -211,11 +211,6 @@ describe('each entry is validated, not only the envelope (deviation: Angular thr
         ['malformed ports', doc([{ id: 'a', x: 0, y: 0, ports: [{ id: 'p' }] }]), /`ports`/],
         ['a connection without from', doc([{ id: 'a', x: 0, y: 0 }], [{ id: 'c', to: ['a', 'p'] }]), /connection 0 needs/],
         ['a connection that is null', doc([], [null]), /connection 0 needs/],
-        [
-            'a repeated connection id',
-            doc([{ id: 'a', x: 0, y: 0 }], [{ id: 'c', from: ['a', 'o'], to: ['a', 'i'] }, { id: 'c', from: ['a', 'o'], to: ['a', 'j'] }]),
-            /connection 1 repeats the id “c”/,
-        ],
     ])('rejects %s with a GraphFormatError naming it', (_name, input, message) => {
         expect(() => deserializeGraph(input)).toThrow(GraphFormatError);
         expect(() => deserializeGraph(input)).toThrow(message);
@@ -225,5 +220,11 @@ describe('each entry is validated, not only the envelope (deviation: Angular thr
         const back = deserializeGraph(doc([{ id: 1, type: null, x: 0, y: 0 }, { id: 2, x: 5, y: 5 }], [{ id: 'c', from: [1, 'o'], to: [2, 'i'] }]));
         expect(back.nodes.map((n) => n.id)).toEqual([1, 2]);
         expect(back.connections[0]).toMatchObject({ source: 1, target: 2 });
+    });
+
+    // `connectionId` can give two connections one id (node `1` and `'1'`), and the editor saves what it made: never refuse to reopen it.
+    it('loads connections that share an id', () => {
+        const back = deserializeGraph(doc([{ id: 'a', x: 0, y: 0 }], [{ id: 'c', from: ['a', 'o'], to: ['a', 'i'] }, { id: 'c', from: ['a', 'o'], to: ['a', 'j'] }]));
+        expect(back.connections).toHaveLength(2);
     });
 });

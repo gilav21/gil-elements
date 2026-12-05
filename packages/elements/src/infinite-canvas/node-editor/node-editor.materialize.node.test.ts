@@ -141,6 +141,19 @@ describe('withMaterializedTypes', () => {
             expect(third[0]!.ports?.map(p => p.id)).toEqual(['url', 'body']);
         });
 
+        // Deviation: Angular called `portsFor(undefined)`, which throws for a `portsFor` that reads into its state.
+        it('takes the type ports, without asking portsFor, while the node has no state', () => {
+            const strict: NodeTypeDefinition = {
+                id: 'strict',
+                label: 'Strict',
+                ports: [{ id: 'fallback', direction: 'in', label: 'F' }],
+                portsFor: (state) => (state as { ports: readonly NodePortDefinition[] }).ports,
+            };
+            const defs = indexDefinitions([strict]);
+            expect(withMaterializedTypes([node('a', 'strict')], defs)[0]!.ports?.map(p => p.id)).toEqual(['fallback']);
+            expect(withMaterializedTypes([node('a', 'strict')], defs, () => undefined)[0]!.ports?.map(p => p.id)).toEqual(['fallback']);
+        });
+
         it('grows a port when the state gains one', () => {
             const states = new Map<string, unknown>([['a', { ports: ['url'] }]]);
             const stateOf = (id: unknown): unknown => states.get(String(id));

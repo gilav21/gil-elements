@@ -175,11 +175,8 @@ export function deserializeGraph(input: unknown): DeserializedGraph {
         };
     });
 
-    const ids = new Set<string>();
     const connections: NodeConnection[] = (graph.connections as unknown[]).map((entry, index) => {
         const c = readConnection(entry, index);
-        if (ids.has(c.id)) throw new GraphFormatError(`connection ${index} repeats the id “${c.id}”.`);
-        ids.add(c.id);
         if (!known.has(c.from[0]) || !known.has(c.to[0])) {
             throw new GraphFormatError(
                 `connection “${c.id}” refers to a node that is not in the document.`,

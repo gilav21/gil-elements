@@ -149,8 +149,13 @@ function portsOfType(
     // on every node's state — a keystroke in a text node would recompute the
     // lot. Confining the read to the types that need it keeps that cost where
     // it was asked for.
-    return definition.portsFor
-        ? (definition.portsFor(stateOf?.(node.id, node.type)) as readonly NodePort[])
+    //
+    // A node with no state yet takes `ports`, as `NodeTypeDefinition.portsFor`
+    // documents; Angular called `portsFor(undefined)`, which throws on the
+    // render path for a `portsFor` that reads into its state.
+    const state = definition.portsFor ? stateOf?.(node.id, node.type) : undefined;
+    return definition.portsFor && state !== undefined
+        ? (definition.portsFor(state) as readonly NodePort[])
         : (definition.ports as readonly NodePort[]);
 }
 

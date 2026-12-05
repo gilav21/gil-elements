@@ -154,7 +154,7 @@ removed in `disconnectedCallback`. Empty space is decided on `composedPath()` (s
 |---|---|---|
 | `infinite-canvas/define.js` | 11,781 B | 12,380 B |
 | `infinite-canvas/index.js` | 12,015 B | 12,620 B |
-| `infinite-canvas/node-editor/index.js` (wave 2, model only) | 7,338 B | 7,710 B |
+| `infinite-canvas/node-editor/index.js` (wave 2, model only) | 7,346 B | 7,720 B |
 
 Estimates for later waves (gzip, define bundles including the canvas): node editor ~30 kB (canvas 12 + model 5 + runtime 8
 + element 6), each addon 2-8 kB, stdlib ~4 kB, each node-editor locale module < 2 kB.
@@ -229,7 +229,7 @@ Core canvas (found while porting wave 1):
 11. Doc slips: the `hitTest` doc comment sits above `moveItems`; `CanvasPointerOptions.zoomSensitivity`'s doc has a broken
     sentence ("The default A 100px notch...").
 
-Node editor and addons: Appendix A, section A.5 (15 likely and 8 less certain from planning; 24-31 found while porting wave 2).
+Node editor and addons: Appendix A, section A.5 (15 likely and 8 less certain from planning; 24-33 found while porting wave 2).
 
 ---
 
@@ -795,6 +795,12 @@ Found while porting wave 2 (bugs 1-3 above are fixed in the Lit model, `docs/inf
 31. `node-editor.history.ts:183-191` — `apply('rewire')` skips an `added` connection whose id already exists, but `invert` still
     lists it under `removed`, so undoing such a rewire deletes a connection the rewire never added. Kept as Angular (the editor
     derives connection ids from endpoints, so it needs a custom-id graph to happen).
+32. `node-editor.graph.ts:205-207` — `connectionId` is `${node}:${port}->${node}:${port}` with no kind or escaping: node `1` and
+    node `'1'`, or ids containing `:` / `->` (node `a:b` port `c` vs node `a` port `b:c`), give two connections one id, and
+    `removeConnections` (by id) then removes both. Kept as Angular in wave 2 (changing it changes saved ids).
+33. `node-editor.materialize.ts:126-127` — `portsFor(stateOf?.(...))` is called with `undefined` for a node whose state is not
+    set yet, though `NodeTypeDefinition.portsFor` says "`ports` stays the fallback, used for a node whose state is not set yet";
+    a `portsFor` that reads into its state throws on the render path. Fixed in Lit (wave 2 deviation 11).
 
 ---
 
