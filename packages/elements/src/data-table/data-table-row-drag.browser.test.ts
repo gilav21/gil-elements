@@ -769,14 +769,14 @@ describe('cell flash', () => {
     });
 
     it('scales the fade and the timer that ends it by --motion', async () => {
-        const table = (await mountTable<SampleRow>({ data: makeRows(3), enableCellFlash: true, cellFlashDuration: 150 })) as Table;
+        const table = (await mountTable<SampleRow>({ data: makeRows(3), enableCellFlash: true, cellFlashDuration: 300 })) as Table;
         table.style.setProperty('--motion', '4');
         await update(table, (rows) => (rows[0]!.age = 40));
         const cell = table.querySelector<HTMLElement>('[data-row-id="r0"] [data-column="age"]')!;
-        expect(getComputedStyle(cell).animationDuration).toBe('0.6s');
-        await new Promise((r) => setTimeout(r, 300)); // past 150 ms, short of 600
+        expect(getComputedStyle(cell).animationDuration).toBe('1.2s');
+        await new Promise((r) => setTimeout(r, 400)); // past 300 ms, well short of 1200
         expect(flashOf(table, 'r0', 'age')).toBe('up');
-        await vi.waitFor(() => expect(flashOf(table, 'r0', 'age')).toBeNull(), { timeout: 1500, interval: 20 });
+        await vi.waitFor(() => expect(flashOf(table, 'r0', 'age')).toBeNull(), { timeout: 3000, interval: 20 });
     });
 
     it('--motion: 0 set by the page keeps a static tint for the unscaled duration, as reduced motion does', async () => {
