@@ -152,6 +152,8 @@ export interface DataTableLocale extends LocaleMeta {
     rowDragHint: string;
     /** Wave 7: default `aria-label` of an addon's row action button (the header one is `columnMenu`). */
     rowActions: string;
+    /** Wave 8: the same, naming the row: `{row}` is the text of the row's first drawn data column (`rowActions` is used when that is empty). */
+    rowActionsFor: string;
     /** Wave 7 (AI): the natural-language filter box's label, its submit button, and its announcements. */
     nlFilterLabel: string;
     nlFilterApply: string;
@@ -288,6 +290,7 @@ const en: DataTableLocale = {
     rowMovedAnnouncement: 'Row moved to position {position} of {total}',
     rowDragHint: 'Alt+Up or Alt+Down arrow moves the focused row',
     rowActions: 'Row actions',
+    rowActionsFor: 'Row actions for {row}',
     nlFilterLabel: 'Filter with a question',
     nlFilterApply: 'Apply',
     nlFilterRunning: 'Filtering…',

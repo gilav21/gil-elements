@@ -20,4 +20,17 @@ describe('package.json sideEffects', () => {
             expect(patterns.some((pattern) => pattern.test(source)), source).toBe(true);
         }
     });
+
+    it('lists the locale modules and the full bundle (wave 8: each exists only for what it registers), built and as sources, and exports them', () => {
+        const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8')) as { sideEffects: string[]; exports: Record<string, { default: string; development: string }> };
+        const vite = readFileSync(new URL('vite.config.ts', root), 'utf8');
+        const entries = [...vite.matchAll(/'(data-table\/(?:locales\/[a-z-]+|full))':/g)].map((match) => match[1] as string);
+        expect(entries).toHaveLength(10);
+        const patterns = pkg.sideEffects.map(globToRegex);
+        for (const entry of entries) {
+            const exported = pkg.exports[`./${entry}`];
+            expect(exported, entry).toEqual(expect.objectContaining({ default: `./dist/${entry}.js`, development: `./src/${entry}.ts` }));
+            for (const file of [`dist/${entry}.js`, `src/${entry}.ts`]) expect(patterns.some((pattern) => pattern.test(file)), file).toBe(true);
+        }
+    });
 });

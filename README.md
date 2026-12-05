@@ -54,6 +54,22 @@ Importing a class (`@gilav21/elements/badge`) never registers a tag; importing `
 
 Attributes: `value`, `mode` (`markdown` by default), `size`, `dir`, `allowed-image-hosts`, `allowed-link-schemes`, `blocked-image-message`, `locale`. Event: `image-blocked`. Content saved with actions works with `bindRichTextActions(viewOrAncestor, { handlers, sanitizer: view })`.
 
+## Data table
+
+`ge-data-table` is a light-DOM data grid: sorting, filtering, paging, selection, tree and grouped rows, virtual scroll, editing, range selection and clipboard, plus add-ons. `data`, `columns` and the function options are properties; scalars are attributes too.
+
+```html
+<script type="module">
+  import '@gilav21/elements/data-table/full';      // the table, its add-ons and the range chart; or each `define` alone
+  import '@gilav21/elements/data-table/locales/he'; // also `ar de fr es ja zh ru pt`
+</script>
+<ge-data-table addons="context-menu export pivot" locale="he" page-size="20"></ge-data-table>
+```
+
+- **Add-ons are opt-in modules** (`data-table/addons/{context-menu,export,pivot}/define`), switched on per table with `addons`, configured with `addonOptions`; `table.addon('export')` returns an add-on's API. `ge-data-table-range-chart` (`data-table/range-chart/define`) charts a range selection.
+- **Locales are opt-in modules:** `data-table/locales/<code>` registers the table's, the export add-on's and the range chart's strings.
+- **From a framework:** [vanilla JS](docs/guides/data-table/vanilla.md), [React](docs/guides/data-table/react.md), [Vue](docs/guides/data-table/vue.md), [Angular](docs/guides/data-table/angular.md), [Svelte](docs/guides/data-table/svelte.md), [Solid](docs/guides/data-table/solid.md); [what they share](docs/guides/data-table/README.md), including framework components as cells.
+
 ## Develop
 
 ```bash

@@ -9,7 +9,10 @@
     "**/define.ts",
     "**/data-table/lazy/*.js",
     "**/data-table/lazy/*.ts",
-    "**/rich-text-editor/locales/*"
+    "**/rich-text-editor/locales/*",
+    "**/data-table/locales/*",
+    "**/data-table/full.js",
+    "**/data-table/full.ts"
   ],
   "files": [
     "dist",
@@ -1745,6 +1748,56 @@
       "types": "./dist/data-table/range-chart/define.d.ts",
       "development": "./src/data-table/range-chart/define.ts",
       "default": "./dist/data-table/range-chart/define.js"
+    },
+    "./data-table/full": {
+      "types": "./dist/data-table/full.d.ts",
+      "development": "./src/data-table/full.ts",
+      "default": "./dist/data-table/full.js"
+    },
+    "./data-table/locales/he": {
+      "types": "./dist/data-table/locales/he.d.ts",
+      "development": "./src/data-table/locales/he.ts",
+      "default": "./dist/data-table/locales/he.js"
+    },
+    "./data-table/locales/ar": {
+      "types": "./dist/data-table/locales/ar.d.ts",
+      "development": "./src/data-table/locales/ar.ts",
+      "default": "./dist/data-table/locales/ar.js"
+    },
+    "./data-table/locales/de": {
+      "types": "./dist/data-table/locales/de.d.ts",
+      "development": "./src/data-table/locales/de.ts",
+      "default": "./dist/data-table/locales/de.js"
+    },
+    "./data-table/locales/fr": {
+      "types": "./dist/data-table/locales/fr.d.ts",
+      "development": "./src/data-table/locales/fr.ts",
+      "default": "./dist/data-table/locales/fr.js"
+    },
+    "./data-table/locales/es": {
+      "types": "./dist/data-table/locales/es.d.ts",
+      "development": "./src/data-table/locales/es.ts",
+      "default": "./dist/data-table/locales/es.js"
+    },
+    "./data-table/locales/ja": {
+      "types": "./dist/data-table/locales/ja.d.ts",
+      "development": "./src/data-table/locales/ja.ts",
+      "default": "./dist/data-table/locales/ja.js"
+    },
+    "./data-table/locales/zh": {
+      "types": "./dist/data-table/locales/zh.d.ts",
+      "development": "./src/data-table/locales/zh.ts",
+      "default": "./dist/data-table/locales/zh.js"
+    },
+    "./data-table/locales/ru": {
+      "types": "./dist/data-table/locales/ru.d.ts",
+      "development": "./src/data-table/locales/ru.ts",
+      "default": "./dist/data-table/locales/ru.js"
+    },
+    "./data-table/locales/pt": {
+      "types": "./dist/data-table/locales/pt.d.ts",
+      "development": "./src/data-table/locales/pt.ts",
+      "default": "./dist/data-table/locales/pt.js"
     },
     "./rich-text-view": {
       "types": "./dist/rich-text-view/index.d.ts",

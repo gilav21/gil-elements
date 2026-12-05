@@ -530,9 +530,10 @@ describe('the ⋮ buttons', () => {
         expect(headButton(table, 'name').tabIndex).toBe(0);
         const nodes = await axTree();
         const named = (name: string) => nodes.filter((n) => n.role?.value === 'button' && n.name?.value === name);
-        expect(named('Row actions')).toHaveLength(SAMPLE_ROWS.length);
+        // each row's button names its row (wave 8): the first column's text
+        for (const row of SAMPLE_ROWS) expect(named(`Row actions for ${row.name}`), row.name).toHaveLength(1);
         expect(named('Column menu for Name')).toHaveLength(1);
-        expect(axProps(named('Row actions')[0])['hasPopup']).toBe('menu');
+        expect(axProps(named(`Row actions for ${SAMPLE_ROWS[0]!.name}`)[0])['hasPopup']).toBe('menu');
 
         await userEvent.click(kebab);
         await settle(table);

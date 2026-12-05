@@ -359,6 +359,18 @@ export default defineConfig({
                 'data-table/addons/export/define': 'src/data-table/addons/export/define.ts',
                 'data-table/addons/context-menu/index': 'src/data-table/addons/context-menu/index.ts',
                 'data-table/addons/context-menu/define': 'src/data-table/addons/context-menu/define.ts',
+                // The table, its three addons and the range chart in one import (wave 8).
+                'data-table/full': 'src/data-table/full.ts',
+                // The other languages: each module registers the table's, the export addon's and the range chart's dictionaries.
+                'data-table/locales/he': 'src/data-table/locales/he.ts',
+                'data-table/locales/ar': 'src/data-table/locales/ar.ts',
+                'data-table/locales/de': 'src/data-table/locales/de.ts',
+                'data-table/locales/fr': 'src/data-table/locales/fr.ts',
+                'data-table/locales/es': 'src/data-table/locales/es.ts',
+                'data-table/locales/ja': 'src/data-table/locales/ja.ts',
+                'data-table/locales/zh': 'src/data-table/locales/zh.ts',
+                'data-table/locales/ru': 'src/data-table/locales/ru.ts',
+                'data-table/locales/pt': 'src/data-table/locales/pt.ts',
                 'rich-text-view/index': 'src/rich-text-view/index.ts',
                 'rich-text-view/define': 'src/rich-text-view/define.ts',
             },

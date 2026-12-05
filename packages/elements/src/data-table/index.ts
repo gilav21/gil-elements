@@ -11,6 +11,8 @@ export { KEY_PRIORITY } from './data-table-registry.js';
 export type { DataTableAddonEvents, DataTableEventMap, DataTableInteractionEvents, DataTableModelEvents, NlFilterEventDetail } from './data-table-events.js';
 export { defineAddon as defineDataTableAddon, type DataTableAddon, type DataTableAddonContext, type DataTableAddonHost, type DataTableAddonServiceKey } from './data-table-addon-kit.js';
 export { registerDataTableAddon } from './data-table-addon-registry.js';
+export { registerAddonLocale } from '../shared/addon-locale-register.js';
+export type { AddonLocaleTable } from './data-table-addon-kit.js';
 export type { CellActionSlot, HeaderActionSlot } from './data-table-providers.js';
 export {
     DATA_TABLE_LOCALES,

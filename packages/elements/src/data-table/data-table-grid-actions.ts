@@ -4,6 +4,7 @@
  */
 import { html, nothing } from 'lit';
 import { type DataTableCoreHost, requireProvider } from './data-table-host.js';
+import { cellText } from './data-table-cells.js';
 import { chromeIcon } from './data-table-icons.js';
 import { interpolate } from './data-table.locales.js';
 import { reportOncePer } from './data-table-warn.js';
@@ -45,6 +46,16 @@ export function actionsView<T>(host: DataTableCoreHost<T>): ActionsView<T> {
     const heads = addons?.headerActions.slots ?? [];
     if (cells.length === 0 && heads.length === 0) return { cell: () => undefined, head: () => nothing, consumerColumn: false };
     const locale = host.resolvedLocale;
+    // A row's buttons are told apart by the text of its first drawn data column (`rowActionsFor`); looked up once per render.
+    const nameColumn = cells.length === 0 ? undefined : host.provider('columns')?.enhancedColumns().find((c) => !isSpecialColumnKey(c.accessorKey));
+    const rowName = (row: T): string => {
+        if (!nameColumn) return '';
+        try {
+            return cellText(nameColumn, row).trim();
+        } catch {
+            return ''; // a formatter that throws is the cell's to report; the button keeps the plain name
+        }
+    };
     return {
         consumerColumn: host.config.columns.some((c) => c.accessorKey === '_actions'),
         // Row buttons follow the rule of every in-cell control: out of the tab order while a roving cell exists (one tab stop per grid; the keyboard
@@ -57,9 +68,11 @@ export function actionsView<T>(host: DataTableCoreHost<T>): ActionsView<T> {
                 const base = requireProvider(host, 'query').rowContext(row, rowIndex);
                 return node ? { ...base, depth: node.depth, isLeaf: node.isLeaf, parentRow: node.parentRow, isExpanded: node.isExpanded } : base;
             };
+            const name = rowName(row);
+            const fallback = name ? interpolate(locale.rowActionsFor, { row: name }) : locale.rowActions;
             return cells.map(
                 (slot) =>
-                    html`<button type="button" data-slot="data-table-icon-button" data-size="lg" data-action-id=${slot.id} aria-label=${slot.ariaLabel ?? locale.rowActions} aria-haspopup=${slot.haspopup ?? nothing}
+                    html`<button type="button" data-slot="data-table-icon-button" data-size="lg" data-action-id=${slot.id} aria-label=${slot.ariaLabel === undefined ? fallback : interpolate(slot.ariaLabel, { row: name })} aria-haspopup=${slot.haspopup ?? nothing}
                         aria-expanded=${expandedOf(slot, () => slot.expanded?.(context()))} tabindex=${roving ? '-1' : nothing} @click=${(event: Event) => clickOf(slot, () => slot.onClick(event, context()))}>${slot.icon ?? chromeIcon('more-vertical')}</button>`,
             );
         },

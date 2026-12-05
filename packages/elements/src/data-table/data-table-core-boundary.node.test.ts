@@ -3,10 +3,12 @@ import { posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const DIRECTORY = new URL('.', import.meta.url);
+/** What gathers the table and its addons, so is no part of the core: the `full` bundle and the locale modules (wave 8, own rules below). */
+const isGatherer = (name: string): boolean => name === 'full.ts' || name.startsWith('locales/');
 /** Every source of the folder, `lazy/` and `sub/` included (relative, forward slashes); the addons are what the rules keep out, not part of the core. */
 const SOURCES = (readdirSync(DIRECTORY, { recursive: true }) as string[])
     .map((name) => name.replaceAll('\\', '/'))
-    .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && !name.startsWith('addons/'));
+    .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && !name.startsWith('addons/') && !isGatherer(name));
 /** The addon kit is the one core module that is about addons; it still imports none of them. */
 const CORE = SOURCES.filter((name) => name !== 'data-table-addon-kit.ts');
 /** A controller implementation; `data-table-controllers.ts` is the contract and assembler, not one. */
@@ -148,4 +150,27 @@ describe('the table core', () => {
             expect(importsOf(source)).not.toContain('lit');
         },
     );
+});
+
+describe('the locale modules and the full bundle (wave 8)', () => {
+    const LOCALE_SOURCES = readdirSync(new URL('locales/', DIRECTORY))
+        .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
+        .map((name) => `locales/${name}`);
+    /** A language costs its dictionaries and the two register functions, never the code of the table or of an addon. */
+    const LOCALE_IMPORTS = ['../../shared/addon-locale-register.js', '../addons/export/export-locale.js', '../data-table.locales.js', '../range-chart/range-chart-locale.js'];
+
+    it('finds the locale modules', () => {
+        expect(LOCALE_SOURCES).toEqual(expect.arrayContaining(['locales/he.ts', 'locales/pt.ts']));
+    });
+
+    it.each(LOCALE_SOURCES)('%s imports only the dictionary modules and the register functions', (name) => {
+        for (const { specifier } of statementsOf(read(name))) expect(LOCALE_IMPORTS, `${name} -> ${specifier}`).toContain(specifier);
+    });
+
+    it('the full bundle imports the table, every addon and the range chart', () => {
+        const specifiers = statementsOf(read('full.ts')).map((s) => s.specifier);
+        for (const entry of ['./define.js', './addons/context-menu/define.js', './addons/export/define.js', './addons/pivot/define.js', './range-chart/define.js']) {
+            expect(specifiers).toContain(entry);
+        }
+    });
 });

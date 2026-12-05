@@ -310,12 +310,32 @@ describe('the action buttons addons register', () => {
         await settle(table);
         const buttons = qa(table, '[data-column="_actions"] button[data-action-id="menu"]');
         expect(buttons).toHaveLength(3); // row c is disabled
-        expect(buttons.map((b) => [b.getAttribute('aria-label'), b.getAttribute('tabindex'), b.getAttribute('aria-haspopup')])).toEqual(Array(3).fill(['Row actions', '-1', 'menu']));
+        expect(buttons.map((b) => [b.getAttribute('aria-label'), b.getAttribute('tabindex'), b.getAttribute('aria-haspopup')])).toEqual(
+            ['Carol', 'Alice', 'Dave'].map((name) => [`Row actions for ${name}`, '-1', 'menu']),
+        );
         buttons[1]!.click();
         expect(clicks).toEqual([{ row: SAMPLE_ROWS[1], index: 1, selected: false }]);
         off();
         await settle(table);
         expect(table.querySelector('[data-column="_actions"]')).toBeNull();
+    });
+
+    it('names a row button by the first drawn column (wave 8): the plain name when that is empty, and a slot label gets `{row}` too', async () => {
+        const { addon, runs } = probe(uniqueId());
+        const rows = [{ id: 'a', name: '  ', age: 41 }, { id: 'b', name: 'Alice', age: 30 }];
+        const table = await mountTable({ data: rows });
+        table.use(addon);
+        runs[0]!.host.registerCellAction({ id: 'menu', onClick: () => undefined });
+        runs[0]!.host.registerCellAction({ id: 'own', ariaLabel: 'Edit {row}', onClick: () => undefined });
+        await settle(table);
+        const labels = (id: string) => qa(table, `[data-column="_actions"] button[data-action-id="${id}"]`).map((b) => b.getAttribute('aria-label'));
+        expect(labels('menu')).toEqual(['Row actions', 'Row actions for Alice']);
+        expect(labels('own')).toEqual(['Edit ', 'Edit Alice']);
+        // the first DRAWN column: hide `name` and the age names the row; a formatter's text is what counts
+        table.columns = [{ accessorKey: 'name', header: 'Name' }, { accessorKey: 'age', header: 'Age', cell: (row: SampleRow) => `${row.age} years` }];
+        table.columnVisibility = { name: false };
+        await settle(table);
+        expect(labels('menu')).toEqual(['Row actions for 41 years', 'Row actions for 30 years']);
     });
 
     it('draws the header button as the header action the core already handles: hidden until hover, and a press-and-drag on it does not reorder (review)', async () => {
